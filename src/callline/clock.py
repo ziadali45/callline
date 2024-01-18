@@ -29,10 +29,7 @@ def add_months(day: date, months: int) -> date:
     year, month = divmod(total, 12)
     month += 1
     # Last day of the target month: first of next month minus one day.
-    if month == 12:
-        first_next = date(year + 1, 1, 1)
-    else:
-        first_next = date(year, month + 1, 1)
+    first_next = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
     last_day = (first_next - timedelta(days=1)).day
     return date(year, month, min(day.day, last_day))
 
