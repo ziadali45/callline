@@ -29,7 +29,7 @@ QUEUE = EntitySpec(
     transitions=flow(
         "planned", "active", "paused", "retired", active=("paused",), paused=("active",)
     ),
-    unique=(("name", "client")),
+    unique=(("name", "client"),),
 )
 
 SKILL = EntitySpec(
@@ -43,7 +43,7 @@ SKILL = EntitySpec(
         flag("certification_required"),
     ),
     transitions=flow("draft", "active", "retired"),
-    unique=(("name",)),
+    unique=(("name",),),
 )
 
 QUEUE_SKILL = EntitySpec(
@@ -57,7 +57,7 @@ QUEUE_SKILL = EntitySpec(
         pct("weight"),
     ),
     transitions=flow("active", "retired"),
-    unique=(("queue", "skill")),
+    unique=(("queue", "skill"),),
     label_field="queue",
 )
 
@@ -87,7 +87,7 @@ DISPOSITION = EntitySpec(
         flag("counts_as_sale"),
     ),
     transitions=flow("active", "retired"),
-    unique=(("name",)),
+    unique=(("name",),),
 )
 
 WRAPUP_CODE = EntitySpec(
@@ -100,7 +100,7 @@ WRAPUP_CODE = EntitySpec(
         count("max_seconds"),
     ),
     transitions=flow("active", "retired"),
-    unique=(("name",)),
+    unique=(("name",),),
 )
 
 ENTITIES = (

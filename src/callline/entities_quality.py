@@ -26,7 +26,7 @@ QA_CRITERION = EntitySpec(
         text("description", required=False),
     ),
     transitions=flow("draft", "active", "retired"),
-    unique=(("name",)),
+    unique=(("name",),),
 )
 
 QA_EVALUATION = EntitySpec(
@@ -92,7 +92,7 @@ TRAINING_COURSE = EntitySpec(
         ref("skill", "skill", required=False),
     ),
     transitions=flow("draft", "open", "running", "completed", "archived", draft=("archived",)),
-    unique=(("name",)),
+    unique=(("name",),),
 )
 
 TRAINING_ENROLLMENT = EntitySpec(
@@ -115,7 +115,7 @@ TRAINING_ENROLLMENT = EntitySpec(
         attending=("dropped",),
     ),
     validators=("course_capacity"),
-    unique=(("course", "agent")),
+    unique=(("course", "agent"),),
     label_field="course",
 )
 

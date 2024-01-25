@@ -26,7 +26,7 @@ FORECAST = EntitySpec(
         count("expected_aht_seconds"),
     ),
     transitions=flow("draft", "published", "superseded"),
-    unique=(("queue", "forecast_date", "interval_start")),
+    unique=(("queue", "forecast_date", "interval_start"),),
     label_field="queue",
 )
 
@@ -43,7 +43,7 @@ STAFFING_PLAN = EntitySpec(
     ),
     transitions=flow("draft", "approved", "executed", "superseded"),
     validators=("staffing_gap"),
-    unique=(("queue", "plan_date")),
+    unique=(("queue", "plan_date"),),
     label_field="queue",
 )
 
@@ -73,7 +73,7 @@ AUX_CODE = EntitySpec(
         count("max_minutes"),
     ),
     transitions=flow("active", "retired"),
-    unique=(("name",)),
+    unique=(("name",),),
 )
 
 BREAK_ENTRY = EntitySpec(
