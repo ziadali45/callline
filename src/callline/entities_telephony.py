@@ -33,7 +33,7 @@ TRUNK = EntitySpec(
         active=("suspended",),
         suspended=("active",),
     ),
-    unique=(("name",)),
+    unique=(("name",),),
 )
 
 EXTENSION = EntitySpec(
@@ -48,7 +48,7 @@ EXTENSION = EntitySpec(
     ),
     transitions=flow("available", "assigned", "disabled", assigned=("available",)),
     validators=("extension_owner"),
-    unique=(("number",)),
+    unique=(("number",),),
     label_field="number",
 )
 
@@ -63,7 +63,7 @@ IVR_FLOW = EntitySpec(
         text("entry_number"),
     ),
     transitions=flow("draft", "testing", "live", "retired"),
-    unique=(("name", "version")),
+    unique=(("name", "version"),),
 )
 
 IVR_NODE = EntitySpec(
@@ -77,7 +77,7 @@ IVR_NODE = EntitySpec(
         text("digit", required=False),
     ),
     transitions=flow("active", "retired"),
-    unique=(("flow", "name")),
+    unique=(("flow", "name"),),
 )
 
 RECORDING = EntitySpec(
@@ -116,7 +116,7 @@ RETENTION_POLICY = EntitySpec(
         text("legal_basis"),
     ),
     transitions=flow("draft", "active", "superseded"),
-    unique=(("name",)),
+    unique=(("name",),),
 )
 
 ENTITIES = (

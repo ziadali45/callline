@@ -38,7 +38,10 @@ AGENT = EntitySpec(
         active=("on_leave",),
         on_leave=("active",),
     ),
-    unique=(("email",), ("employee_no",)),
+    unique=(
+        ("email",),
+        ("employee_no",),
+    ),
 )
 
 TEAM = EntitySpec(
@@ -52,7 +55,7 @@ TEAM = EntitySpec(
         text("location", required=False),
     ),
     transitions=flow("forming", "active", "disbanded"),
-    unique=(("name",)),
+    unique=(("name",),),
 )
 
 TEAM_MEMBER = EntitySpec(
@@ -67,7 +70,7 @@ TEAM_MEMBER = EntitySpec(
     ),
     transitions=flow("active", "left"),
     validators=("team_capacity"),
-    unique=(("team", "agent")),
+    unique=(("team", "agent"),),
     label_field="team",
 )
 
@@ -84,7 +87,7 @@ AGENT_SKILL = EntitySpec(
     ),
     transitions=flow("active", "expired", "revoked", active=("revoked",)),
     validators=("skill_dates"),
-    unique=(("agent", "skill")),
+    unique=(("agent", "skill"),),
     label_field="agent",
 )
 
@@ -100,7 +103,7 @@ SHIFT_PATTERN = EntitySpec(
         text("days"),
     ),
     transitions=flow("draft", "active", "retired"),
-    unique=(("name",)),
+    unique=(("name",),),
 )
 
 ROSTER_ENTRY = EntitySpec(

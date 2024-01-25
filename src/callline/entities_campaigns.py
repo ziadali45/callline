@@ -108,7 +108,7 @@ SCRIPT = EntitySpec(
         text("approved_by", required=False),
     ),
     transitions=flow("draft", "approved", "active", "retired"),
-    unique=(("name", "version")),
+    unique=(("name", "version"),),
 )
 
 KNOWLEDGE_ARTICLE = EntitySpec(
@@ -123,7 +123,7 @@ KNOWLEDGE_ARTICLE = EntitySpec(
         date_f("review_due_on"),
     ),
     transitions=flow("draft", "published", "review_due", "archived", published=("archived",)),
-    unique=(("title",)),
+    unique=(("title",),),
     label_field="title",
 )
 

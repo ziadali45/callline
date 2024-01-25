@@ -112,7 +112,7 @@ HOLIDAY = EntitySpec(
         flag("paid"),
     ),
     transitions=flow("declared", "observed"),
-    unique=(("name", "holiday_date")),
+    unique=(("name", "holiday_date"),),
 )
 
 ENTITIES = (

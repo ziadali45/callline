@@ -26,7 +26,7 @@ SITE = EntitySpec(
         date_f("opened_on"),
     ),
     transitions=flow("planned", "active", "closed"),
-    unique=(("name",)),
+    unique=(("name",),),
 )
 
 WORKSTATION = EntitySpec(
@@ -48,7 +48,7 @@ WORKSTATION = EntitySpec(
         available=("maintenance",),
         maintenance=("available",),
     ),
-    unique=(("site", "label")),
+    unique=(("site", "label"),),
     label_field="site",
 )
 
@@ -72,7 +72,7 @@ HEADSET_ASSET = EntitySpec(
         in_stock=("repair",),
         repair=("in_stock",),
     ),
-    unique=(("serial",)),
+    unique=(("serial",),),
     label_field="serial",
 )
 
@@ -109,7 +109,7 @@ VENDOR = EntitySpec(
         active=("suspended",),
         suspended=("active",),
     ),
-    unique=(("name",)),
+    unique=(("name",),),
 )
 
 PURCHASE_ORDER = EntitySpec(
