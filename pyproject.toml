@@ -48,7 +48,7 @@ select = ["E", "F", "W", "I", "B", "S", "UP", "SIM", "RUF"]
 "src/callline/records.py" = ["S608"]
 "src/callline/reports_engine.py" = ["S608"]
 "src/callline/store.py" = ["S608"]
-"tests/*" = ["S101", "S311", "S603", "S608"]
+"tests/*" = ["S101", "S311", "S603", "S608", "SIM117"]
 "tools/*" = ["S603", "S607"]
 
 [tool.mypy]
