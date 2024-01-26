@@ -908,7 +908,7 @@ CREATE TABLE audit_finding (
     id INTEGER PRIMARY KEY,
     code TEXT NOT NULL UNIQUE,
     status TEXT NOT NULL,
-    check INTEGER REFERENCES compliance_check(id) NOT NULL,
+    compliance_check INTEGER REFERENCES compliance_check(id) NOT NULL,
     title TEXT NOT NULL,
     severity TEXT NOT NULL,
     found_on TEXT NOT NULL,
@@ -918,7 +918,7 @@ CREATE TABLE audit_finding (
     updated_at TEXT NOT NULL
 );
 CREATE INDEX idx_audit_finding_status ON audit_finding(status);
-CREATE INDEX idx_audit_finding_check ON audit_finding(check);
+CREATE INDEX idx_audit_finding_compliance_check ON audit_finding(compliance_check);
 
 CREATE TABLE data_request (
     id INTEGER PRIMARY KEY,
@@ -1175,4 +1175,3 @@ CREATE TABLE audit_log (
     at TEXT NOT NULL
 );
 CREATE INDEX idx_audit_entity ON audit_log(entity, record_id);
-CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);

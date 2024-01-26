@@ -33,7 +33,7 @@ AUDIT_FINDING = EntitySpec(
     group="compliance",
     prefix="AUF",
     fields=(
-        ref("check", "compliance_check"),
+        ref("compliance_check", "compliance_check"),
         text("title"),
         choice("severity", "low", "medium", "high", "critical"),
         date_f("found_on"),
@@ -41,7 +41,7 @@ AUDIT_FINDING = EntitySpec(
     ),
     transitions=flow("open", "in_progress", "resolved", "accepted_risk", open=("accepted_risk",)),
     validators=("date_order"),
-    label_field="check",
+    label_field="compliance_check",
 )
 
 DATA_REQUEST = EntitySpec(
