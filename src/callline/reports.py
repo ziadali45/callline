@@ -1,0 +1,37 @@
+"""Report catalogue: importing this module declares every report."""
+
+from __future__ import annotations
+
+from callline import (
+    reports_campaigns,
+    reports_clients,
+    reports_compliance,
+    reports_facilities,
+    reports_finance,
+    reports_interactions,
+    reports_people,
+    reports_quality,
+    reports_queues,
+    reports_scheduling,
+    reports_telephony,
+    reports_workforce,
+)
+from callline.reports_engine import REPORTS, report_or_fail, run_report
+from callline.specs import ReportSpec
+
+_MODULES = (
+    reports_clients,
+    reports_queues,
+    reports_people,
+    reports_scheduling,
+    reports_interactions,
+    reports_quality,
+    reports_campaigns,
+    reports_telephony,
+    reports_workforce,
+    reports_compliance,
+    reports_facilities,
+    reports_finance,
+)
+
+__all__ = ["REPORTS", "ReportSpec", "report_or_fail", "run_report"]
