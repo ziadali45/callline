@@ -1,0 +1,97 @@
+"""Transactional actions: named operations over several records.
+
+An action handler receives an :class:`ActionContext` with the store,
+actor, and typed parameters, and runs inside one write transaction.
+Helpers here are the one home for the moves handlers repeat: fetching,
+transitioning with a reason, and refusing with a stable code.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from callline import records
+from callline.errors import conflict, validation
+from callline.specs import ActionSpec
+from callline.store import Store
+
+Record = dict[str, Any]
+ACTIONS: dict[str, ActionSpec] = {}
+HANDLERS: dict[str, Callable[[ActionContext], dict[str, Any]]] = {}
+
+
+@dataclass
+class ActionContext:
+    store: Store
+    actor: str
+    params: dict[str, Any]
+
+    def param(self, name: str) -> Any:
+        return self.params.get(name)
+
+    def record(self, entity: str, key: object) -> Record:
+        return records.get_record(self.store, entity, key)
+
+    def move(self, entity: str, key: object, target: str, reason: str = "") -> Record:
+        return records.transition_record(self.store, entity, key, target, self.actor, reason=reason)
+
+    def update(self, entity: str, key: object, values: Record) -> Record:
+        return records.update_record(self.store, entity, key, values, self.actor)
+
+    def create(self, entity: str, values: Record) -> Record:
+        return records.create_record(self.store, entity, values, self.actor)
+
+    def tally(self, sql: str, params: tuple[object, ...]) -> int:
+        row = self.store.conn.execute(sql, params).fetchone()
+        return int(row[0] or 0)
+
+    def refuse(self, code: str, message: str) -> None:
+        raise conflict(code, message)
+
+    def require(self, condition: bool, code: str, message: str) -> None:
+        if not condition:
+            raise conflict(code, message)
+
+
+def action(
+    spec: ActionSpec,
+) -> Callable[
+    [Callable[[ActionContext], dict[str, Any]]], Callable[[ActionContext], dict[str, Any]]
+]:
+    def register(
+        fn: Callable[[ActionContext], dict[str, Any]],
+    ) -> Callable[[ActionContext], dict[str, Any]]:
+        if spec.name in ACTIONS:
+            raise ValueError(f"duplicate action {spec.name}")
+        ACTIONS[spec.name] = spec
+        HANDLERS[spec.name] = fn
+        return fn
+
+    return register
+
+
+def action_or_fail(name: str) -> ActionSpec:
+    spec = ACTIONS.get(name)
+    if spec is None:
+        raise validation("unknown_action", f"unknown action {name!r}")
+    return spec
+
+
+def run_action(store: Store, name: str, params: dict[str, Any], actor: str) -> dict[str, Any]:
+    spec = action_or_fail(name)
+    unknown = set(params) - {f.name for f in spec.params}
+    if unknown:
+        raise validation(
+            "unknown_param", f"action {name} has no parameter(s): {', '.join(sorted(unknown))}"
+        )
+    for field in spec.params:
+        if field.required and params.get(field.name) is None:
+            raise validation(
+                "missing_param", f"action {name} needs --{field.name.replace('_', '-')}"
+            )
+    with store.write():
+        result = HANDLERS[name](ActionContext(store, actor, params))
+        store.audit(actor, "action", spec.group, None, name)
+    return {"action": name, "result": result}
