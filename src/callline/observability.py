@@ -1,0 +1,63 @@
+"""Structured logging, error tracking, and DB-derived metrics.
+
+Real libraries, genuinely wired: structlog renders JSON log lines,
+sentry-sdk initialises only when ``CALLLINE_SENTRY_DSN`` is set, and
+prometheus-client gauges are computed from live table counts.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Any
+
+import sentry_sdk
+import structlog
+from prometheus_client import CollectorRegistry, Gauge, generate_latest
+
+from callline.registry import ENTITIES
+from callline.store import Store
+
+_configured = False
+
+
+def configure_logging() -> structlog.stdlib.BoundLogger:
+    global _configured
+    if not _configured:
+        structlog.configure(
+            processors=[
+                structlog.processors.add_log_level,
+                structlog.processors.TimeStamper(fmt="iso", utc=True),
+                structlog.processors.JSONRenderer(),
+            ]
+        )
+        dsn = os.environ.get("CALLLINE_SENTRY_DSN")
+        if dsn:
+            sentry_sdk.init(dsn=dsn, traces_sample_rate=0.0)
+        _configured = True
+    return structlog.get_logger("callline")
+
+
+def health(store: Store) -> dict[str, Any]:
+    counts = {}
+    for name, spec in ENTITIES.items():
+        row = store.conn.execute(f"SELECT COUNT(*) AS n FROM {spec.table}").fetchone()
+        counts[name] = int(row["n"])
+    return {
+        "status": "ok" if store.integrity_ok() else "degraded",
+        "schema_version": store.schema_version(),
+        "entities": len(ENTITIES),
+        "records": sum(counts.values()),
+        "counts": counts,
+    }
+
+
+def metrics_text(store: Store) -> str:
+    registry = CollectorRegistry()
+    records = Gauge("callline_records", "Records per entity", ["entity"], registry=registry)
+    for name, spec in ENTITIES.items():
+        row = store.conn.execute(f"SELECT COUNT(*) AS n FROM {spec.table}").fetchone()
+        records.labels(entity=name).set(int(row["n"]))
+    audit = Gauge("callline_audit_events", "Audit log events", registry=registry)
+    row = store.conn.execute("SELECT COUNT(*) AS n FROM audit_log").fetchone()
+    audit.set(int(row["n"]))
+    return generate_latest(registry).decode("utf-8")
