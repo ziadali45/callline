@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]" 2>/dev/null || pip install -e .
+      - run: pip install ruff mypy pytest pytest-cov
+      - run: ruff check src tests tools
+      - run: ruff format --check src tests tools
+      - run: mypy
+      - run: python tools/duplication.py . --check
+      - name: Dependency audit
+        run: |
+          pip install pip-audit
+          pip-audit
+
+  test:
+    strategy:
+      matrix:
+        python: ["3.10", "3.11", "3.12"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]" 2>/dev/null || pip install -e .
+      - run: pip install pytest pytest-cov
+      - run: pytest --cov --cov-report=term-missing --cov-fail-under=92
