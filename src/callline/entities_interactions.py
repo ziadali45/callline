@@ -35,7 +35,7 @@ CALL = EntitySpec(
         ringing=("abandoned",),
         answered=("completed",),
     ),
-    validators=("call_timing"),
+    validators=("call_timing",),
     label_field="queue",
 )
 
@@ -77,7 +77,7 @@ CALLBACK = EntitySpec(
         scheduled=("cancelled",),
         due=("failed",),
     ),
-    validators=("callback_attempts"),
+    validators=("callback_attempts",),
     label_field="queue",
 )
 
@@ -104,7 +104,7 @@ TICKET = EntitySpec(
         open=("closed",),
         resolved=("closed",),
     ),
-    validators=("ticket_due"),
+    validators=("ticket_due",),
     label_field="queue",
 )
 

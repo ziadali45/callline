@@ -22,7 +22,7 @@ BUDGET = EntitySpec(
         text("owner"),
     ),
     transitions=flow("draft", "approved", "active", "closed"),
-    validators=("date_order"),
+    validators=("date_order",),
 )
 
 EXPENSE_CLAIM = EntitySpec(
@@ -51,7 +51,7 @@ PAYROLL_RUN = EntitySpec(
         count("headcount"),
     ),
     transitions=flow("draft", "calculated", "approved", "paid"),
-    validators=("date_order"),
+    validators=("date_order",),
     label_field="period_start",
 )
 
@@ -67,7 +67,10 @@ TIMESHEET = EntitySpec(
         count("overtime_hours"),
     ),
     transitions=flow("open", "submitted", "approved", "paid"),
-    validators=("date_order", "timesheet_hours"),
+    validators=(
+        "date_order",
+        "timesheet_hours",
+    ),
     label_field="agent",
 )
 

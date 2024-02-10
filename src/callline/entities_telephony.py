@@ -46,7 +46,7 @@ EXTENSION = EntitySpec(
         ref("site", "site", required=False),
     ),
     transitions=flow("available", "assigned", "disabled", assigned=("available",)),
-    validators=("extension_owner"),
+    validators=("extension_owner",),
     unique=(("number",),),
     label_field="number",
 )
@@ -100,7 +100,7 @@ RECORDING = EntitySpec(
         reviewed=("legal_hold",),
         legal_hold=("reviewed",),
     ),
-    validators=("recording_retention"),
+    validators=("recording_retention",),
     label_field="call",
 )
 

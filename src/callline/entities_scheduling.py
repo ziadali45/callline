@@ -35,7 +35,10 @@ SHIFT = EntitySpec(
             "missed",
         ),
     ),
-    validators=("shift_window", "shift_overlap"),
+    validators=(
+        "shift_window",
+        "shift_overlap",
+    ),
     label_field="agent",
 )
 
@@ -50,7 +53,7 @@ SHIFT_SWAP = EntitySpec(
         text("reason", required=False),
     ),
     transitions=flow("requested", "approved", "rejected", "completed", requested=("rejected",)),
-    validators=("swap_parties"),
+    validators=("swap_parties",),
     label_field="shift",
 )
 
@@ -80,7 +83,10 @@ LEAVE_REQUEST = EntitySpec(
         count("days"),
     ),
     transitions=flow("requested", "approved", "rejected", "taken", requested=("rejected",)),
-    validators=("date_order", "leave_balance"),
+    validators=(
+        "date_order",
+        "leave_balance",
+    ),
     label_field="agent",
 )
 
@@ -96,7 +102,7 @@ OVERTIME_REQUEST = EntitySpec(
         text("reason"),
     ),
     transitions=flow("requested", "approved", "rejected", "worked", requested=("rejected",)),
-    validators=("overtime_cap"),
+    validators=("overtime_cap",),
     label_field="agent",
 )
 

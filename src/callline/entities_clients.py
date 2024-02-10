@@ -49,7 +49,7 @@ CONTRACT = EntitySpec(
         count("service_hours"),
     ),
     transitions=flow("draft", "active", "expiring", "ended", draft=("ended",), active=("ended",)),
-    validators=("date_order"),
+    validators=("date_order",),
 )
 
 RATE_CARD = EntitySpec(
@@ -65,7 +65,7 @@ RATE_CARD = EntitySpec(
         date_f("effective_from"),
     ),
     transitions=flow("draft", "active", "superseded"),
-    validators=("rate_card_window"),
+    validators=("rate_card_window",),
 )
 
 CLIENT_INVOICE = EntitySpec(
@@ -91,7 +91,10 @@ CLIENT_INVOICE = EntitySpec(
         issued=("void",),
         overdue=("paid",),
     ),
-    validators=("invoice_math", "date_order"),
+    validators=(
+        "invoice_math",
+        "date_order",
+    ),
     label_field="contract",
 )
 
@@ -107,7 +110,7 @@ INVOICE_LINE = EntitySpec(
         money("amount"),
     ),
     transitions=flow("open", "void"),
-    validators=("line_amount"),
+    validators=("line_amount",),
     label_field="invoice",
 )
 
@@ -122,7 +125,7 @@ CREDIT_NOTE = EntitySpec(
         date_f("issued_on"),
     ),
     transitions=flow("draft", "issued", "applied", "void", draft=("void",), issued=("void",)),
-    validators=("credit_cap"),
+    validators=("credit_cap",),
     label_field="invoice",
 )
 

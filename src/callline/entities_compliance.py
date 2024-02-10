@@ -40,7 +40,7 @@ AUDIT_FINDING = EntitySpec(
         date_f("due_on"),
     ),
     transitions=flow("open", "in_progress", "resolved", "accepted_risk", open=("accepted_risk",)),
-    validators=("date_order"),
+    validators=("date_order",),
     label_field="compliance_check",
 )
 
@@ -55,7 +55,7 @@ DATA_REQUEST = EntitySpec(
         date_f("due_on"),
     ),
     transitions=flow("received", "in_progress", "fulfilled", "rejected"),
-    validators=("date_order"),
+    validators=("date_order",),
     label_field="requester_ref",
 )
 
