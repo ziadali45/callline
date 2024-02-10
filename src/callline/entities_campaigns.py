@@ -37,7 +37,7 @@ CAMPAIGN = EntitySpec(
         paused=("active",),
         draft=("cancelled",),
     ),
-    validators=("date_order"),
+    validators=("date_order",),
 )
 
 CAMPAIGN_LIST = EntitySpec(
@@ -77,7 +77,7 @@ LEAD = EntitySpec(
         queued=("do_not_call",),
         contacted=("do_not_call",),
     ),
-    validators=("lead_attempts"),
+    validators=("lead_attempts",),
 )
 
 LEAD_ATTEMPT = EntitySpec(

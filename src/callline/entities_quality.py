@@ -48,7 +48,7 @@ QA_EVALUATION = EntitySpec(
         submitted=("disputed",),
         disputed=("calibrated",),
     ),
-    validators=("qa_parties"),
+    validators=("qa_parties",),
     label_field="agent",
 )
 
@@ -74,7 +74,7 @@ COACHING_SESSION = EntitySpec(
             "missed",
         ),
     ),
-    validators=("coaching_parties"),
+    validators=("coaching_parties",),
     label_field="agent",
 )
 
@@ -112,7 +112,7 @@ TRAINING_ENROLLMENT = EntitySpec(
         enrolled=("dropped",),
         attending=("dropped",),
     ),
-    validators=("course_capacity"),
+    validators=("course_capacity",),
     unique=(("course", "agent"),),
     label_field="course",
 )
@@ -129,7 +129,7 @@ PERFORMANCE_REVIEW = EntitySpec(
         count("rating", minimum=1, maximum=5),
     ),
     transitions=flow("draft", "shared", "acknowledged", "closed"),
-    validators=("date_order"),
+    validators=("date_order",),
     label_field="agent",
 )
 

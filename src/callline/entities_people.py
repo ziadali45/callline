@@ -65,7 +65,7 @@ TEAM_MEMBER = EntitySpec(
         date_f("joined_on"),
     ),
     transitions=flow("active", "left"),
-    validators=("team_capacity"),
+    validators=("team_capacity",),
     unique=(("team", "agent"),),
     label_field="team",
 )
@@ -82,7 +82,7 @@ AGENT_SKILL = EntitySpec(
         date_f("expires_on", required=False),
     ),
     transitions=flow("active", "expired", "revoked", active=("revoked",)),
-    validators=("skill_dates"),
+    validators=("skill_dates",),
     unique=(("agent", "skill"),),
     label_field="agent",
 )
@@ -121,7 +121,7 @@ ROSTER_ENTRY = EntitySpec(
         planned=("cancelled",),
         published=("cancelled",),
     ),
-    validators=("roster_overlap"),
+    validators=("roster_overlap",),
     label_field="agent",
 )
 

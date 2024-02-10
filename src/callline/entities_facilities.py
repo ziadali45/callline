@@ -128,7 +128,7 @@ PURCHASE_ORDER = EntitySpec(
         draft=("cancelled",),
         approved=("cancelled",),
     ),
-    validators=("date_order"),
+    validators=("date_order",),
     label_field="vendor",
 )
 

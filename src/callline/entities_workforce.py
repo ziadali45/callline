@@ -41,7 +41,7 @@ STAFFING_PLAN = EntitySpec(
         pct("shrinkage_pct"),
     ),
     transitions=flow("draft", "approved", "executed", "superseded"),
-    validators=("staffing_gap"),
+    validators=("staffing_gap",),
     unique=(("queue", "plan_date"),),
     label_field="queue",
 )
@@ -87,7 +87,7 @@ BREAK_ENTRY = EntitySpec(
         count("minutes"),
     ),
     transitions=flow("open", "closed", "flagged", closed=("flagged",)),
-    validators=("break_limit"),
+    validators=("break_limit",),
     label_field="agent",
 )
 
@@ -104,7 +104,7 @@ SERVICE_SNAPSHOT = EntitySpec(
         count("avg_wait_seconds"),
     ),
     transitions=flow("captured", "reviewed"),
-    validators=("snapshot_math"),
+    validators=("snapshot_math",),
     label_field="queue",
 )
 
