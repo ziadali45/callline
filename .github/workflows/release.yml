@@ -1,0 +1,25 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: Tag matches package version
+        run: |
+          version=$(uv run python -c "import callline; print(callline.__version__)")
+          test "v$version" = "$GITHUB_REF_NAME"
+      - run: uv run pytest
+      - run: uv build
+      - run: docker build -t callline .
+      - run: docker run --rm callline --db /data/callline.db init
