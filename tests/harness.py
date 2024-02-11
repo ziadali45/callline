@@ -1,0 +1,102 @@
+"""Seed presets and CLI runner shared by every test module.
+
+Seeding goes through the domain creators, never raw inserts, so tests
+exercise the same validation operators hit. Preset values satisfy the
+cross-entity validators; overrides name only what a test cares about.
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+from typing import Any
+
+from callline import records
+from callline.cli import main
+from callline.registry import ENTITIES
+from callline.specs import Field
+from callline.store import Store
+
+ACTOR = "test.operator"
+
+# Values that keep validators quiet where generic defaults would trip them.
+PRESETS: dict[str, dict[str, Any]] = {
+    "client_invoice": {"subtotal": 10000, "tax": 2000, "total": 12000},
+    "invoice_line": {"quantity": 2, "unit_price": 5000, "amount": 10000},
+    "credit_note": {"amount": 1000},
+    "team": {"max_size": 10},
+    "shift": {"starts_at": "2026-01-15T08:00:00+00:00", "ends_at": "2026-01-15T16:00:00+00:00"},
+    "call": {"talk_seconds": 180, "wait_seconds": 20, "wrapup_seconds": 30},
+    "ticket": {"opened_at": "2026-01-15T09:00:00+00:00", "due_at": "2026-01-16T09:00:00+00:00"},
+    "training_course": {"capacity": 10},
+    "staffing_plan": {"required_agents": 5, "planned_agents": 10, "shrinkage_pct": 10},
+    "service_snapshot": {"offered": 100, "answered": 90, "abandoned": 10},
+    "leave_request": {"starts_on": "2026-02-01", "ends_on": "2026-02-05", "days": 5},
+    "overtime_request": {"hours": 2},
+    "callback": {"attempts": 0},
+    "lead": {"attempts": 0},
+    "recording": {"recorded_at": "2026-01-15T10:00:00+00:00", "retention_until": "2027-01-15"},
+    "contract": {"starts_on": "2026-01-01", "ends_on": "2026-12-31"},
+    "rate_card": {"effective_from": "2026-06-01"},
+    "campaign": {"starts_on": "2026-03-01", "ends_on": "2026-03-31"},
+}
+
+
+class Seeder:
+    def __init__(self, store: Store) -> None:
+        self.store = store
+        self.counter = itertools.count(1)
+        self.cache: dict[str, dict[str, Any]] = {}
+
+    def _value(self, entity: str, field: Field, n: int) -> Any:
+        preset = PRESETS.get(entity, {})
+        if field.name in preset:
+            return preset[field.name]
+        if field.kind == "ref":
+            return self.seed(field.ref or "")["id"]
+        if field.kind == "money":
+            return 10000
+        if field.kind == "int":
+            base = (field.minimum or 0) + 1
+            return min(base, field.maximum) if field.maximum else base
+        if field.kind == "date":
+            return "2026-01-15"
+        if field.kind == "stamp":
+            return "2026-01-15T10:00:00+00:00"
+        if field.kind == "choice":
+            return field.choices[0]
+        if field.kind == "flag":
+            return False
+        return f"{field.name}-{n}"
+
+    def seed(self, entity: str, **overrides: Any) -> dict[str, Any]:
+        """Create one record; references seed (and cache) their targets."""
+        spec = ENTITIES[entity]
+        n = next(self.counter)
+        values: dict[str, Any] = {}
+        for field in spec.fields:
+            if field.name in overrides:
+                values[field.name] = overrides.pop(field.name)
+            elif field.required or field.name in PRESETS.get(entity, {}):
+                values[field.name] = self._value(entity, field, n)
+        if overrides:
+            raise AssertionError(f"unknown overrides for {entity}: {sorted(overrides)}")
+        record = records.create_record(self.store, entity, values, ACTOR)
+        self.cache.setdefault(entity, record)
+        return record
+
+    def cached(self, entity: str) -> dict[str, Any]:
+        if entity not in self.cache:
+            return self.seed(entity)
+        return self.cache[entity]
+
+
+def run_cli(db_path: object, *argv: str) -> int:
+    return main(["--db", str(db_path), "--actor", ACTOR, *argv])
+
+
+def run_json(db_path: object, *argv: str, capsys: Any) -> tuple[int, Any]:
+    code = main(["--db", str(db_path), "--actor", ACTOR, "--json", *argv])
+    captured = capsys.readouterr()
+    payload = json.loads(captured.out) if captured.out.strip() else None
+    return code, payload
