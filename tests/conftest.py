@@ -1,12 +1,24 @@
+import shutil
+
 import pytest
 
 from callline.store import Store
 from harness import Seeder
 
 
+@pytest.fixture(scope="session")
+def template_db(tmp_path_factory):
+    """One migrated database, copied per test instead of re-migrating."""
+    path = tmp_path_factory.mktemp("template") / "centre.db"
+    Store.open(path).close()
+    return path
+
+
 @pytest.fixture()
-def store(tmp_path):
-    opened = Store.open(tmp_path / "centre.db")
+def store(template_db, tmp_path):
+    path = tmp_path / "centre.db"
+    shutil.copy(template_db, path)
+    opened = Store.open(path)
     yield opened
     opened.close()
 
@@ -17,7 +29,7 @@ def seeder(store):
 
 
 @pytest.fixture()
-def db_path(tmp_path):
+def db_path(template_db, tmp_path):
     path = tmp_path / "centre.db"
-    Store.open(path).close()
+    shutil.copy(template_db, path)
     return path
