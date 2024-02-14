@@ -79,6 +79,8 @@ class Seeder:
                 values[field.name] = overrides.pop(field.name)
             elif field.required or field.name in PRESETS.get(entity, {}):
                 values[field.name] = self._value(entity, field, n)
+        if entity == "extension" and "agent" not in values and "queue" not in values:
+            values["agent"] = self.seed("agent")["id"]
         if overrides:
             raise AssertionError(f"unknown overrides for {entity}: {sorted(overrides)}")
         record = records.create_record(self.store, entity, values, ACTOR)
