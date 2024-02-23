@@ -95,3 +95,25 @@ def run_action(store: Store, name: str, params: dict[str, Any], actor: str) -> d
         result = HANDLERS[name](ActionContext(store, actor, params))
         store.audit(actor, "action", spec.group, None, name)
     return {"action": name, "result": result}
+
+
+def move_action(
+    spec: ActionSpec,
+    entity: str,
+    param: str,
+    target: str,
+    *,
+    reason_param: str | None = None,
+    result_fields: tuple[str, ...] = (),
+) -> None:
+    """Register a one-move action without a bespoke handler body."""
+
+    def handler(ctx: ActionContext) -> dict[str, Any]:
+        reason = str(ctx.param(reason_param) or "") if reason_param else ""
+        record = ctx.move(entity, ctx.param(param), target, reason)
+        result: dict[str, Any] = {param: record["code"]}
+        for name in result_fields:
+            result[name] = record[name]
+        return result
+
+    action(spec)(handler)
