@@ -4,36 +4,61 @@ from __future__ import annotations
 
 from typing import Any
 
-from callline.actions_engine import ActionContext, action
+from callline.actions_engine import ActionContext, action, move_action
 from callline.specs import ActionSpec, count, ref, text
 
-
-@action(
+move_action(
     ActionSpec(
         "approve_leave",
         "scheduling",
         "Approve a leave request",
         "approve_leave",
         (ref("leave", "leave_request"),),
-    )
+    ),
+    "leave_request",
+    "leave",
+    "approved",
+    result_fields=("days",),
 )
-def approve_leave(ctx: ActionContext) -> dict[str, Any]:
-    leave = ctx.move("leave_request", ctx.param("leave"), "approved")
-    return {"leave": leave["code"], "days": leave["days"]}
-
-
-@action(
+move_action(
     ActionSpec(
         "reject_leave",
         "scheduling",
         "Reject a leave request",
         "reject_leave",
         (ref("leave", "leave_request"), text("reason")),
-    )
+    ),
+    "leave_request",
+    "leave",
+    "rejected",
+    reason_param="reason",
 )
-def reject_leave(ctx: ActionContext) -> dict[str, Any]:
-    leave = ctx.move("leave_request", ctx.param("leave"), "rejected", ctx.param("reason"))
-    return {"leave": leave["code"]}
+move_action(
+    ActionSpec(
+        "finalise_qa",
+        "quality",
+        "Finalise a calibrated QA evaluation",
+        "finalise_qa",
+        (ref("evaluation", "qa_evaluation"),),
+    ),
+    "qa_evaluation",
+    "evaluation",
+    "final",
+    result_fields=("score",),
+)
+move_action(
+    ActionSpec(
+        "approve_overtime",
+        "scheduling",
+        "Approve an overtime request",
+        "approve_overtime",
+        (ref("request", "overtime_request"),),
+    ),
+    "overtime_request",
+    "request",
+    "approved",
+    result_fields=("hours",),
+)
 
 
 @action(
@@ -98,20 +123,6 @@ def complete_coaching(ctx: ActionContext) -> dict[str, Any]:
 
 @action(
     ActionSpec(
-        "finalise_qa",
-        "quality",
-        "Finalise a calibrated QA evaluation",
-        "finalise_qa",
-        (ref("evaluation", "qa_evaluation"),),
-    )
-)
-def finalise_qa(ctx: ActionContext) -> dict[str, Any]:
-    evaluation = ctx.move("qa_evaluation", ctx.param("evaluation"), "final")
-    return {"evaluation": evaluation["code"], "score": evaluation["score"]}
-
-
-@action(
-    ActionSpec(
         "enrol_agent",
         "quality",
         "Enrol an agent on a training course",
@@ -151,20 +162,6 @@ def record_absence(ctx: ActionContext) -> dict[str, Any]:
     )
     verified = ctx.move("absence", absence["id"], "verified")
     return {"absence": verified["code"], "kind": verified["kind"]}
-
-
-@action(
-    ActionSpec(
-        "approve_overtime",
-        "scheduling",
-        "Approve an overtime request",
-        "approve_overtime",
-        (ref("request", "overtime_request"),),
-    )
-)
-def approve_overtime(ctx: ActionContext) -> dict[str, Any]:
-    request = ctx.move("overtime_request", ctx.param("request"), "approved")
-    return {"request": request["code"], "hours": request["hours"]}
 
 
 @action(
