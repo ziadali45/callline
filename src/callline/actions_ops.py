@@ -4,8 +4,48 @@ from __future__ import annotations
 
 from typing import Any
 
-from callline.actions_engine import ActionContext, action
+from callline.actions_engine import ActionContext, action, move_action
 from callline.specs import ActionSpec, count, money, ref, text
+
+move_action(
+    ActionSpec(
+        "pause_campaign",
+        "campaigns",
+        "Pause an active campaign",
+        "pause_campaign",
+        (ref("campaign", "campaign"), text("reason")),
+    ),
+    "campaign",
+    "campaign",
+    "paused",
+    reason_param="reason",
+)
+move_action(
+    ActionSpec(
+        "apply_credit_note",
+        "clients",
+        "Apply an issued credit note",
+        "apply_credit_note",
+        (ref("credit_note", "credit_note"),),
+    ),
+    "credit_note",
+    "credit_note",
+    "applied",
+    result_fields=("amount",),
+)
+move_action(
+    ActionSpec(
+        "approve_expense",
+        "finance",
+        "Approve an expense claim",
+        "approve_expense",
+        (ref("claim", "expense_claim"),),
+    ),
+    "expense_claim",
+    "claim",
+    "approved",
+    result_fields=("amount",),
+)
 
 
 @action(
@@ -93,20 +133,6 @@ def start_campaign(ctx: ActionContext) -> dict[str, Any]:
 
 @action(
     ActionSpec(
-        "pause_campaign",
-        "campaigns",
-        "Pause an active campaign",
-        "pause_campaign",
-        (ref("campaign", "campaign"), text("reason")),
-    )
-)
-def pause_campaign(ctx: ActionContext) -> dict[str, Any]:
-    campaign = ctx.move("campaign", ctx.param("campaign"), "paused", ctx.param("reason"))
-    return {"campaign": campaign["code"]}
-
-
-@action(
-    ActionSpec(
         "record_lead_attempt",
         "campaigns",
         "Record a lead attempt outcome",
@@ -161,20 +187,6 @@ def issue_invoice(ctx: ActionContext) -> dict[str, Any]:
     )
     issued = ctx.move("client_invoice", invoice["id"], "issued")
     return {"invoice": issued["code"], "total_cents": issued["total"]}
-
-
-@action(
-    ActionSpec(
-        "apply_credit_note",
-        "clients",
-        "Apply an issued credit note",
-        "apply_credit_note",
-        (ref("credit_note", "credit_note"),),
-    )
-)
-def apply_credit_note(ctx: ActionContext) -> dict[str, Any]:
-    note = ctx.move("credit_note", ctx.param("credit_note"), "applied")
-    return {"credit_note": note["code"], "amount_cents": note["amount"]}
 
 
 @action(
@@ -235,20 +247,6 @@ def assign_extension(ctx: ActionContext) -> dict[str, Any]:
     if extension["status"] == "available":
         extension = ctx.move("extension", extension["id"], "assigned")
     return {"extension": extension["code"], "number": extension["number"]}
-
-
-@action(
-    ActionSpec(
-        "approve_expense",
-        "finance",
-        "Approve an expense claim",
-        "approve_expense",
-        (ref("claim", "expense_claim"),),
-    )
-)
-def approve_expense(ctx: ActionContext) -> dict[str, Any]:
-    claim = ctx.move("expense_claim", ctx.param("claim"), "approved")
-    return {"claim": claim["code"], "amount_cents": claim["amount"]}
 
 
 @action(
