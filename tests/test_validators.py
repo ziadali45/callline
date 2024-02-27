@@ -55,16 +55,7 @@ def test_credit_cap_refused(store, seeder):
     invoice = seeder.seed("client_invoice")
     note = seeder.seed("credit_note", invoice=invoice["id"], amount=11000)
     records.transition_record(store, "credit_note", note["code"], "issued", ACTOR)
-    second = seeder.seed("credit_note", invoice=invoice["id"], amount=2000)
-    refused(
-        "credit_cap",
-        records.transition_record,
-        store,
-        "credit_note",
-        second["code"],
-        "issued",
-        ACTOR,
-    )
+    refused("credit_cap", seeder.seed, "credit_note", invoice=invoice["id"], amount=2000)
 
 
 def test_team_capacity_refused(store, seeder):
