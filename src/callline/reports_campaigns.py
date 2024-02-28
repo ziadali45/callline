@@ -84,7 +84,6 @@ declare(
             "status IN ('published','review_due') AND review_due_on <= :until ORDER "
             "BY review_due_on "
         ),
-        params=("until",),
     )
 )
 

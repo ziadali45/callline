@@ -154,7 +154,11 @@ class ReportSpec:
     sql: str
     alert_column: str | None = None
     alert_above: float | None = None
-    params: tuple[str, ...] = field(default=())
+    params: tuple[str, ...] = field(default=(), init=False)
+
+    def __post_init__(self) -> None:
+        found = tuple(dict.fromkeys(re.findall(r":([a-z][a-z0-9_]*)", self.sql)))
+        object.__setattr__(self, "params", found)
 
     @property
     def label(self) -> str:
