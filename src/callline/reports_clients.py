@@ -113,6 +113,5 @@ declare(
             "k.status IN ('active','expiring') AND k.ends_on <= :until ORDER BY "
             "k.ends_on "
         ),
-        params=("until",),
     )
 )

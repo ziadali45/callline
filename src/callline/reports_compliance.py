@@ -50,7 +50,6 @@ declare(
             "SELECT code, kind, due_on FROM data_request WHERE status IN "
             "('received','in_progress') AND due_on < :as_of ORDER BY due_on "
         ),
-        params=("as_of",),
     )
 )
 
@@ -103,6 +102,5 @@ declare(
             "SELECT name, area, due_on, owner FROM compliance_check WHERE status IN "
             "('scheduled','in_progress') AND due_on <= :until ORDER BY due_on "
         ),
-        params=("until",),
     )
 )

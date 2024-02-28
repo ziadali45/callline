@@ -75,7 +75,6 @@ declare(
         ),
         alert_column="duration_seconds",
         alert_above=0,
-        params=("as_of",),
     )
 )
 

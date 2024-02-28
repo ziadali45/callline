@@ -51,7 +51,6 @@ declare(
             "a.status = 'active' AND a.expires_on IS NOT NULL AND a.expires_on <= "
             ":until ORDER BY a.expires_on "
         ),
-        params=("until",),
     )
 )
 

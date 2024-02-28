@@ -68,7 +68,6 @@ declare(
             "SELECT name, holiday_date, paid FROM holiday WHERE holiday_date >= "
             ":from_date ORDER BY holiday_date "
         ),
-        params=("from_date",),
     )
 )
 

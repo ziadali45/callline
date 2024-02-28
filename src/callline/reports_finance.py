@@ -108,6 +108,5 @@ declare(
             "('approved','active') AND period_start <= :on_date AND period_end >= "
             ":on_date ORDER BY amount_cents DESC "
         ),
-        params=("on_date",),
     )
 )

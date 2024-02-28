@@ -61,7 +61,6 @@ declare(
             "SELECT product, seats, expires_on FROM software_license WHERE status IN "
             "('active','expiring') AND expires_on <= :until ORDER BY expires_on "
         ),
-        params=("until",),
     )
 )
 

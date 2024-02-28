@@ -109,6 +109,5 @@ declare(
             "e.status IN ('calibrated','final') GROUP BY a.name HAVING avg_score < "
             ":below ORDER BY avg_score "
         ),
-        params=("below",),
     )
 )
