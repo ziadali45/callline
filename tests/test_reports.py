@@ -35,7 +35,7 @@ def test_unknown_report_refused(store):
 
 def test_missing_param_refused(store):
     with pytest.raises(CalllineError) as caught:
-        run_report(store, "budget_window", {"from_date": "2026-01-01"})
+        run_report(store, "budget_window", {})
     assert caught.value.code == "missing_param"
 
 
