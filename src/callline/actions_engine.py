@@ -14,6 +14,7 @@ from typing import Any
 
 from callline import records
 from callline.errors import conflict, validation
+from callline.registry import ENTITIES
 from callline.specs import ActionSpec
 from callline.store import Store
 
@@ -37,11 +38,23 @@ class ActionContext:
     def move(self, entity: str, key: object, target: str, reason: str = "") -> Record:
         return records.transition_record(self.store, entity, key, target, self.actor, reason=reason)
 
+    def _resolve_refs(self, entity: str, values: Record) -> Record:
+        resolved = dict(values)
+        for field in ENTITIES[entity].fields:
+            value = resolved.get(field.name)
+            if field.kind == "ref" and isinstance(value, str):
+                resolved[field.name] = self.record(str(field.ref), value)["id"]
+        return resolved
+
     def update(self, entity: str, key: object, values: Record) -> Record:
-        return records.update_record(self.store, entity, key, values, self.actor)
+        return records.update_record(
+            self.store, entity, key, self._resolve_refs(entity, values), self.actor
+        )
 
     def create(self, entity: str, values: Record) -> Record:
-        return records.create_record(self.store, entity, values, self.actor)
+        return records.create_record(
+            self.store, entity, self._resolve_refs(entity, values), self.actor
+        )
 
     def tally(self, sql: str, params: tuple[object, ...]) -> int:
         row = self.store.conn.execute(sql, params).fetchone()
