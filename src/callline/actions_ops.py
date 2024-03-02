@@ -261,9 +261,9 @@ def assign_extension(ctx: ActionContext) -> dict[str, Any]:
 def close_ticket(ctx: ActionContext) -> dict[str, Any]:
     ticket = ctx.record("ticket", ctx.param("ticket"))
     path = {
-        "open": ["assigned", "in_progress", "resolved", "closed"],
-        "assigned": ["in_progress", "resolved", "closed"],
-        "in_progress": ["resolved", "closed"],
+        "open": ["assigned", "in_progress", "waiting", "resolved", "closed"],
+        "assigned": ["in_progress", "waiting", "resolved", "closed"],
+        "in_progress": ["waiting", "resolved", "closed"],
         "waiting": ["resolved", "closed"],
         "resolved": ["closed"],
     }
