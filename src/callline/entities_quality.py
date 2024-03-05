@@ -47,6 +47,7 @@ QA_EVALUATION = EntitySpec(
         "final",
         submitted=("disputed",),
         disputed=("calibrated",),
+        calibrated=("final",),
     ),
     validators=("qa_parties",),
     label_field="agent",
