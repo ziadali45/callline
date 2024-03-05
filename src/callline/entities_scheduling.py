@@ -52,7 +52,9 @@ SHIFT_SWAP = EntitySpec(
         ref("cover", "agent"),
         text("reason", required=False),
     ),
-    transitions=flow("requested", "approved", "rejected", "completed", requested=("rejected",)),
+    transitions=flow(
+        "requested", "approved", "completed", requested=("rejected",), approved=("rejected",)
+    ),
     validators=("swap_parties",),
     label_field="shift",
 )
