@@ -54,7 +54,7 @@ def test_swap_reassigns_shift(store, seeder):
     act(store, "approve_swap", swap=swap["code"])
     shift = records.get_record(store, "shift", swap["shift"])
     assert shift["agent"] == swap["cover"]
-    assert status(store, "shift_swap", swap["code"]) == "approved"
+    assert status(store, "shift_swap", swap["code"]) == "completed"
 
 
 def test_publish_roster(store, seeder):
