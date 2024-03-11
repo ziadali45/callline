@@ -93,12 +93,16 @@ class Seeder:
         return self.cache[entity]
 
 
-def run_cli(db_path: object, *argv: str) -> int:
-    return main(["--db", str(db_path), "--actor", ACTOR, *argv])
-
-
-def run_json(db_path: object, *argv: str, capsys: Any) -> tuple[int, Any]:
-    code = main(["--db", str(db_path), "--actor", ACTOR, "--json", *argv])
+def run_cli(db_path: object, capsys: Any, *argv: str) -> tuple[int, str, str]:
+    try:
+        code = main(["--db", str(db_path), "--actor", ACTOR, *argv])
+    except SystemExit as exc:
+        code = int(exc.code or 0)
     captured = capsys.readouterr()
-    payload = json.loads(captured.out) if captured.out.strip() else None
-    return code, payload
+    return code, captured.out, captured.err
+
+
+def run_json(db_path: object, capsys: Any, *argv: str) -> tuple[int, Any, str]:
+    code, out, err = run_cli(db_path, capsys, "--json", *argv)
+    payload = json.loads(out) if out.strip() else None
+    return code, payload, err
