@@ -1,24 +1,18 @@
-"""Entity lifecycle sweeps: clients."""
+"""Entity lifecycle sweeps across every group."""
 
 import pytest
 
 from callline import records
 from callline.errors import CalllineError
 from callline.registry import ENTITIES
-from harness import ACTOR
+from harness import ACTOR, entity_sweep_cases
 
-ENTITIES_IN_GROUP = [
-    "client",
-    "contract",
-    "rate_card",
-    "client_invoice",
-    "invoice_line",
-    "credit_note",
-]
+CASES = entity_sweep_cases()
+IDS = [f"{group}-{entity}" for group, entity in CASES]
 
 
-@pytest.mark.parametrize("entity", ENTITIES_IN_GROUP)
-def test_create_list_show(store, seeder, entity):
+@pytest.mark.parametrize("group,entity", CASES, ids=IDS)
+def test_create_list_show(store, seeder, group, entity):
     record = seeder.seed(entity)
     spec = ENTITIES[entity]
     assert record["status"] == spec.initial_status
@@ -30,8 +24,8 @@ def test_create_list_show(store, seeder, entity):
     assert record["code"] in {row["code"] for row in rows}
 
 
-@pytest.mark.parametrize("entity", ENTITIES_IN_GROUP)
-def test_transition_to_next_status(store, seeder, entity):
+@pytest.mark.parametrize("group,entity", CASES, ids=IDS)
+def test_transition_to_next_status(store, seeder, group, entity):
     record = seeder.seed(entity)
     spec = ENTITIES[entity]
     targets = spec.transitions[record["status"]]
@@ -44,8 +38,8 @@ def test_transition_to_next_status(store, seeder, entity):
     assert "sweep" in moved["notes"]
 
 
-@pytest.mark.parametrize("entity", ENTITIES_IN_GROUP)
-def test_bad_transition_refused(store, seeder, entity):
+@pytest.mark.parametrize("group,entity", CASES, ids=IDS)
+def test_bad_transition_refused(store, seeder, group, entity):
     record = seeder.seed(entity)
     spec = ENTITIES[entity]
     allowed = set(spec.transitions[record["status"]])
@@ -57,15 +51,15 @@ def test_bad_transition_refused(store, seeder, entity):
     assert caught.value.code == "bad_transition"
 
 
-@pytest.mark.parametrize("entity", ENTITIES_IN_GROUP)
-def test_unknown_field_refused(store, entity):
+@pytest.mark.parametrize("group,entity", CASES, ids=IDS)
+def test_unknown_field_refused(store, group, entity):
     with pytest.raises(CalllineError) as caught:
         records.create_record(store, entity, {"no_such_field": 1}, ACTOR)
     assert caught.value.code == "unknown_field"
 
 
-@pytest.mark.parametrize("entity", ENTITIES_IN_GROUP)
-def test_list_filter_by_status(store, seeder, entity):
+@pytest.mark.parametrize("group,entity", CASES, ids=IDS)
+def test_list_filter_by_status(store, seeder, group, entity):
     record = seeder.seed(entity)
     rows, total = records.list_records(store, entity, status=record["status"])
     assert total >= 1
