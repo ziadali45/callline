@@ -106,3 +106,10 @@ def run_json(db_path: object, capsys: Any, *argv: str) -> tuple[int, Any, str]:
     code, out, err = run_cli(db_path, capsys, "--json", *argv)
     payload = json.loads(out) if out.strip() else None
     return code, payload, err
+
+
+def entity_sweep_cases() -> list[tuple[str, str]]:
+    """(group, entity) pairs for parametrized lifecycle sweeps."""
+    from callline.registry import ENTITIES
+
+    return [(spec.group, spec.name) for spec in ENTITIES.values()]
