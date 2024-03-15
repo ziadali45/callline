@@ -123,7 +123,7 @@ def _validate(store: Store, spec: EntitySpec, prepared: Record, existing: Record
 
 def get_record(store: Store, entity: str, key: object) -> Record:
     spec = spec_or_fail(entity)
-    column = "id" if isinstance(key, int) else "code"
+    column = "id" if isinstance(key, int) or str(key).isdigit() else "code"
     row = store.conn.execute(f"SELECT * FROM {spec.table} WHERE {column} = ?", (key,)).fetchone()
     if row is None:
         raise not_found(spec.label, key)
@@ -251,8 +251,8 @@ def list_records(
     offset: int = 0,
 ) -> tuple[list[Record], int]:
     spec = spec_or_fail(entity)
-    if limit < 1 or offset < 0:
-        raise validation("bad_page", "limit must be positive and offset non-negative")
+    if limit < 1 or limit > 1000 or offset < 0:
+        raise validation("bad_page", "limit must be 1..1000 and offset non-negative")
     clauses: list[str] = []
     params: list[object] = []
     if status is not None:
