@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from callline import __version__, observability, records, render, transfer
+from callline import __version__, analytics, observability, records, render, transfer
 from callline.actions import ACTIONS, run_action
 from callline.errors import CalllineError, validation
 from callline.money import parse_cents
@@ -205,6 +205,27 @@ def _system_command(store: Store, args: argparse.Namespace) -> int:
     if command == "backup":
         result = transfer.backup(store, Path(args.path))
         return _emit(args, result, f"backed up to {args.path} ({result['bytes']} bytes)")
+    if command == "analyse":
+        agents = analytics.agents_for_service_level(
+            args.contacts, args.aht, args.target_pct, args.target_seconds
+        )
+        roster = analytics.shrinkage(agents, args.shrinkage_pct)
+        payload = {
+            "contacts": args.contacts,
+            "aht_seconds": args.aht,
+            "erlangs": round(analytics.traffic_erlangs(args.contacts, args.aht), 2),
+            "agents": agents,
+            "roster_with_shrinkage": roster,
+            "predicted_service_level": analytics.service_level_erlang(
+                args.contacts, args.aht, agents, args.target_seconds
+            ),
+        }
+        text = (
+            f"{payload['erlangs']} erlangs needs {agents} agents "
+            f"({roster} rostered with shrinkage) for "
+            f"{payload['predicted_service_level']}% in {args.target_seconds}s"
+        )
+        return _emit(args, payload, text)
     if command == "restore":
         result = transfer.restore(store, Path(args.path))
         return _emit(args, result, f"restored from {args.path}")
@@ -223,6 +244,12 @@ def build_parser() -> argparse.ArgumentParser:
         sub.add_parser(name, help=f"{name} the database" if name == "init" else name)
     audit = sub.add_parser("audit", help="recent audit events")
     audit.add_argument("--limit", type=int, default=50)
+    analyse = sub.add_parser("analyse", help="staffing analysis for an interval")
+    analyse.add_argument("--contacts", type=int, required=True)
+    analyse.add_argument("--aht", type=int, required=True, help="average handle seconds")
+    analyse.add_argument("--target-pct", type=int, default=80)
+    analyse.add_argument("--target-seconds", type=int, default=20)
+    analyse.add_argument("--shrinkage-pct", type=int, default=30)
     for name in ("export", "import", "backup", "restore"):
         leaf = sub.add_parser(name, help=f"{name} data")
         leaf.add_argument("path")
