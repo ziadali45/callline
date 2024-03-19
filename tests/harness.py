@@ -69,8 +69,7 @@ class Seeder:
             return False
         return f"{field.name}-{n}"
 
-    def seed(self, entity: str, **overrides: Any) -> dict[str, Any]:
-        """Create one record; references seed (and cache) their targets."""
+    def values(self, entity: str, overrides: dict[str, Any]) -> dict[str, Any]:
         spec = ENTITIES[entity]
         n = next(self.counter)
         values: dict[str, Any] = {}
@@ -83,6 +82,11 @@ class Seeder:
             values["agent"] = self.seed("agent")["id"]
         if overrides:
             raise AssertionError(f"unknown overrides for {entity}: {sorted(overrides)}")
+        return values
+
+    def seed(self, entity: str, **overrides: Any) -> dict[str, Any]:
+        """Create one record; references seed (and cache) their targets."""
+        values = self.values(entity, overrides)
         record = records.create_record(self.store, entity, values, ACTOR)
         self.cache.setdefault(entity, record)
         return record
