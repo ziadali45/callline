@@ -101,3 +101,32 @@ declare(
         ),
     )
 )
+
+declare(
+    ReportSpec(
+        name="sla_breaches_by_queue",
+        group="queues",
+        title="Queues whose snapshots miss target",
+        sql=(
+            "SELECT q.name AS queue, COUNT(*) AS snapshots FROM service_snapshot "
+            "s JOIN queue q ON q.id = s.queue JOIN sla_policy p ON p.queue = q.id "
+            "WHERE s.offered > 0 AND (s.answered * 100 / s.offered) < "
+            "p.answer_pct GROUP BY q.name ORDER BY snapshots DESC "
+        ),
+        alert_column="snapshots",
+        alert_above=3,
+    )
+)
+
+declare(
+    ReportSpec(
+        name="dispositions_by_category",
+        group="queues",
+        title="Dispositions by category",
+        sql=(
+            "SELECT category, COUNT(*) AS dispositions, SUM(counts_as_sale) AS "
+            "sales_dispositions FROM disposition WHERE status = 'active' GROUP BY "
+            "category ORDER BY dispositions DESC "
+        ),
+    )
+)
