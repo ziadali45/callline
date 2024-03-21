@@ -115,3 +115,37 @@ declare(
         ),
     )
 )
+
+declare(
+    ReportSpec(
+        name="invoice_ageing",
+        group="clients",
+        title="Outstanding invoices by age band",
+        sql=(
+            "SELECT CASE WHEN julianday(:as_of) - julianday(due_on) <= 0 THEN "
+            "'current' WHEN julianday(:as_of) - julianday(due_on) <= 30 THEN "
+            "'1-30' WHEN julianday(:as_of) - julianday(due_on) <= 60 THEN '31-60' "
+            "WHEN julianday(:as_of) - julianday(due_on) <= 90 THEN '61-90' ELSE "
+            "'90+' END AS band, COUNT(*) AS invoices, SUM(total) AS total_cents "
+            "FROM client_invoice WHERE status IN ('issued','overdue') GROUP BY "
+            "band ORDER BY band "
+        ),
+        alert_column="invoices",
+        alert_above=10,
+    )
+)
+
+declare(
+    ReportSpec(
+        name="credit_applied_by_client",
+        group="clients",
+        title="Applied credit notes by client",
+        sql=(
+            "SELECT c.name AS client, COUNT(*) AS notes, SUM(n.amount) AS "
+            "amount_cents FROM credit_note n JOIN client_invoice i ON i.id = "
+            "n.invoice JOIN contract k ON k.id = i.contract JOIN client c ON c.id "
+            "= k.client WHERE n.status = 'applied' GROUP BY c.name ORDER BY "
+            "amount_cents DESC "
+        ),
+    )
+)
