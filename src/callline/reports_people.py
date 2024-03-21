@@ -105,3 +105,29 @@ declare(
         alert_column="code",
     )
 )
+
+declare(
+    ReportSpec(
+        name="agents_by_team",
+        group="people",
+        title="Active team members by team",
+        sql=(
+            "SELECT t.name AS team, COUNT(*) AS members FROM team_member m JOIN "
+            "team t ON t.id = m.team WHERE m.status = 'active' GROUP BY t.name "
+            "ORDER BY members DESC "
+        ),
+    )
+)
+
+declare(
+    ReportSpec(
+        name="certified_skills_by_agent",
+        group="people",
+        title="Certified skills per agent",
+        sql=(
+            "SELECT a.name AS agent, COUNT(*) AS skills, MAX(s.level) AS "
+            "top_level FROM agent_skill s JOIN agent a ON a.id = s.agent WHERE "
+            "s.status = 'active' GROUP BY a.name ORDER BY skills DESC "
+        ),
+    )
+)
