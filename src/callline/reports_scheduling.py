@@ -99,3 +99,32 @@ declare(
         ),
     )
 )
+
+declare(
+    ReportSpec(
+        name="leave_days_by_agent",
+        group="scheduling",
+        title="Approved leave days by agent",
+        sql=(
+            "SELECT a.name AS agent, SUM(l.days) AS days FROM leave_request l "
+            "JOIN agent a ON a.id = l.agent WHERE l.status IN "
+            "('approved','taken') GROUP BY a.name ORDER BY days DESC "
+        ),
+        alert_column="days",
+        alert_above=20,
+    )
+)
+
+declare(
+    ReportSpec(
+        name="overtime_hours_by_team",
+        group="scheduling",
+        title="Approved overtime hours by team",
+        sql=(
+            "SELECT t.name AS team, SUM(o.hours) AS hours FROM overtime_request o "
+            "JOIN agent a ON a.id = o.agent JOIN team_member m ON m.agent = a.id "
+            "JOIN team t ON t.id = m.team WHERE o.status = 'approved' GROUP BY "
+            "t.name ORDER BY hours DESC "
+        ),
+    )
+)
