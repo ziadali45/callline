@@ -113,3 +113,31 @@ declare(
         alert_above=0,
     )
 )
+
+declare(
+    ReportSpec(
+        name="handle_time_by_queue",
+        group="interactions",
+        title="Average handle time by queue",
+        sql=(
+            "SELECT q.name AS queue, COUNT(*) AS calls, AVG(c.talk_seconds + "
+            "c.wrapup_seconds) AS avg_handle_seconds FROM call c JOIN queue q ON "
+            "q.id = c.queue WHERE c.status = 'completed' GROUP BY q.name ORDER BY "
+            "avg_handle_seconds DESC "
+        ),
+    )
+)
+
+declare(
+    ReportSpec(
+        name="tickets_ageing",
+        group="interactions",
+        title="Open tickets by priority",
+        sql=(
+            "SELECT priority, COUNT(*) AS tickets FROM ticket WHERE status NOT IN "
+            "('resolved','closed') GROUP BY priority ORDER BY priority "
+        ),
+        alert_column="tickets",
+        alert_above=25,
+    )
+)
