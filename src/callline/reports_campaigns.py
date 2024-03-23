@@ -101,3 +101,29 @@ declare(
         alert_above=0,
     )
 )
+
+declare(
+    ReportSpec(
+        name="lead_conversion_by_campaign",
+        group="campaigns",
+        title="Converted leads by campaign",
+        sql=(
+            "SELECT c.name AS campaign, COUNT(*) AS leads, SUM(CASE WHEN l.status "
+            "= 'converted' THEN 1 ELSE 0 END) AS converted FROM lead l JOIN "
+            "campaign_list cl ON cl.id = l.list JOIN campaign c ON c.id = "
+            "cl.campaign GROUP BY c.name ORDER BY leads DESC "
+        ),
+    )
+)
+
+declare(
+    ReportSpec(
+        name="attempts_by_outcome",
+        group="campaigns",
+        title="Lead attempts by outcome",
+        sql=(
+            "SELECT outcome, COUNT(*) AS attempts FROM lead_attempt GROUP BY "
+            "outcome ORDER BY attempts DESC "
+        ),
+    )
+)
