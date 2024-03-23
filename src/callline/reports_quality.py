@@ -111,3 +111,29 @@ declare(
         ),
     )
 )
+
+declare(
+    ReportSpec(
+        name="qa_pass_rate_by_agent",
+        group="quality",
+        title="QA evaluations at or above pass mark",
+        sql=(
+            "SELECT a.name AS agent, COUNT(*) AS evaluations, SUM(CASE WHEN "
+            "e.score >= 80 THEN 1 ELSE 0 END) AS passes FROM qa_evaluation e JOIN "
+            "agent a ON a.id = e.agent WHERE e.status = 'final' GROUP BY a.name "
+            "ORDER BY evaluations DESC "
+        ),
+    )
+)
+
+declare(
+    ReportSpec(
+        name="coaching_outcomes",
+        group="quality",
+        title="Completed coaching by outcome",
+        sql=(
+            "SELECT outcome, COUNT(*) AS sessions FROM coaching_session WHERE "
+            "status = 'completed' GROUP BY outcome ORDER BY sessions DESC "
+        ),
+    )
+)
