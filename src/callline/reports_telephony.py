@@ -103,3 +103,29 @@ declare(
         ),
     )
 )
+
+declare(
+    ReportSpec(
+        name="extensions_by_site",
+        group="telephony",
+        title="Extensions by site and status",
+        sql=(
+            "SELECT s.name AS site, e.status, COUNT(*) AS extensions FROM "
+            "extension e LEFT JOIN site s ON s.id = e.site GROUP BY s.name, "
+            "e.status ORDER BY extensions DESC "
+        ),
+    )
+)
+
+declare(
+    ReportSpec(
+        name="recordings_by_queue",
+        group="telephony",
+        title="Recordings by queue",
+        sql=(
+            "SELECT q.name AS queue, COUNT(*) AS recordings FROM recording r JOIN "
+            "call c ON c.id = r.call JOIN queue q ON q.id = c.queue GROUP BY "
+            "q.name ORDER BY recordings DESC "
+        ),
+    )
+)
