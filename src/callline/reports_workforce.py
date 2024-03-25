@@ -119,3 +119,31 @@ declare(
         alert_above=0,
     )
 )
+
+declare(
+    ReportSpec(
+        name="forecast_variance",
+        group="workforce",
+        title="Forecast contacts against snapshots",
+        sql=(
+            "SELECT q.name AS queue, SUM(f.expected_contacts) AS expected, "
+            "SUM(s.offered) AS offered FROM forecast f JOIN queue q ON q.id = "
+            "f.queue LEFT JOIN service_snapshot s ON s.queue = q.id WHERE "
+            "f.status = 'published' GROUP BY q.name ORDER BY expected DESC "
+        ),
+    )
+)
+
+declare(
+    ReportSpec(
+        name="adherence_exceptions",
+        group="workforce",
+        title="Adherence events by kind",
+        sql=(
+            "SELECT kind, COUNT(*) AS events, SUM(minutes) AS minutes FROM "
+            "adherence_event GROUP BY kind ORDER BY events DESC "
+        ),
+        alert_column="events",
+        alert_above=50,
+    )
+)
