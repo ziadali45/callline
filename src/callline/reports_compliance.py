@@ -104,3 +104,30 @@ declare(
         ),
     )
 )
+
+declare(
+    ReportSpec(
+        name="open_findings_by_severity",
+        group="compliance",
+        title="Open audit findings by severity",
+        sql=(
+            "SELECT severity, COUNT(*) AS findings FROM audit_finding WHERE "
+            "status IN ('open','in_progress') GROUP BY severity ORDER BY findings "
+            "DESC "
+        ),
+        alert_column="findings",
+        alert_above=5,
+    )
+)
+
+declare(
+    ReportSpec(
+        name="consent_coverage",
+        group="compliance",
+        title="Consent records by purpose and status",
+        sql=(
+            "SELECT purpose, status, COUNT(*) AS records FROM consent_record "
+            "GROUP BY purpose, status ORDER BY records DESC "
+        ),
+    )
+)
