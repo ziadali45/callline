@@ -105,3 +105,27 @@ declare(
         ),
     )
 )
+
+declare(
+    ReportSpec(
+        name="headsets_by_model",
+        group="facilities",
+        title="Headsets by model and status",
+        sql=(
+            "SELECT model, status, COUNT(*) AS headsets, SUM(cost) AS cost_cents "
+            "FROM headset_asset GROUP BY model, status ORDER BY headsets DESC "
+        ),
+    )
+)
+
+declare(
+    ReportSpec(
+        name="licence_seats",
+        group="facilities",
+        title="Software licence seats by product",
+        sql=(
+            "SELECT product, SUM(seats) AS seats, SUM(annual_cost) AS cost_cents "
+            "FROM software_license GROUP BY product ORDER BY cost_cents DESC "
+        ),
+    )
+)
