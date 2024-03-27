@@ -110,3 +110,29 @@ declare(
         ),
     )
 )
+
+declare(
+    ReportSpec(
+        name="payroll_by_period",
+        group="finance",
+        title="Payroll totals by period",
+        sql=(
+            "SELECT period_start, COUNT(*) AS runs, SUM(gross_total) AS "
+            "gross_cents, SUM(headcount) AS headcount FROM payroll_run GROUP BY "
+            "period_start ORDER BY period_start "
+        ),
+    )
+)
+
+declare(
+    ReportSpec(
+        name="budgets_by_owner",
+        group="finance",
+        title="Budget allocation by owner",
+        sql=(
+            "SELECT owner, COUNT(*) AS budgets, SUM(amount) AS amount_cents FROM "
+            "budget WHERE status IN ('approved','active') GROUP BY owner ORDER BY "
+            "amount_cents DESC "
+        ),
+    )
+)
