@@ -188,4 +188,26 @@ def test_resolve_finding_and_assign_extension(store, seeder):
 
 
 def test_action_catalogue_complete():
-    assert len(ACTIONS) == 24
+    assert len(ACTIONS) == 36
+
+
+def test_move_actions(store, seeder):
+    client = seeder.seed("client")
+    act(store, "activate_client", client=client["code"])
+    assert status(store, "client", client["code"]) == "active"
+    queue = seeder.seed("queue")
+    act(store, "activate_queue", queue=queue["code"])
+    assert status(store, "queue", queue["code"]) == "active"
+    forecast = seeder.seed("forecast")
+    act(store, "publish_forecast", forecast=forecast["code"])
+    assert status(store, "forecast", forecast["code"]) == "published"
+    budget = seeder.seed("budget")
+    act(store, "approve_budget", budget=budget["code"])
+    assert status(store, "budget", budget["code"]) == "approved"
+    agent = seeder.seed("agent")
+    records.transition_record(store, "agent", agent["code"], "training", ACTOR)
+    act(store, "activate_agent", agent=agent["code"])
+    assert status(store, "agent", agent["code"]) == "active"
+    contract = seeder.seed("contract")
+    act(store, "activate_contract", contract=contract["code"])
+    assert status(store, "contract", contract["code"]) == "active"

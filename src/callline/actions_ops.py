@@ -4,46 +4,27 @@ from __future__ import annotations
 
 from typing import Any
 
-from callline.actions_engine import ActionContext, action, move_action
+from callline.actions_engine import ActionContext, action, simple_move
 from callline.specs import ActionSpec, count, money, ref, text
 
-move_action(
-    ActionSpec(
-        "pause_campaign",
-        "campaigns",
-        "Pause an active campaign",
-        "pause_campaign",
-        (ref("campaign", "campaign"), text("reason")),
-    ),
-    "campaign",
-    "campaign",
-    "paused",
-    reason_param="reason",
+simple_move(
+    "pause_campaign", "campaigns", "Pause an active campaign", "campaign", "paused", reason=True
 )
-move_action(
-    ActionSpec(
-        "apply_credit_note",
-        "clients",
-        "Apply an issued credit note",
-        "apply_credit_note",
-        (ref("credit_note", "credit_note"),),
-    ),
-    "credit_note",
+simple_move(
+    "apply_credit_note",
+    "clients",
+    "Apply an issued credit note",
     "credit_note",
     "applied",
     result_fields=("amount",),
 )
-move_action(
-    ActionSpec(
-        "approve_expense",
-        "finance",
-        "Approve an expense claim",
-        "approve_expense",
-        (ref("claim", "expense_claim"),),
-    ),
+simple_move(
+    "approve_expense",
+    "finance",
+    "Approve an expense claim",
     "expense_claim",
-    "claim",
     "approved",
+    param="claim",
     result_fields=("amount",),
 )
 
@@ -272,3 +253,24 @@ def close_ticket(ctx: ActionContext) -> dict[str, Any]:
     for step in steps or []:
         ticket = ctx.move("ticket", ticket["id"], step, ctx.param("reason"))
     return {"ticket": ticket["code"], "status": ticket["status"]}
+
+
+simple_move("activate_client", "clients", "Activate a prospect client", "client", "active")
+simple_move("activate_queue", "queues", "Activate a planned queue", "queue", "active")
+simple_move("publish_forecast", "workforce", "Publish a draft forecast", "forecast", "published")
+simple_move(
+    "investigate_complaint",
+    "compliance",
+    "Start investigating a complaint",
+    "complaint",
+    "investigating",
+)
+simple_move("approve_budget", "finance", "Approve a draft budget", "budget", "approved")
+simple_move(
+    "approve_purchase_order",
+    "facilities",
+    "Approve a purchase order",
+    "purchase_order",
+    "approved",
+    param="order",
+)

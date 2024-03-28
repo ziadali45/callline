@@ -20,7 +20,9 @@ FORBIDDEN_TRACKED = (
 
 
 def tracked_files():
-    out = subprocess.run(["/usr/bin/git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True)
+    out = subprocess.run(
+        ["/usr/bin/git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
+    )
     return out.stdout.splitlines()
 
 
@@ -34,7 +36,7 @@ def test_no_forbidden_tracked_files():
 def test_catalogue_counts():
     assert len(ENTITIES) == 72
     assert len(REPORTS) == 120
-    assert len(ACTIONS) == 24
+    assert len(ACTIONS) == 36
 
 
 def test_module_sizes():
