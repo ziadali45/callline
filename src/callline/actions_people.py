@@ -4,59 +4,43 @@ from __future__ import annotations
 
 from typing import Any
 
-from callline.actions_engine import ActionContext, action, move_action
+from callline.actions_engine import ActionContext, action, simple_move
 from callline.specs import ActionSpec, count, ref, text
 
-move_action(
-    ActionSpec(
-        "approve_leave",
-        "scheduling",
-        "Approve a leave request",
-        "approve_leave",
-        (ref("leave", "leave_request"),),
-    ),
+simple_move(
+    "approve_leave",
+    "scheduling",
+    "Approve a leave request",
     "leave_request",
-    "leave",
     "approved",
+    param="leave",
     result_fields=("days",),
 )
-move_action(
-    ActionSpec(
-        "reject_leave",
-        "scheduling",
-        "Reject a leave request",
-        "reject_leave",
-        (ref("leave", "leave_request"), text("reason")),
-    ),
+simple_move(
+    "reject_leave",
+    "scheduling",
+    "Reject a leave request",
     "leave_request",
-    "leave",
     "rejected",
-    reason_param="reason",
+    param="leave",
+    reason=True,
 )
-move_action(
-    ActionSpec(
-        "finalise_qa",
-        "quality",
-        "Finalise a calibrated QA evaluation",
-        "finalise_qa",
-        (ref("evaluation", "qa_evaluation"),),
-    ),
+simple_move(
+    "finalise_qa",
+    "quality",
+    "Finalise a calibrated QA evaluation",
     "qa_evaluation",
-    "evaluation",
     "final",
+    param="evaluation",
     result_fields=("score",),
 )
-move_action(
-    ActionSpec(
-        "approve_overtime",
-        "scheduling",
-        "Approve an overtime request",
-        "approve_overtime",
-        (ref("request", "overtime_request"),),
-    ),
+simple_move(
+    "approve_overtime",
+    "scheduling",
+    "Approve an overtime request",
     "overtime_request",
-    "request",
     "approved",
+    param="request",
     result_fields=("hours",),
 )
 
@@ -228,3 +212,22 @@ def certify_skill(ctx: ActionContext) -> dict[str, Any]:
         },
     )
     return {"agent_skill": created["code"], "level": created["level"]}
+
+
+simple_move("activate_agent", "people", "Move a training agent to active", "agent", "active")
+simple_move("approve_script", "campaigns", "Approve a draft script", "script", "approved")
+simple_move(
+    "disable_extension", "telephony", "Disable an assigned extension", "extension", "disabled"
+)
+simple_move(
+    "approve_timesheet", "finance", "Approve a submitted timesheet", "timesheet", "approved"
+)
+simple_move("activate_contract", "clients", "Activate a draft contract", "contract", "active")
+simple_move(
+    "ready_campaign_list",
+    "campaigns",
+    "Mark a campaign list ready",
+    "campaign_list",
+    "ready",
+    param="list",
+)
