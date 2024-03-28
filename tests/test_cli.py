@@ -12,7 +12,7 @@ def test_init_health_catalogue(db_path, capsys):
     code, out, _ = run_cli(db_path, capsys, "catalogue")
     assert code == 0
     assert "72 entities" in out
-    assert "96 reports" in out
+    assert "120 reports" in out
     assert "24 actions" in out
 
 
