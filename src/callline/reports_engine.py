@@ -24,6 +24,19 @@ def declare(spec: ReportSpec) -> ReportSpec:
     return spec
 
 
+def report(
+    name: str,
+    group: str,
+    title: str,
+    sql: str,
+    *,
+    alert: tuple[str, float] | None = None,
+) -> ReportSpec:
+    """Declare a report in one call; the alert pair travels together."""
+    column, above = alert if alert else (None, None)
+    return declare(ReportSpec(name, group, title, sql, alert_column=column, alert_above=above))
+
+
 def report_or_fail(name: str) -> ReportSpec:
     spec = REPORTS.get(name)
     if spec is None:
