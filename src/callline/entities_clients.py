@@ -84,12 +84,12 @@ CLIENT_INVOICE = EntitySpec(
     transitions=flow(
         "draft",
         "issued",
-        "paid",
         "overdue",
+        "paid",
         "void",
         draft=("void",),
-        issued=("void",),
-        overdue=("paid",),
+        issued=("paid", "void"),
+        overdue=("void",),
     ),
     validators=(
         "invoice_math",
