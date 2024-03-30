@@ -9,6 +9,6 @@
   workforce, compliance, facilities, and finance.
 - Declaration-driven records with lifecycles, cross-entity validators,
   audited mutations, and sequence codes.
-- 96 declared reports with alert shaping and 24 transactional actions.
+- 120 declared reports with alert shaping and 36 transactional actions.
 - Export/import with reference remapping, verified backup/restore,
   health and Prometheus metrics, structured JSON logging.

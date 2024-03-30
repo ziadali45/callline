@@ -14,7 +14,9 @@ totals to drift.
 
 ```bash
 callline --db centre.db init
-callline --db centre.db --actor ops.lead client add --name "Northwind Retail"
+callline --db centre.db --actor ops.lead client add --name "Northwind Retail" \
+  --industry retail --contact-name "Jo North" --contact-email jo@example.com \
+  --country GB --credit-limit 5000.00 --account-manager ops.lead
 callline --db centre.db client list
 callline --db centre.db health
 ```
@@ -44,3 +46,62 @@ consistent everywhere: `0` answered, `1` negative or partial answer,
 - `docs/architecture.md` — layering, storage, and invariants.
 - `SECURITY.md` — actor attribution model and data protection.
 - `CONTRIBUTING.md` — development setup and quality gates.
+
+## Working with records
+
+Every entity supports the same leaves: `add`, `list`, `show`, `update`,
+`transition`, and `delete`. References accept a record code or numeric
+id. Money flags take decimal dollars and are stored as integer cents;
+fractional cents are refused rather than rounded.
+
+```bash
+callline --db centre.db --actor ops.lead agent add --name "Mina Ops" \
+  --email mina@example.com --employee-no E-100 --hired-on 2026-01-05 \
+  --languages en,ar --employment full_time
+callline --db centre.db agent list --status applicant --limit 20
+callline --db centre.db --actor ops.lead agent transition AGT-0001 training
+```
+
+## Reports and actions
+
+Declared reports answer operational questions over live data; an alert
+column above its threshold makes the answer partial (exit `1`) instead
+of silently succeeding. Actions are transactional multi-record
+operations: issuing an invoice checks its lines sum to the subtotal,
+paying one checks the amount due after applied credit notes, approving
+a shift swap reassigns the shift, and publishing a roster moves every
+draft entry for a date in one transaction.
+
+```bash
+callline --db centre.db report invoices_outstanding
+callline --db centre.db report invoice_ageing --as-of 2026-06-01
+callline --db centre.db --actor finance.lead action issue-invoice --invoice INV-0001
+```
+
+## Workforce analysis
+
+`analyse` runs the Erlang C staffing model for an interval: contacts,
+average handle time, service-level target, and shrinkage produce the
+agents required, expected service level, occupancy, and abandonment
+estimate. Invalid inputs fail with a typed error, never a silent clamp.
+
+```bash
+callline analyse --contacts 900 --aht 240 --target-pct 80 --target-seconds 20
+```
+
+## Data safety
+
+The database, WAL sidecars, backups, and exports are created `0600`.
+Backups are staged beside the destination and replaced atomically;
+restore verifies integrity and schema version before swapping. Export
+and import remap references by record code and report per-row failures
+without aborting the file. Every mutation is audited with the acting
+operator; see `SECURITY.md` for the attribution model.
+
+## Operations
+
+`health` checks integrity and is wired as the container healthcheck.
+`metrics` prints Prometheus gauges derived from live table counts, log
+lines are structured JSON, and Sentry reporting is enabled only when
+`CALLLINE_SENTRY_DSN` is set. See `docs/runbook.md` for daily
+operation and `docs/architecture.md` for the layering invariants.
