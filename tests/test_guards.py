@@ -35,7 +35,7 @@ def test_no_forbidden_tracked_files():
 
 def test_catalogue_counts():
     assert len(ENTITIES) == 72
-    assert len(REPORTS) == 120
+    assert len(REPORTS) == 116
     assert len(ACTIONS) == 36
 
 

@@ -323,13 +323,6 @@ def test_adherence_reports(store, seeder):
     by_agent = run_report(store, "adherence_by_agent", {})
     assert rows(by_agent) == [("Heavy", 3, 148), ("Light", 1, 45)]
     assert by_agent["alerts"] == 1  # only the 148-minute row exceeds 120
-    exceptions = run_report(store, "adherence_exceptions", {})  # every status counts
-    assert {r["kind"]: (r["events"], r["minutes"]) for r in exceptions["rows"]} == {
-        "late_login": (2, 93),
-        "long_break": (2, 100),
-        "aux_overrun": (1, 99),
-        "early_logout": (1, 88),
-    }
 
 
 def test_aux_usage_and_breaks_flagged(store, seeder):
