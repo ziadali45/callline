@@ -40,7 +40,6 @@ class Store:
             )
         if not create and not db_path.exists():
             raise environment("db_missing", f"database {db_path} does not exist; run init first")
-        existed = db_path.exists()
         try:
             conn = sqlite3.connect(db_path, isolation_level=None)
         except (sqlite3.Error, OSError) as exc:
@@ -55,13 +54,13 @@ class Store:
         except (sqlite3.Error, OSError) as exc:
             conn.close()
             raise environment("db_corrupt", f"database {db_path} is unusable: {exc}") from exc
-        if not existed:
-            # Permissions from creation: the file may hold customer data.
-            os.chmod(db_path, 0o600)
-            for suffix in ("-wal", "-shm"):
-                sidecar = Path(str(db_path) + suffix)
-                if sidecar.exists():
-                    os.chmod(sidecar, 0o600)
+        # Tighten on every open: the file may hold customer data and a
+        # pre-existing loose-permission database must not stay readable.
+        os.chmod(db_path, 0o600)
+        for suffix in ("-wal", "-shm"):
+            sidecar = Path(str(db_path) + suffix)
+            if sidecar.exists():
+                os.chmod(sidecar, 0o600)
         return store
 
     def _migrate(self) -> None:

@@ -91,7 +91,7 @@ report(
     (
         "SELECT q.name AS queue, COUNT(*) AS snapshots FROM service_snapshot s JOIN "
         "queue q ON q.id = s.queue JOIN sla_policy p ON p.queue = q.id WHERE "
-        "s.offered > 0 AND (s.answered * 100 / s.offered) < p.answer_pct GROUP BY "
+        "s.offered > 0 AND s.answered * 100 < p.answer_pct * s.offered GROUP BY "
         "q.name ORDER BY snapshots DESC "
     ),
     alert=("snapshots", 3),
