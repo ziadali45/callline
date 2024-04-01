@@ -99,7 +99,7 @@ PARAMS = {
 
 @pytest.mark.parametrize("name", TW)
 def test_reports_empty(store, name):
-    assert len(TW) == 20
+    assert len(TW) == 19
     result = run_report(store, name, PARAMS.get(name, {}))
     assert (result["rows"], result["row_count"], result["alerts"]) == ([], 0, 0)
 
@@ -114,10 +114,19 @@ def test_trunks_by_provider_and_headroom(store, seeder):
         ("Beta 1", "BetaCom", 50, 9999),
         ("Alpha old", "AlphaTel", 99, 55500),
     ]
+    site = seeder.seed("site", name="Headroom Site")
     trunks = [
-        seeder.seed("trunk", name=n, provider=p, channels=c, monthly_cost=m) for n, p, c, m in specs
+        seeder.seed("trunk", name=n, provider=p, channels=c, monthly_cost=m, site=site["id"])
+        for n, p, c, m in specs
     ]
-    seeder.seed("trunk", name="Beta pending", provider="BetaCom", channels=77, monthly_cost=111)
+    seeder.seed(
+        "trunk",
+        name="Beta pending",
+        provider="BetaCom",
+        channels=77,
+        monthly_cost=111,
+        site=site["id"],
+    )
     for trunk in trunks:
         move(store, "trunk", trunk, "active")
     move(store, "trunk", trunks[3], "suspended")
@@ -126,17 +135,18 @@ def test_trunks_by_provider_and_headroom(store, seeder):
         ("BetaCom", 1, 50, 9999),
         ("AlphaTel", 2, 42, 20000),
     ]
-    queue = seeder.seed("queue", name="Headroom")
-    for _ in range(3):
-        recording(store, seeder, queue, 60)
-    seeder.seed("call", queue=queue["id"])  # queued, not completed
-    # Headroom has no status filter and calls carry no trunk: all see 3 completions.
+    site_id = site["id"]
+    for number in ("7201", "7202"):
+        ext = seeder.seed("extension", number=number, site=site_id)
+        move(store, "extension", ext, "assigned")
+    seeder.seed("extension", number="7203", site=site_id)  # available: no channel used
+    # Headroom is channels minus assigned extensions at the trunk's site.
     assert rows(run_report(store, "trunk_utilisation_headroom", {})) == [
-        ("Alpha old", 99, 3),
-        ("Beta pending", 77, 3),
-        ("Beta 1", 50, 3),
-        ("Alpha 1", 30, 3),
-        ("Alpha 2", 12, 3),
+        ("Alpha old", 99, 2, 97),
+        ("Beta pending", 77, 2, 75),
+        ("Beta 1", 50, 2, 48),
+        ("Alpha 1", 30, 2, 28),
+        ("Alpha 2", 12, 2, 10),
     ]
 
 
@@ -651,7 +661,7 @@ def test_report_figures_feed_analytics(store, seeder):
         recording(store, seeder, queue, seconds)
     provider = run_report(store, "trunks_by_provider", {})["rows"][0]
     headroom = run_report(store, "trunk_utilisation_headroom", {})["rows"][0]
-    assert headroom["completed_calls"] == 3
+    assert headroom["headroom_channels"] == 40
     assert analytics.cost_per_contact(provider["monthly_cost_cents"], 3) == 6667
     stored = run_report(store, "recordings_by_status", {})["rows"][0]
     assert (stored["status"], stored["seconds"]) == ("stored", 3000)

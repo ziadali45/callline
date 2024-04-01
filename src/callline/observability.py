@@ -8,6 +8,7 @@ prometheus-client gauges are computed from live table counts.
 from __future__ import annotations
 
 import os
+import sys
 from typing import Any
 
 import sentry_sdk
@@ -20,6 +21,15 @@ from callline.store import Store
 _configured = False
 
 
+class _StderrLogger:
+    """structlog sink resolving stderr at write time (test capture safe)."""
+
+    def msg(self, message: str) -> None:
+        print(message, file=sys.stderr)
+
+    debug = info = warning = error = critical = msg
+
+
 def configure_logging() -> structlog.stdlib.BoundLogger:
     global _configured
     if not _configured:
@@ -28,13 +38,22 @@ def configure_logging() -> structlog.stdlib.BoundLogger:
                 structlog.processors.add_log_level,
                 structlog.processors.TimeStamper(fmt="iso", utc=True),
                 structlog.processors.JSONRenderer(),
-            ]
+            ],
+            # Logs go to stderr so stdout stays machine-readable.
+            logger_factory=lambda *args: _StderrLogger(),
         )
         dsn = os.environ.get("CALLLINE_SENTRY_DSN")
         if dsn:
             sentry_sdk.init(dsn=dsn, traces_sample_rate=0.0)
         _configured = True
     return structlog.get_logger("callline")
+
+
+def log_error(code: str, message: str) -> None:
+    """Emit one structured error line; Sentry captures when configured."""
+    configure_logging().warning("command_failed", code=code, message=message)
+    if os.environ.get("CALLLINE_SENTRY_DSN"):
+        sentry_sdk.capture_message(f"{code}: {message}", level="warning")
 
 
 def health(store: Store) -> dict[str, Any]:

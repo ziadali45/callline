@@ -78,9 +78,10 @@ report(
     "telephony",
     "Trunk channel headroom",
     (
-        "SELECT t.name AS trunk, t.channels, COUNT(c.id) AS completed_calls FROM "
-        "trunk t LEFT JOIN call c ON c.status = 'completed' GROUP BY t.name, "
-        "t.channels ORDER BY t.channels DESC "
+        "SELECT t.name AS trunk, t.channels, COUNT(e.id) AS assigned_extensions, "
+        "t.channels - COUNT(e.id) AS headroom_channels FROM trunk t LEFT JOIN "
+        "extension e ON e.site = t.site AND e.status = 'assigned' GROUP BY "
+        "t.name, t.channels ORDER BY headroom_channels DESC "
     ),
 )
 

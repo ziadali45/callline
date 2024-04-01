@@ -235,7 +235,9 @@ def _system_command(store: Store, args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="callline", description=__doc__)
     parser.add_argument("--db", default="callline.db", help="database path")
-    parser.add_argument("--actor", default="operator", help="acting operator for audit")
+    parser.add_argument(
+        "--actor", default=None, help="acting operator for audit (required to mutate)"
+    )
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     parser.add_argument("--version", action="version", version=f"callline {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -296,6 +298,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     observability.configure_logging()
     store = None
+    mutating = (
+        args.command in ENTITIES
+        and getattr(args, "entity_command", "") in ("add", "update", "transition", "delete")
+    ) or args.command in ("action", "import", "restore")
+    if mutating and not (args.actor or "").strip():
+        print("error [actor_required]: pass --actor for mutations", file=sys.stderr)
+        return 2
     try:
         store = Store.open(args.db, create=args.command == "init")
         if args.command in ENTITIES:
@@ -306,6 +315,7 @@ def main(argv: list[str] | None = None) -> int:
             return _action_command(store, ACTIONS[args.action_name], args)
         return _system_command(store, args)
     except CalllineError as exc:
+        observability.log_error(exc.code, exc.message)
         if getattr(args, "json", False):
             print(render.as_json(exc.as_dict()), file=sys.stderr)
         else:
