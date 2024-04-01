@@ -243,10 +243,7 @@ def test_ticket_callback_survey_and_escalation_reports(store, seeder):
     by_priority = report(store, "tickets_by_priority")
     expected = [("urgent", 26), ("normal", 21), ("high", 2), ("low", 1)]
     assert pairs(by_priority, "priority", "tickets") == expected
-    ageing = report(store, "tickets_ageing")
-    expected = [("high", 2), ("low", 1), ("normal", 21), ("urgent", 26)]
-    assert pairs(ageing, "priority", "tickets") == expected
-    assert ageing["alerts"] == 1  # 26 > 25, 21 is not
+    assert by_priority["alerts"] == 1  # 26 > 25, 21 is not
     by_agent = report(store, "tickets_by_agent")
     assert pairs(by_agent, "agent", "tickets") == [("Ada Tk", 21), ("Ben Tk", 2)]
     assert by_agent["alerts"] == 1  # 21 > 20

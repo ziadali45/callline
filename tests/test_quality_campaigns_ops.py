@@ -298,7 +298,7 @@ def test_campaign_reports_exact(store, seeder):
     caller = agent(seeder, "Caller")
     for outcome in ["no_answer"] * 3 + ["busy"] * 2 + ["converted", "refused"]:
         seeder.seed("lead_attempt", lead=pending["id"], agent=caller["id"], outcome=outcome)
-    for report_name in ("lead_attempt_outcomes", "attempts_by_outcome"):
+    for report_name in ("lead_attempt_outcomes",):
         found = rows(store, report_name)["rows"]
         assert found[0] == {"outcome": "no_answer", "attempts": 3}
         assert {r["outcome"]: r["attempts"] for r in found} == {
@@ -564,7 +564,7 @@ def test_record_lead_attempt_bad_outcome_and_cap(store, seeder):
     refused("lead_attempts", attempt, "2026-02-21 16:00", "no_answer")
     kept = records.get_record(store, "lead", prospect["code"])
     assert (kept["attempts"], kept["last_attempt_at"]) == (6, "2026-02-21 15:00")
-    assert rows(store, "attempts_by_outcome")["rows"] == [
+    assert rows(store, "lead_attempt_outcomes")["rows"] == [
         {"outcome": "no_answer", "attempts": 1},
     ]
 

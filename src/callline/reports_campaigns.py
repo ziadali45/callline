@@ -95,13 +95,3 @@ report(
         "ORDER BY leads DESC "
     ),
 )
-
-report(
-    "attempts_by_outcome",
-    "campaigns",
-    "Lead attempts by outcome",
-    (
-        "SELECT outcome, COUNT(*) AS attempts FROM lead_attempt GROUP BY outcome "
-        "ORDER BY attempts DESC "
-    ),
-)

@@ -108,14 +108,3 @@ report(
         "'published' GROUP BY q.name ORDER BY expected DESC "
     ),
 )
-
-report(
-    "adherence_exceptions",
-    "workforce",
-    "Adherence events by kind",
-    (
-        "SELECT kind, COUNT(*) AS events, SUM(minutes) AS minutes FROM "
-        "adherence_event GROUP BY kind ORDER BY events DESC "
-    ),
-    alert=("events", 50),
-)

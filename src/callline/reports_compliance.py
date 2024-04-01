@@ -82,16 +82,6 @@ report(
     ),
 )
 
-report(
-    "open_findings_by_severity",
-    "compliance",
-    "Open audit findings by severity",
-    (
-        "SELECT severity, COUNT(*) AS findings FROM audit_finding WHERE status IN "
-        "('open','in_progress') GROUP BY severity ORDER BY findings DESC "
-    ),
-    alert=("findings", 5),
-)
 
 report(
     "consent_coverage",

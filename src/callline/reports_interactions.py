@@ -44,6 +44,7 @@ report(
         "SELECT priority, COUNT(*) AS tickets FROM ticket WHERE status NOT IN "
         "('resolved','closed') GROUP BY priority ORDER BY tickets DESC "
     ),
+    alert=("tickets", 25),
 )
 
 report(
@@ -102,15 +103,4 @@ report(
         "c.queue WHERE c.status = 'completed' GROUP BY q.name ORDER BY "
         "avg_handle_seconds DESC "
     ),
-)
-
-report(
-    "tickets_ageing",
-    "interactions",
-    "Open tickets by priority",
-    (
-        "SELECT priority, COUNT(*) AS tickets FROM ticket WHERE status NOT IN "
-        "('resolved','closed') GROUP BY priority ORDER BY priority "
-    ),
-    alert=("tickets", 25),
 )
