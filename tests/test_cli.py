@@ -80,7 +80,7 @@ def test_json_error_shape(db_path, capsys):
     code, _out, err = run_cli(db_path, capsys, "--json", "client", "show", "CLI-9999")
     assert code == 1
     # stderr carries the structured log line plus the JSON error object.
-    payload = json.loads([line for line in err.splitlines() if '"error"' in line][-1])
+    payload = json.loads(err[err.index("\n{") + 1 :])
     assert payload["error"] == "not_found"
     assert '"event": "command_failed"' in err
 
