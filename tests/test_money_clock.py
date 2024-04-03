@@ -35,11 +35,6 @@ def test_format_and_average():
         money.average_cents(100, 0)
 
 
-def test_percent_of():
-    assert money.percent_of(1, 3) == 33.3
-    assert money.percent_of(5, 0) == 0.0
-
-
 def test_add_months_clamps():
     assert clock.add_months(date(2026, 1, 31), 1) == date(2026, 2, 28)
     assert clock.add_months(date(2026, 12, 15), 2) == date(2027, 2, 15)

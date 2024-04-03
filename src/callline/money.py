@@ -39,11 +39,3 @@ def average_cents(total_cents: int, count: int) -> int:
         raise validation("bad_average", "cannot average over zero items")
     result = (Decimal(total_cents) / Decimal(count)).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
     return int(result)
-
-
-def percent_of(part: int, whole: int) -> float:
-    """Percentage with one decimal, half-up; zero whole is 0.0 by contract."""
-    if whole == 0:
-        return 0.0
-    value = (Decimal(part) * 100 / Decimal(whole)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
-    return float(value)
