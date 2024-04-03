@@ -86,9 +86,7 @@ def escalate_ticket(ctx: ActionContext) -> dict[str, Any]:
 def complete_callback(ctx: ActionContext) -> dict[str, Any]:
     callback = ctx.record("callback", ctx.param("callback"))
     ctx.update("callback", callback["id"], {"attempts": callback["attempts"] + 1})
-    if callback["status"] == "scheduled":
-        ctx.move("callback", callback["id"], "due")
-    done = ctx.move("callback", callback["id"], "completed")
+    done = ctx.move_through("callback", callback, "due", "completed")
     return {"callback": done["code"], "attempts": done["attempts"]}
 
 
@@ -206,9 +204,9 @@ def pay_invoice(ctx: ActionContext) -> dict[str, Any]:
 )
 def resolve_finding(ctx: ActionContext) -> dict[str, Any]:
     finding = ctx.record("audit_finding", ctx.param("finding"))
-    if finding["status"] == "open":
-        ctx.move("audit_finding", finding["id"], "in_progress")
-    done = ctx.move("audit_finding", finding["id"], "resolved", ctx.param("reason"))
+    done = ctx.move_through(
+        "audit_finding", finding, "in_progress", "resolved", ctx.param("reason")
+    )
     return {"finding": done["code"]}
 
 

@@ -11,8 +11,11 @@ import itertools
 import json
 from typing import Any
 
+import pytest
+
 from callline import records
 from callline.cli import main
+from callline.errors import CalllineError
 from callline.registry import ENTITIES
 from callline.specs import Field
 from callline.store import Store
@@ -117,3 +120,19 @@ def entity_sweep_cases() -> list[tuple[str, str]]:
     from callline.registry import ENTITIES
 
     return [(spec.group, spec.name) for spec in ENTITIES.values()]
+
+
+def refused(code: str, fn: Any, *args: Any, **kwargs: Any) -> None:
+    """Assert a call refuses with exactly this stable error code."""
+    with pytest.raises(CalllineError) as caught:
+        fn(*args, **kwargs)
+    assert caught.value.code == code
+
+
+def status_of(store: Store, entity: str, code: object) -> str:
+    return str(records.get_record(store, entity, code)["status"])
+
+
+def error_payload(err: str) -> dict[str, Any]:
+    """Parse the JSON error object that follows the structured log line."""
+    return dict(json.loads(err[err.index("\n{") + 1 :]))

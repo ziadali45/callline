@@ -33,21 +33,29 @@ def table(rows: list[dict[str, Any]], columns: list[str]) -> str:
     return "\n".join(lines)
 
 
+def _money_values(spec: EntitySpec, record: dict[str, Any]) -> dict[str, int]:
+    return {
+        field.name: record[field.name]
+        for field in spec.fields
+        if field.kind == "money" and isinstance(record.get(field.name), int)
+    }
+
+
 def record_view(spec: EntitySpec, record: dict[str, Any]) -> dict[str, Any]:
     """Money fields render as decimal strings beside their cent values."""
     view = dict(record)
-    for field in spec.fields:
-        if field.kind == "money" and isinstance(record.get(field.name), int):
-            view[f"{field.name}_display"] = format_cents(record[field.name])
+    for name, cents in _money_values(spec, record).items():
+        view[f"{name}_display"] = format_cents(cents)
     return view
 
 
 def record_text(spec: EntitySpec, record: dict[str, Any]) -> str:
     lines = [f"{spec.label} {record['code']} [{record['status']}]"]
+    money = _money_values(spec, record)
     for field in spec.fields:
         value = record.get(field.name)
-        if field.kind == "money" and isinstance(value, int):
-            value = f"{format_cents(value)} ({value} cents)"
+        if field.name in money:
+            value = f"{format_cents(money[field.name])} ({money[field.name]} cents)"
         lines.append(f"  {field.name}: {_cell(value)}")
     if record.get("notes"):
         lines.append(f"  notes: {record['notes']}")
