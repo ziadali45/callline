@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from callline import clock
-from callline.validators import ValidatorContext, validator
+from callline.validators import ValidatorContext, capacity_check, validator
 
 
 @validator("call_timing")
@@ -46,16 +46,19 @@ def _coaching_parties(ctx: ValidatorContext) -> None:
 
 @validator("course_capacity")
 def _course_capacity(ctx: ValidatorContext) -> None:
-    course = ctx.fetch("training_course", ctx.get("course"))
-    if course is None or ctx.get("status") == "dropped":
-        return
-    enrolled = ctx.tally(
-        "SELECT COUNT(*) FROM training_enrollment "
-        "WHERE course = ? AND status IN ('enrolled','attending') AND id IS NOT ?",
-        (course["id"], ctx.values.get("id")),
+    capacity_check(
+        ctx,
+        parent_entity="training_course",
+        parent_field="course",
+        limit_field="capacity",
+        exempt_status="dropped",
+        count_sql=(
+            "SELECT COUNT(*) FROM training_enrollment WHERE course = ? "
+            "AND status IN ('enrolled','attending') AND id IS NOT ?"
+        ),
+        code="course_capacity",
+        message="course {code} is full",
     )
-    if enrolled + 1 > int(course["capacity"]):
-        ctx.refuse("course_capacity", f"course {course['code']} is full")
 
 
 @validator("lead_attempts")

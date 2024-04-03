@@ -1,6 +1,5 @@
-import json
 
-from harness import run_cli, run_json
+from harness import error_payload, run_cli, run_json
 
 
 def test_init_health_catalogue(db_path, capsys):
@@ -80,7 +79,7 @@ def test_json_error_shape(db_path, capsys):
     code, _out, err = run_cli(db_path, capsys, "--json", "client", "show", "CLI-9999")
     assert code == 1
     # stderr carries the structured log line plus the JSON error object.
-    payload = json.loads(err[err.index("\n{") + 1 :])
+    payload = error_payload(err)
     assert payload["error"] == "not_found"
     assert '"event": "command_failed"' in err
 

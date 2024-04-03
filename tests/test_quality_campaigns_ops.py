@@ -4,17 +4,15 @@ Each scenario names its own records and asserts the precise rows,
 counts, averages, statuses, and refusal codes those records produce.
 """
 
-import json
 
 import pytest
 
 from callline import records
 from callline.actions import run_action
-from callline.errors import CalllineError
 from callline.registry import ENTITIES
 from callline.reports_engine import run_report
 from callline.store import Store
-from harness import ACTOR, Seeder, run_json
+from harness import ACTOR, Seeder, error_payload, refused, run_json, status_of
 
 LIFECYCLE_CASES = (
     "qa_evaluation:draft:calibrated qa_evaluation:draft:final qa_evaluation:submitted:final "
@@ -41,16 +39,6 @@ RANGE_CASES = (
 
 def act(store, name, **params):
     return run_action(store, name, params, ACTOR)["result"]
-
-
-def status(store, entity, code):
-    return records.get_record(store, entity, code)["status"]
-
-
-def refused(code, fn, *args, **kwargs):
-    with pytest.raises(CalllineError) as caught:
-        fn(*args, **kwargs)
-    assert caught.value.code == code
 
 
 def walk(store, entity, record, target):
@@ -337,11 +325,11 @@ def test_finalise_qa_exact_and_refusals(store, seeder):
         "evaluation": ev["code"],
         "score": 83,
     }
-    assert status(store, "qa_evaluation", ev["code"]) == "final"
+    assert status_of(store, "qa_evaluation", ev["code"]) == "final"
     for target in ("draft", "submitted", "final"):
         other = qa(store, seeder, ada, eve, 83, target)
         refused("bad_transition", act, store, "finalise_qa", evaluation=other["code"])
-        assert status(store, "qa_evaluation", other["code"]) == target
+        assert status_of(store, "qa_evaluation", other["code"]) == target
 
 
 def test_complete_coaching_exact_and_refusals(store, seeder):
@@ -433,7 +421,7 @@ def test_enrol_agent_exact_duplicate_full_and_release(store, seeder):
             agent=ben["code"],
             enrolled_on="2026-02-16",
         )
-        assert status(store, "training_enrollment", freed["enrollment"]) == "enrolled"
+        assert status_of(store, "training_enrollment", freed["enrollment"]) == "enrolled"
 
 
 def test_start_and_pause_campaign_exact_and_refusals(store, seeder):
@@ -446,7 +434,7 @@ def test_start_and_pause_campaign_exact_and_refusals(store, seeder):
         "campaign": owner["code"],
         "ready_lists": 2,
     }
-    assert status(store, "campaign", owner["code"]) == "active"
+    assert status_of(store, "campaign", owner["code"]) == "active"
     refused("bad_transition", act, store, "start_campaign", campaign=owner["code"])
     assert act(store, "pause_campaign", campaign=owner["code"], reason="list quality") == {
         "campaign": owner["code"]
@@ -455,14 +443,14 @@ def test_start_and_pause_campaign_exact_and_refusals(store, seeder):
     assert paused["status"] == "paused"
     assert "active->paused: list quality" in paused["notes"]
     assert act(store, "start_campaign", campaign=owner["code"])["ready_lists"] == 2
-    assert status(store, "campaign", owner["code"]) == "active"  # resumed from paused
+    assert status_of(store, "campaign", owner["code"]) == "active"  # resumed from paused
     refused("missing_param", act, store, "pause_campaign", campaign=owner["code"])
     for target in ("draft", "paused", "completed", "cancelled"):
         other = campaign(store, seeder, f"Cannot pause {target}", target)
         refused(
             "bad_transition", act, store, "pause_campaign", campaign=other["code"], reason="why not"
         )
-        assert status(store, "campaign", other["code"]) == target
+        assert status_of(store, "campaign", other["code"]) == target
     done = campaign(store, seeder, "Finished", "completed")
     camp_list(store, seeder, done, "ready-b", "ready")
     refused("bad_transition", act, store, "start_campaign", campaign=done["code"])
@@ -474,25 +462,25 @@ def test_start_campaign_without_ready_list_refused(store, seeder, list_target):
     if list_target is not None:
         camp_list(store, seeder, owner, "only-list", list_target)
     refused("campaign_not_ready", act, store, "start_campaign", campaign=owner["code"])
-    assert status(store, "campaign", owner["code"]) == "draft"
+    assert status_of(store, "campaign", owner["code"]) == "draft"
 
 
 def test_approve_script_and_ready_list_exact_and_refusals(store, seeder):
     draft = script(store, seeder, "opening-v4", "draft", version=4)
     assert act(store, "approve_script", script=draft["code"]) == {"script": draft["code"]}
-    assert status(store, "script", draft["code"]) == "approved"
+    assert status_of(store, "script", draft["code"]) == "approved"
     for target in ("approved", "active", "retired"):
         other = script(store, seeder, f"settled-{target}", target)
         refused("bad_transition", act, store, "approve_script", script=other["code"])
-        assert status(store, "script", other["code"]) == target
+        assert status_of(store, "script", other["code"]) == target
     owner = campaign(store, seeder, "Lists")
     loading = camp_list(store, seeder, owner, "fresh-list", "loading")
     assert act(store, "ready_campaign_list", list=loading["code"]) == {"list": loading["code"]}
-    assert status(store, "campaign_list", loading["code"]) == "ready"
+    assert status_of(store, "campaign_list", loading["code"]) == "ready"
     for target in ("ready", "in_use", "exhausted", "archived"):
         other = camp_list(store, seeder, owner, f"settled-{target}", target)
         refused("bad_transition", act, store, "ready_campaign_list", list=other["code"])
-        assert status(store, "campaign_list", other["code"]) == target
+        assert status_of(store, "campaign_list", other["code"]) == target
 
 
 @pytest.mark.parametrize("outcome", ["no_answer", "busy", "callback", "refused", "wrong_number"])
@@ -538,7 +526,7 @@ def test_record_lead_attempt_converted(store, seeder, case):
         outcome="converted",
     )
     assert result["attempts"] == 2
-    assert status(store, "lead", prospect["code"]) == expected
+    assert status_of(store, "lead", prospect["code"]) == expected
 
 
 def test_record_lead_attempt_bad_outcome_and_cap(store, seeder):
@@ -698,10 +686,10 @@ def test_lifecycle_refusals(store, seeder, case):
     refused(
         "bad_transition", records.transition_record, store, entity, record["code"], target, ACTOR
     )
-    assert status(store, entity, record["code"]) == start
+    assert status_of(store, entity, record["code"]) == start
 
 
-def test_dispute_round_trip_list_chain_and_unknown_status(store, seeder):
+def test_dispute_round_trip_list_chain_and_unknown_status_of(store, seeder):
     ada, eve = agent(seeder, "Ada"), agent(seeder, "Eve")
     ev = qa(store, seeder, ada, eve, 64, "disputed")
     records.transition_record(store, "qa_evaluation", ev["code"], "calibrated", ACTOR)
@@ -712,7 +700,7 @@ def test_dispute_round_trip_list_chain_and_unknown_status(store, seeder):
         assert moved["status"] == step
     draft = script(store, seeder, "status-check")
     refused("bad_status", records.transition_record, store, "script", draft["code"], "live", ACTOR)
-    assert status(store, "script", draft["code"]) == "draft"
+    assert status_of(store, "script", draft["code"]) == "draft"
 
 
 # --------------------------------------------------------------------------- CLI
@@ -791,7 +779,7 @@ def test_cli_quality_and_campaign_actions(db_path, capsys):
         db_path, capsys, "action", "start_campaign", "--campaign", codes["campaign"]
     )
     assert (code, payload) == (1, None)
-    assert json.loads(err)["error"] == "campaign_not_ready"
+    assert error_payload(err)["error"] == "campaign_not_ready"
     payload = cli(db_path, capsys, "action", "ready_campaign_list", "--list", codes["list"])
     assert payload["result"] == {"list": codes["list"]}
     payload = cli(db_path, capsys, "action", "start_campaign", "--campaign", codes["campaign"])

@@ -126,17 +126,39 @@ def _rate_card_window(ctx: ValidatorContext) -> None:
         ctx.refuse("rate_card_window", "rate card effective date is outside the contract")
 
 
+def capacity_check(
+    ctx: ValidatorContext,
+    *,
+    parent_entity: str,
+    parent_field: str,
+    limit_field: str,
+    exempt_status: str,
+    count_sql: str,
+    code: str,
+    message: str,
+) -> None:
+    parent = ctx.fetch(parent_entity, ctx.get(parent_field))
+    if parent is None or ctx.get("status") == exempt_status:
+        return
+    taken = ctx.tally(count_sql, (parent["id"], ctx.values.get("id")))
+    if taken + 1 > int(parent[limit_field]):
+        ctx.refuse(code, message.format(code=parent["code"], limit=parent[limit_field]))
+
+
 @validator("team_capacity")
 def _team_capacity(ctx: ValidatorContext) -> None:
-    team = ctx.fetch("team", ctx.get("team"))
-    if team is None or ctx.get("status") == "left":
-        return
-    members = ctx.tally(
-        "SELECT COUNT(*) FROM team_member WHERE team = ? AND status = 'active' AND id IS NOT ?",
-        (team["id"], ctx.values.get("id")),
+    capacity_check(
+        ctx,
+        parent_entity="team",
+        parent_field="team",
+        limit_field="max_size",
+        exempt_status="left",
+        count_sql=(
+            "SELECT COUNT(*) FROM team_member WHERE team = ? AND status = 'active' AND id IS NOT ?"
+        ),
+        code="team_capacity",
+        message="team {code} is at capacity {limit}",
     )
-    if members + 1 > int(team["max_size"]):
-        ctx.refuse("team_capacity", f"team {team['code']} is at capacity {team['max_size']}")
 
 
 @validator("skill_dates")

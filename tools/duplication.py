@@ -22,6 +22,8 @@ SCAFFOLD = re.compile(
     r"|fields=\(|transitions=flow\(|name=|group=|prefix=|title=|sql=|sql=\("
     r"|alert_|params=|validators=|unique=|label_field=|ENTITIES = "
     r"|\"|text\(|count\(|money\(|pct\(|date_f\(|stamp_f\(|choice\(|flag\(|ref\()"
+    # Formatter artifacts: lone argument/keyword lines carry no logic.
+    r"|^[A-Za-z_][\w.]*,$|^\},?$|^(try|finally):$"
 )
 
 

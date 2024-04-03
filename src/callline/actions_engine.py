@@ -38,6 +38,14 @@ class ActionContext:
     def move(self, entity: str, key: object, target: str, reason: str = "") -> Record:
         return records.transition_record(self.store, entity, key, target, self.actor, reason=reason)
 
+    def move_through(
+        self, entity: str, record: Record, via: str, target: str, reason: str = ""
+    ) -> Record:
+        """Walk via an intermediate status when not already past it."""
+        if record["status"] not in (via, target):
+            self.move(entity, record["id"], via)
+        return self.move(entity, record["id"], target, reason)
+
     def _resolve_refs(self, entity: str, values: Record) -> Record:
         resolved = dict(values)
         for field in ENTITIES[entity].fields:
