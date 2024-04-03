@@ -81,16 +81,24 @@ def _prepare(spec: EntitySpec, values: Record, existing: Record | None) -> Recor
 
 
 def _check_refs(store: Store, spec: EntitySpec, prepared: Record) -> None:
-    # One batched existence check per referenced entity, never a loop of
-    # single-row queries per field beyond the declared references.
-    for field in spec.ref_fields():
-        target_id = prepared.get(field.name)
-        if target_id is None:
-            continue
-        row = store.conn.execute(
-            f"SELECT id FROM {field.ref} WHERE id = ?", (target_id,)
-        ).fetchone()
-        if row is None:
+    # One UNION ALL existence check for every declared reference.
+    checks = [
+        (field, prepared[field.name])
+        for field in spec.ref_fields()
+        if prepared.get(field.name) is not None
+    ]
+    if not checks:
+        return
+    sql = " UNION ALL ".join(
+        f"SELECT {index} AS slot, COUNT(*) AS n FROM {field.ref} WHERE id = ?"
+        for index, (field, _target) in enumerate(checks)
+    )
+    found = {
+        row["slot"]: row["n"]
+        for row in store.conn.execute(sql, tuple(target for _f, target in checks))
+    }
+    for index, (field, target_id) in enumerate(checks):
+        if not found.get(index):
             raise validation(
                 "bad_reference",
                 f"{spec.name}.{field.name} references missing {field.ref} {target_id}",
@@ -223,15 +231,23 @@ def delete_record(store: Store, entity: str, key: object, actor: str) -> Record:
         existing = get_record(store, entity, key)
         # Refuse while other records point here; retiring via lifecycle
         # is the normal path, deletion is for mistakes.
-        for other in ENTITIES.values():
-            for field in other.ref_fields():
-                if field.ref != spec.name:
-                    continue
-                row = store.conn.execute(
-                    f"SELECT COUNT(*) AS n FROM {other.table} WHERE {field.name} = ?",
-                    (existing["id"],),
-                ).fetchone()
-                if row["n"]:
+        referrers = [
+            (other, field)
+            for other in ENTITIES.values()
+            for field in other.ref_fields()
+            if field.ref == spec.name
+        ]
+        if referrers:
+            sql = " UNION ALL ".join(
+                f"SELECT {index} AS slot, COUNT(*) AS n FROM {other.table} WHERE {field.name} = ?"
+                for index, (other, field) in enumerate(referrers)
+            )
+            counts = {
+                row["slot"]: row["n"]
+                for row in store.conn.execute(sql, (existing["id"],) * len(referrers))
+            }
+            for index, (other, _field) in enumerate(referrers):
+                if counts.get(index):
                     raise conflict(
                         "in_use",
                         f"{spec.name} {existing['code']} is referenced by {other.name}",

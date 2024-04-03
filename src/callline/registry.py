@@ -66,11 +66,3 @@ def spec_or_fail(name: str) -> EntitySpec:
     if spec is None:
         raise validation("unknown_entity", f"unknown entity {name!r}")
     return spec
-
-
-def groups() -> tuple[str, ...]:
-    return tuple(dict.fromkeys(spec.group for spec in ENTITIES.values()))
-
-
-def by_group(group: str) -> tuple[EntitySpec, ...]:
-    return tuple(spec for spec in ENTITIES.values() if spec.group == group)
