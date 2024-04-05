@@ -10,6 +10,23 @@ audited with the acting operator, every record carries a stable sequence
 code, and every report is a declared query over live data — no cached
 totals to drift.
 
+## Installation
+
+Callline needs Python 3.12 or newer. From a checkout, install the
+locked environment and run the console script through uv:
+
+```bash
+pip install -e .
+uv run callline --help
+```
+
+The container image builds the same locked environment; the compose
+file runs the health leaf against a named volume:
+
+```bash
+docker compose up --build
+```
+
 ## Quick start
 
 ```bash
@@ -24,6 +41,15 @@ callline --db centre.db health
 Add `--json` to any command for machine-readable output. Exit codes are
 consistent everywhere: `0` answered, `1` negative or partial answer,
 `2` unusable input or environment.
+
+## Configuration
+
+There is no config file: the database path (`--db`), the acting
+operator (`--actor`, required for every mutation), and `--json` are
+passed per command, so one host can serve several operations side by
+side. `CALLLINE_SENTRY_DSN` optionally enables error reporting; see
+`.env.example`. Structured JSON log lines go to stderr, keeping
+stdout machine-readable.
 
 ## Areas
 
@@ -105,3 +131,19 @@ operator; see `SECURITY.md` for the attribution model.
 lines are structured JSON, and Sentry reporting is enabled only when
 `CALLLINE_SENTRY_DSN` is set. See `docs/runbook.md` for daily
 operation and `docs/architecture.md` for the layering invariants.
+
+## Development
+
+```bash
+pip install -e .
+ruff format --check src tests tools
+ruff check src tests tools
+mypy src
+pytest
+uv run python tools/duplication.py
+```
+
+The test suite exercises the real entry point: lifecycle walks and
+refusals for every entity, exact-figure report scenarios, action
+transactions with rollback, transfer round-trips, and the examples in
+this README. See `CONTRIBUTING.md` for the full gate list.
