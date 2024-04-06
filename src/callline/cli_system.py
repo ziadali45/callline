@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -13,8 +14,10 @@ from callline.registry import ENTITIES
 from callline.reports import REPORTS
 from callline.store import Store
 
+Emit = Callable[[argparse.Namespace, Any, str], int]
 
-def system_command(store: Store, args: argparse.Namespace, emit: Any) -> int:
+
+def system_command(store: Store, args: argparse.Namespace, emit: Emit) -> int:
     command = args.command
     if command == "init":
         payload = {
@@ -55,14 +58,17 @@ def system_command(store: Store, args: argparse.Namespace, emit: Any) -> int:
             "FROM audit_log ORDER BY id DESC LIMIT ?",
             (args.limit,),
         ).fetchall()
-        payload = [dict(row) for row in rows]
+        audit_rows = [dict(row) for row in rows]
         return emit(
-            args, payload, render.table(payload, ["id", "actor", "action", "entity", "detail"])
+            args,
+            audit_rows,
+            render.table(audit_rows, ["id", "actor", "action", "entity", "detail"]),
         )
     if command == "export":
         payload = transfer.enrich_ref_codes(store, transfer.export_data(store))
         transfer.write_json_file(Path(args.path), payload)
-        total = sum(len(rows) for rows in payload["entities"].values())
+        entities = payload["entities"]
+        total = sum(len(rows) for rows in entities.values()) if isinstance(entities, dict) else 0
         return emit(
             args, {"exported": total, "path": args.path}, f"exported {total} records to {args.path}"
         )

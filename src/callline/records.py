@@ -47,7 +47,7 @@ def _check_value(spec: EntitySpec, field: Field, value: object) -> object:
         if isinstance(value, bool):
             return int(value)
         if value in (0, 1):
-            return int(value)  # type: ignore[arg-type]
+            return int(str(value))
         raise validation("bad_type", f"{spec.name}.{field.name} must be true or false")
     if not isinstance(value, str) or not value.strip():
         raise validation("bad_type", f"{spec.name}.{field.name} must be non-blank text")
@@ -197,7 +197,12 @@ def transition_record(
         raise validation("bad_status", f"{spec.name} has no status {target!r}")
     with store.write():
         existing = get_record(store, entity, key)
-        allowed = spec.transitions[existing["status"]]
+        allowed = spec.transitions.get(existing["status"])
+        if allowed is None:
+            raise validation(
+                "bad_status",
+                f"{spec.name} {existing['code']} has unknown status {existing['status']!r}",
+            )
         if target not in allowed:
             raise conflict(
                 "bad_transition",
