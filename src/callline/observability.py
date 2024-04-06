@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import Any
+from typing import Any, cast
 
 import sentry_sdk
 import structlog
@@ -46,7 +46,7 @@ def configure_logging() -> structlog.stdlib.BoundLogger:
         if dsn:
             sentry_sdk.init(dsn=dsn, traces_sample_rate=0.0)
         _configured = True
-    return structlog.get_logger("callline")
+    return cast("structlog.stdlib.BoundLogger", structlog.get_logger("callline"))
 
 
 def log_error(code: str, message: str) -> None:

@@ -12,7 +12,7 @@ totals to drift.
 
 ## Installation
 
-Callline needs Python 3.12 or newer. From a checkout, install the
+Callline needs Python 3.10 or newer. From a checkout, install the
 locked environment and run the console script through uv:
 
 ```bash

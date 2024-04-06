@@ -191,16 +191,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     report_parser = sub.add_parser("report", help="declared reports")
     report_sub = report_parser.add_subparsers(dest="report_name", required=True)
-    for spec in REPORTS.values():
-        leaf = report_sub.add_parser(spec.name, help=spec.title)
-        for param in spec.params:
+    for report_spec in REPORTS.values():
+        leaf = report_sub.add_parser(report_spec.name, help=report_spec.title)
+        for param in report_spec.params:
             leaf.add_argument(f"--{param.replace('_', '-')}", dest=param, required=True)
 
     action_parser = sub.add_parser("action", help="transactional actions")
     action_sub = action_parser.add_subparsers(dest="action_name", required=True)
-    for spec in ACTIONS.values():
-        leaf = action_sub.add_parser(spec.name, help=spec.title)
-        _field_args(leaf, spec.params, required=True)
+    for action_spec in ACTIONS.values():
+        leaf = action_sub.add_parser(action_spec.name, help=action_spec.title)
+        _field_args(leaf, action_spec.params, required=True)
     return parser
 
 

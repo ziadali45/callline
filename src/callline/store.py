@@ -15,7 +15,7 @@ from importlib import resources
 from pathlib import Path
 
 from callline import clock
-from callline.errors import environment
+from callline.errors import environment, validation
 
 SCHEMA_VERSION = 1
 MIGRATIONS = ("0001_initial.sql",)
@@ -118,6 +118,8 @@ class Store:
 
     @contextmanager
     def savepoint(self, name: str) -> Iterator[None]:
+        if not name.isidentifier():
+            raise validation("bad_savepoint", f"savepoint name {name!r} is not an identifier")
         self.conn.execute(f"SAVEPOINT {name}")
         try:
             yield
