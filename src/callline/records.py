@@ -65,7 +65,7 @@ def _check_value(spec: EntitySpec, field: Field, value: object) -> object:
 
 
 def _prepare(spec: EntitySpec, values: Record, existing: Record | None) -> Record:
-    unknown = set(values) - {f.name for f in spec.fields} - {"notes", "status"}
+    unknown = set(values) - {f.name for f in spec.fields} - {"notes"}
     if unknown:
         raise validation(
             "unknown_field", f"{spec.name} has no field(s): {', '.join(sorted(unknown))}"

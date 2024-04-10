@@ -9,13 +9,14 @@ all rules live in the domain layer.
 from __future__ import annotations
 
 import argparse
+import sqlite3
 import sys
 from typing import Any
 
 from callline import __version__, observability, records, render
 from callline.actions import ACTIONS, run_action
 from callline.cli_system import system_command
-from callline.errors import CalllineError, validation
+from callline.errors import CalllineError, environment, validation
 from callline.money import parse_cents
 from callline.registry import ENTITIES, spec_or_fail
 from callline.reports import REPORTS, run_report
@@ -227,6 +228,15 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "action":
             return _action_command(store, ACTIONS[args.action_name], args)
         return system_command(store, args, _emit)
+    except (sqlite3.Error, OSError) as exc:
+        # Environment failures surface typed, never as a traceback.
+        wrapped = environment("db_unusable", f"database operation failed: {exc}")
+        observability.log_error(wrapped.code, wrapped.message)
+        if getattr(args, "json", False):
+            print(render.as_json(wrapped.as_dict()), file=sys.stderr)
+        else:
+            print(f"error [{wrapped.code}]: {wrapped.message}", file=sys.stderr)
+        return wrapped.exit_status
     except CalllineError as exc:
         observability.log_error(exc.code, exc.message)
         if getattr(args, "json", False):

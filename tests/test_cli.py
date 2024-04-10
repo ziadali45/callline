@@ -1,4 +1,3 @@
-
 from harness import error_payload, run_cli, run_json
 
 
@@ -176,3 +175,12 @@ def test_metrics_and_audit(db_path, capsys):
     code, payload, _ = run_json(db_path, capsys, "audit")
     assert code == 0
     assert len(payload) >= 1
+
+
+def test_unusable_db_path_typed_not_traceback(tmp_path, capsys):
+    blocker = tmp_path / "blocker"
+    blocker.write_text("not a directory")
+    code, payload, err = run_json(blocker / "centre.db", capsys, "client", "list")
+    assert code == 2
+    assert payload is None
+    assert "Traceback" not in err

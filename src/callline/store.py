@@ -56,11 +56,17 @@ class Store:
             raise environment("db_corrupt", f"database {db_path} is unusable: {exc}") from exc
         # Tighten on every open: the file may hold customer data and a
         # pre-existing loose-permission database must not stay readable.
-        os.chmod(db_path, 0o600)
-        for suffix in ("-wal", "-shm"):
-            sidecar = Path(str(db_path) + suffix)
-            if sidecar.exists():
-                os.chmod(sidecar, 0o600)
+        try:
+            os.chmod(db_path, 0o600)
+            for suffix in ("-wal", "-shm"):
+                sidecar = Path(str(db_path) + suffix)
+                if sidecar.exists():
+                    os.chmod(sidecar, 0o600)
+        except OSError as exc:
+            store.close()
+            raise environment(
+                "db_unwritable", f"cannot tighten permissions on {db_path}: {exc}"
+            ) from exc
         return store
 
     def _migrate(self) -> None:
