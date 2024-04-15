@@ -39,6 +39,10 @@ def rows(result):
     return result["rows"]
 
 
+def tuples(result):
+    return [tuple(row.values()) for row in result["rows"]]
+
+
 def move(store, entity, code, target):
     return records.transition_record(store, entity, code, target, ACTOR)
 
@@ -458,3 +462,164 @@ def test_callback_backlog_and_attempt_debt_reports(store, seeder):
         },
     ]
     assert debt["alerts"] == 2
+
+
+def test_survey_promoter_bands_and_unactioned_reports(store, seeder):
+    s = seeder
+    ada, ben, cy = agent(s, "Ada Sur"), agent(s, "Ben Sur"), agent(s, "Cy Sur")
+    survey(store, s, ada, 5, "2026-04-01T12:00:00+00:00", "actioned")
+    survey(store, s, ada, 5, "2026-04-03T12:00:00+00:00")
+    survey(store, s, ada, 4, "2026-04-09T12:00:00+00:00", "reviewed")
+    survey(store, s, ada, 3, "2026-04-10T00:00:00+00:00")
+    survey(store, s, ada, 1, "2026-04-02T12:00:00+00:00", "actioned")
+    survey(store, s, ben, 5, "2026-04-02T12:00:00+00:00", "reviewed")
+    survey(store, s, ben, 2, "2026-04-09T12:00:00+00:00")
+    survey(store, s, ben, 2, "2026-04-08T12:00:00+00:00", "actioned")
+    survey(store, s, ben, 4, "2026-04-10T11:00:00+00:00")
+    for score in (1, 1, 1, 5):
+        survey(store, s, cy, score, "2026-04-01T12:00:00+00:00", "actioned")
+    balance = report(store, "survey_promoter_detractor_by_agent")
+    assert tuples(balance) == [
+        ("Ada Sur", 5, 2, 1, 2, 0),
+        ("Ben Sur", 4, 1, 1, 2, -2500),
+        ("Cy Sur", 4, 1, 0, 3, -5000),
+    ]
+    assert balance["alerts"] == 1
+    bands = report(store, "survey_score_bands")
+    assert tuples(bands) == [
+        (5, 4, 3076, 2),
+        (4, 2, 1538, 0),
+        (3, 1, 769, 0),
+        (2, 2, 1538, 1),
+        (1, 4, 3076, 4),
+    ]
+    unactioned = report(store, "survey_unactioned_by_agent", as_of=AS_OF)
+    assert tuples(unactioned) == [("Ada Sur", 3, 2, 1, 168), ("Ben Sur", 3, 2, 1, 192)]
+    assert unactioned["alerts"] == 2
+
+
+def test_first_response_and_interaction_resolution_reports(store, seeder):
+    s = seeder
+    alpha, beta = queue(s, "Alpha Fr"), queue(s, "Beta Fr")
+    interaction(store, s, alpha, "chat", 30, "resolved", resolved=True)
+    interaction(store, s, alpha, "chat", 90)
+    interaction(store, s, beta, "chat", 400, "pending")
+    interaction(store, s, alpha, "email", 60, "closed", resolved=True)
+    interaction(store, s, beta, "email")
+    interaction(store, s, beta, "sms", 301, "resolved")
+    interaction(store, s, alpha, "social", None, "pending")
+    bands = report(store, "first_response_bands_by_channel")
+    assert tuples(bands) == [
+        ("email", 2, 1, 1, 0, 0, 1, 5000),
+        ("chat", 3, 3, 1, 1, 1, 0, 3333),
+        ("sms", 1, 1, 0, 0, 1, 0, 0),
+        ("social", 1, 0, 0, 0, 0, 1, 0),
+    ]
+    assert bands["alerts"] == 2
+    by_queue = report(store, "first_response_by_queue")
+    assert tuples(by_queue) == [
+        ("Alpha Fr", 4, 3, 180, 6000, 90),
+        ("Beta Fr", 3, 2, 701, 35050, 400),
+    ]
+    resolution = report(store, "interaction_resolution_by_channel")
+    assert tuples(resolution) == [
+        ("sms", 1, 0, 1, 0, 10000),
+        ("email", 2, 1, 1, 1, 5000),
+        ("chat", 3, 1, 1, 2, 3333),
+        ("social", 1, 0, 0, 1, 0),
+    ]
+
+
+def test_agent_ticket_call_load_report(store, seeder):
+    s = seeder
+    where = queue(s, "Load Q")
+    ada, ben, cy, dan = (agent(s, n) for n in ("Ada Load", "Ben Load", "Cy Load", "Dan Load"))
+    agent(s, "Eve Load")
+    opened, due = "2026-04-09T09:00:00+00:00", "2026-04-20T09:00:00+00:00"
+    ticket(s, where, opened, due, priority="urgent", who=ada)
+    ticket(s, where, opened, due, who=ada)
+    ticket(s, where, opened, due, who=ada)
+    ticket_at(store, s, where, "resolved", opened, due, who=ada)
+    ticket(s, where, opened, due, priority="urgent", who=ben)
+    ticket(s, where, opened, due, who=cy)
+    ticket(s, where, opened, due, who=cy)
+    completed_call(store, s, where, talk=100, who=ada)
+    completed_call(store, s, where, talk=200, who=ada)
+    call(s, where, talk=999, who=ada)
+    for _ in range(4):
+        completed_call(store, s, where, talk=50, who=ben)
+    dropped = call(s, where, talk=0, who=cy)
+    move(store, "call", dropped["code"], "abandoned")
+    completed_call(store, s, where, talk=70, who=dan)
+    load = report(store, "agent_ticket_call_load")
+    assert tuples(load) == [
+        ("Ada Load", 3, 1, 2, 300, 1500),
+        ("Cy Load", 2, 0, 0, 0, None),
+        ("Ben Load", 1, 1, 4, 200, 250),
+        ("Dan Load", 0, 0, 1, 70, 0),
+    ]
+    assert load["alerts"] == 0
+
+
+def test_disposition_callback_debt_report(store, seeder):
+    s = seeder
+    alpha, beta, gamma = queue(s, "Alpha Debt"), queue(s, "Beta Debt"), queue(s, "Gamma Debt")
+    queue(s, "Delta Debt")
+    owing = s.seed("disposition", name="Owing Debt", requires_callback=True)
+    sale = s.seed("disposition", name="Sale Debt", counts_as_sale=True)
+    plain = s.seed("disposition", name="Plain Debt")
+    for _ in range(3):
+        completed_call(store, s, alpha, disposition=owing)
+    completed_call(store, s, alpha, disposition=sale)
+    completed_call(store, s, alpha, disposition=plain)
+    call(s, alpha, disposition=owing)
+    callback_at(store, s, alpha, "2026-04-11T09:00:00+00:00")
+    callback_at(store, s, alpha, "2026-04-01T09:00:00+00:00", status="completed")
+    completed_call(store, s, beta, disposition=owing)
+    completed_call(store, s, beta, disposition=sale)
+    completed_call(store, s, beta, disposition=sale)
+    for _ in range(3):
+        callback_at(store, s, beta, "2026-04-11T09:00:00+00:00")
+    for _ in range(2):
+        callback_at(store, s, gamma, "2026-04-11T09:00:00+00:00")
+    debt = report(store, "disposition_callback_debt_by_queue")
+    assert tuples(debt) == [
+        ("Alpha Debt", 3, 1, 1, 2),
+        ("Beta Debt", 1, 2, 3, -2),
+        ("Gamma Debt", 0, 0, 2, -2),
+    ]
+    assert debt["alerts"] == 1
+
+
+def test_service_desk_reports_empty_quiet(store):
+    timed = (
+        "ticket_ageing_bands",
+        "ticket_sla_breach_risk",
+        "ticket_overdue_by_priority",
+        "ticket_unassigned_queues",
+        "escalation_ageing_bands",
+        "callback_backlog_age",
+        "survey_unactioned_by_agent",
+    )
+    plain = (
+        "ticket_waiting_queues",
+        "ticket_resolution_by_priority",
+        "ticket_reopen_risk_queues",
+        "escalation_load_by_agent",
+        "escalation_density_by_queue",
+        "callback_attempt_debt",
+        "survey_promoter_detractor_by_agent",
+        "survey_score_bands",
+        "first_response_bands_by_channel",
+        "first_response_by_queue",
+        "interaction_resolution_by_channel",
+        "agent_ticket_call_load",
+        "disposition_callback_debt_by_queue",
+    )
+    assert len(timed) + len(plain) == 20
+    for name in timed:
+        result = report(store, name, as_of=AS_OF)
+        assert (result["rows"], result["alerts"]) == ([], 0), name
+    for name in plain:
+        result = report(store, name)
+        assert (result["rows"], result["alerts"]) == ([], 0), name
