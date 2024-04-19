@@ -244,105 +244,34 @@ def test_ticket_ageing_sla_and_priority_reports(store, seeder):
     escalation(store, s, finished, ada, 1, "2026-04-02T00:00:00+00:00", "resolved")
     escalation(store, s, risky, ben, 2, "2026-04-06T00:00:00+00:00")
     ageing = report(store, "ticket_ageing_bands", as_of=AS_OF)
-    assert rows(ageing) == [
-        {
-            "queue": "Alpha Age",
-            "open_tickets": 4,
-            "fresh_under_1d": 1,
-            "aged_1_to_3d": 1,
-            "aged_3_to_7d": 1,
-            "aged_over_7d": 1,
-        },
-        {
-            "queue": "Beta Age",
-            "open_tickets": 2,
-            "fresh_under_1d": 1,
-            "aged_1_to_3d": 1,
-            "aged_3_to_7d": 0,
-            "aged_over_7d": 0,
-        },
-    ]
+    assert tuples(ageing) == [("Alpha Age", 4, 1, 1, 1, 1), ("Beta Age", 2, 1, 1, 0, 0)]
     assert ageing["alerts"] == 1
     risk = report(store, "ticket_sla_breach_risk", as_of=AS_OF)
-    assert rows(risk) == [
-        {
-            "queue": "Alpha Age",
-            "open_tickets": 4,
-            "overdue": 1,
-            "due_within_4h": 2,
-            "due_within_24h": 0,
-            "due_later": 1,
-            "at_risk_bp": 7500,
-        },
-        {
-            "queue": "Beta Age",
-            "open_tickets": 2,
-            "overdue": 1,
-            "due_within_4h": 0,
-            "due_within_24h": 1,
-            "due_later": 0,
-            "at_risk_bp": 5000,
-        },
-    ]
+    assert tuples(risk) == [("Alpha Age", 4, 1, 2, 0, 1, 7500), ("Beta Age", 2, 1, 0, 1, 0, 5000)]
     assert risk["alerts"] == 2
     priority = report(store, "ticket_overdue_by_priority", as_of=AS_OF)
-    assert rows(priority) == [
-        {"priority": "high", "open_tickets": 1, "overdue": 1, "overdue_bp": 10000},
-        {"priority": "normal", "open_tickets": 2, "overdue": 1, "overdue_bp": 5000},
-        {"priority": "low", "open_tickets": 1, "overdue": 0, "overdue_bp": 0},
-        {"priority": "urgent", "open_tickets": 2, "overdue": 0, "overdue_bp": 0},
+    assert tuples(priority) == [
+        ("high", 1, 1, 10000),
+        ("normal", 2, 1, 5000),
+        ("low", 1, 0, 0),
+        ("urgent", 2, 0, 0),
     ]
     assert priority["alerts"] == 2
     waiting = report(store, "ticket_waiting_queues")
-    assert rows(waiting) == [
-        {
-            "queue": "Alpha Age",
-            "active_tickets": 4,
-            "waiting": 1,
-            "in_progress": 1,
-            "untouched": 1,
-            "waiting_bp": 2500,
-        },
-        {
-            "queue": "Beta Age",
-            "active_tickets": 2,
-            "waiting": 0,
-            "in_progress": 0,
-            "untouched": 1,
-            "waiting_bp": 0,
-        },
-    ]
+    assert tuples(waiting) == [("Alpha Age", 4, 1, 1, 1, 2500), ("Beta Age", 2, 0, 0, 1, 0)]
     assert waiting["alerts"] == 0
     unassigned = report(store, "ticket_unassigned_queues", as_of=AS_OF)
-    assert rows(unassigned) == [
-        {"queue": "Alpha Age", "unassigned": 2, "urgent_unassigned": 1, "oldest_age_hours": 72},
-        {"queue": "Beta Age", "unassigned": 1, "urgent_unassigned": 0, "oldest_age_hours": 12},
-    ]
+    assert tuples(unassigned) == [("Alpha Age", 2, 1, 72), ("Beta Age", 1, 0, 12)]
     assert unassigned["alerts"] == 1
     resolution = report(store, "ticket_resolution_by_priority")
-    assert rows(resolution) == [
-        {"priority": "high", "tickets": 2, "finished": 1, "open_tickets": 1, "finished_bp": 5000},
-        {"priority": "normal", "tickets": 3, "finished": 1, "open_tickets": 2, "finished_bp": 3333},
-        {"priority": "urgent", "tickets": 3, "finished": 1, "open_tickets": 2, "finished_bp": 3333},
-        {"priority": "low", "tickets": 1, "finished": 0, "open_tickets": 1, "finished_bp": 0},
+    assert tuples(resolution) == [
+        ("high", 2, 1, 1, 5000),
+        ("normal", 3, 1, 2, 3333),
+        ("urgent", 3, 1, 2, 3333),
+        ("low", 1, 0, 1, 0),
     ]
     reopen = report(store, "ticket_reopen_risk_queues")
-    assert rows(reopen) == [
-        {
-            "queue": "Beta Age",
-            "finished_tickets": 1,
-            "reopen_risk": 1,
-            "open_escalations": 1,
-            "reopen_risk_bp": 10000,
-        },
-        {
-            "queue": "Alpha Age",
-            "finished_tickets": 2,
-            "reopen_risk": 0,
-            "open_escalations": 0,
-            "reopen_risk_bp": 0,
-        },
-    ]
+    assert tuples(reopen) == [("Beta Age", 1, 1, 1, 10000), ("Alpha Age", 2, 0, 0, 0)]
     assert reopen["alerts"] == 1
 
 
@@ -361,53 +290,13 @@ def test_escalation_load_ageing_and_density_reports(store, seeder):
     escalation(store, s, b1, ben, 2, "2026-04-10T00:00:00+00:00", "resolved")
     escalation(store, s, a4, ben, 2, "2026-04-08T12:00:00+00:00", "acknowledged")
     load = report(store, "escalation_load_by_agent")
-    assert rows(load) == [
-        {"agent": "Ada Esc", "raised": 4, "open_escalations": 3, "level3_open": 1, "resolved": 1},
-        {"agent": "Ben Esc", "raised": 3, "open_escalations": 2, "level3_open": 1, "resolved": 1},
-    ]
+    assert tuples(load) == [("Ada Esc", 4, 3, 1, 1), ("Ben Esc", 3, 2, 1, 1)]
     assert load["alerts"] == 2
     ageing = report(store, "escalation_ageing_bands", as_of=AS_OF)
-    assert rows(ageing) == [
-        {
-            "level": 1,
-            "open_escalations": 1,
-            "fresh_under_1d": 0,
-            "aged_1_to_3d": 1,
-            "aged_over_3d": 0,
-        },
-        {
-            "level": 2,
-            "open_escalations": 2,
-            "fresh_under_1d": 0,
-            "aged_1_to_3d": 1,
-            "aged_over_3d": 1,
-        },
-        {
-            "level": 3,
-            "open_escalations": 2,
-            "fresh_under_1d": 1,
-            "aged_1_to_3d": 0,
-            "aged_over_3d": 1,
-        },
-    ]
+    assert tuples(ageing) == [(1, 1, 0, 1, 0), (2, 2, 0, 1, 1), (3, 2, 1, 0, 1)]
     assert ageing["alerts"] == 2
     density = report(store, "escalation_density_by_queue")
-    assert rows(density) == [
-        {
-            "queue": "Alpha Esc",
-            "tickets": 4,
-            "escalated_tickets": 4,
-            "escalations": 5,
-            "escalations_per_100": 125,
-        },
-        {
-            "queue": "Beta Esc",
-            "tickets": 2,
-            "escalated_tickets": 1,
-            "escalations": 2,
-            "escalations_per_100": 100,
-        },
-    ]
+    assert tuples(density) == [("Alpha Esc", 4, 4, 5, 125), ("Beta Esc", 2, 1, 2, 100)]
     assert density["alerts"] == 2
 
 
@@ -423,44 +312,10 @@ def test_callback_backlog_and_attempt_debt_reports(store, seeder):
     callback_at(store, s, beta, "2026-04-08T12:00:00+00:00", attempts=4, status="due")
     callback_at(store, s, beta, "2026-04-11T12:00:00+00:00", attempts=1)
     backlog = report(store, "callback_backlog_age", as_of=AS_OF)
-    assert rows(backlog) == [
-        {
-            "queue": "Alpha Cb",
-            "pending": 4,
-            "overdue_over_1d": 1,
-            "overdue_under_1d": 1,
-            "due_within_1d": 1,
-            "due_later": 1,
-        },
-        {
-            "queue": "Beta Cb",
-            "pending": 2,
-            "overdue_over_1d": 1,
-            "overdue_under_1d": 0,
-            "due_within_1d": 0,
-            "due_later": 1,
-        },
-    ]
+    assert tuples(backlog) == [("Alpha Cb", 4, 1, 1, 1, 1), ("Beta Cb", 2, 1, 0, 0, 1)]
     assert backlog["alerts"] == 2
     debt = report(store, "callback_attempt_debt")
-    assert rows(debt) == [
-        {
-            "queue": "Alpha Cb",
-            "pending": 4,
-            "attempts_total": 11,
-            "untouched": 1,
-            "near_exhaustion": 2,
-            "avg_attempts_x100": 275,
-        },
-        {
-            "queue": "Beta Cb",
-            "pending": 2,
-            "attempts_total": 5,
-            "untouched": 0,
-            "near_exhaustion": 1,
-            "avg_attempts_x100": 250,
-        },
-    ]
+    assert tuples(debt) == [("Alpha Cb", 4, 11, 1, 2, 275), ("Beta Cb", 2, 5, 0, 1, 250)]
     assert debt["alerts"] == 2
 
 
@@ -773,3 +628,219 @@ def test_escalate_overdue_ticket_action_and_refusals(store, seeder):
         raised_at="2026-04-10T09:00:00+00:00",
     )
     assert count(store, "escalation") == 2
+
+
+def test_complete_callback_with_outcome_action_and_refusals(store, seeder):
+    s = seeder
+    where = queue(s, "Outcome Q")
+    first = callback_at(store, s, where, "2026-04-10T09:00:00+00:00", attempts=2)
+    result = act(
+        store,
+        "complete_callback_with_outcome",
+        callback=first["code"],
+        outcome="completed",
+        reason="reached",
+    )
+    assert result == {
+        "callback": first["code"],
+        "status": "completed",
+        "attempts": 3,
+        "outcome": "completed",
+    }
+    refused(
+        "callback_closed",
+        act,
+        store,
+        "complete_callback_with_outcome",
+        callback=first["code"],
+        outcome="failed",
+        reason="again",
+    )
+    second = callback_at(store, s, where, "2026-04-10T09:00:00+00:00", attempts=4, status="due")
+    result = act(
+        store,
+        "complete_callback_with_outcome",
+        callback=second["code"],
+        outcome="failed",
+        reason="no answer",
+    )
+    assert result == {
+        "callback": second["code"],
+        "status": "failed",
+        "attempts": 5,
+        "outcome": "failed",
+    }
+    spent = callback_at(store, s, where, "2026-04-10T09:00:00+00:00", attempts=5)
+    refused(
+        "callback_attempts_exhausted",
+        act,
+        store,
+        "complete_callback_with_outcome",
+        callback=spent["code"],
+        outcome="completed",
+        reason="retry",
+    )
+    left = records.get_record(store, "callback", spent["code"])
+    assert (left["status"], left["attempts"]) == ("scheduled", 5)
+    cancelled = callback_at(store, s, where, "2026-04-10T09:00:00+00:00", status="cancelled")
+    refused(
+        "callback_closed",
+        act,
+        store,
+        "complete_callback_with_outcome",
+        callback=cancelled["code"],
+        outcome="completed",
+        reason="retry",
+    )
+    assert status_of(store, "callback", cancelled["code"]) == "cancelled"
+
+
+def test_assign_ticket_to_agent_skill_guard(store, seeder):
+    s = seeder
+    where = queue(s, "Skill Q")
+    ada = active_agent(store, s, "Ada Skill")
+    rookie = agent(s, "Ben Skill")
+    billing = s.seed("skill", name="Billing Skill")
+    tech = s.seed("skill", name="Tech Skill")
+    legacy = s.seed("skill", name="Legacy Skill")
+    s.seed("queue_skill", queue=where["id"], skill=billing["id"], minimum_level=3, weight=50)
+    s.seed("queue_skill", queue=where["id"], skill=tech["id"], minimum_level=2, weight=50)
+    retired = s.seed(
+        "queue_skill", queue=where["id"], skill=legacy["id"], minimum_level=5, weight=10
+    )
+    move(store, "queue_skill", retired["code"], "retired")
+    s.seed("agent_skill", agent=ada["id"], skill=billing["id"], level=3)
+    weak = s.seed("agent_skill", agent=ada["id"], skill=tech["id"], level=1)
+    made = ticket(s, where, "2026-04-09T09:00:00+00:00", "2026-04-12T09:00:00+00:00")
+    refused(
+        "agent_skill_gap",
+        act,
+        store,
+        "assign_ticket_to_agent",
+        ticket=made["code"],
+        agent=ada["code"],
+    )
+    left = records.get_record(store, "ticket", made["code"])
+    assert (left["status"], left["agent"]) == ("open", None)
+    refused(
+        "agent_not_active",
+        act,
+        store,
+        "assign_ticket_to_agent",
+        ticket=made["code"],
+        agent=rookie["code"],
+    )
+    records.update_record(store, "agent_skill", weak["code"], {"level": 2}, ACTOR)
+    result = act(store, "assign_ticket_to_agent", ticket=made["code"], agent=ada["code"])
+    assert result == {
+        "ticket": made["code"],
+        "agent": ada["code"],
+        "status": "assigned",
+        "queue_skills_checked": 2,
+    }
+    finished = ticket_at(
+        store,
+        s,
+        where,
+        "closed",
+        "2026-04-01T09:00:00+00:00",
+        "2026-04-02T09:00:00+00:00",
+    )
+    refused(
+        "ticket_finished",
+        act,
+        store,
+        "assign_ticket_to_agent",
+        ticket=finished["code"],
+        agent=ada["code"],
+    )
+    assert records.get_record(store, "ticket", finished["code"])["agent"] is None
+
+
+def test_close_survey_actioned_detractor_followup(store, seeder):
+    s = seeder
+    where = queue(s, "Survey Q")
+    ada = agent(s, "Ada Survey")
+    happy = survey(store, s, ada, 5, "2026-04-09T09:00:00+00:00")
+    result = act(
+        store,
+        "close_survey_actioned",
+        survey=happy["code"],
+        followup_due="2026-04-12T09:00:00+00:00",
+    )
+    assert result == {
+        "survey": happy["code"],
+        "status": "actioned",
+        "score": 5,
+        "callback": "",
+    }
+    assert count(store, "callback") == 0
+    refused(
+        "survey_already_actioned",
+        act,
+        store,
+        "close_survey_actioned",
+        survey=happy["code"],
+        followup_due="2026-04-12T09:00:00+00:00",
+    )
+    silent = survey(store, s, ada, 1, "2026-04-09T09:00:00+00:00")
+    refused(
+        "detractor_comment_missing",
+        act,
+        store,
+        "close_survey_actioned",
+        survey=silent["code"],
+        followup_due="2026-04-12T09:00:00+00:00",
+    )
+    orphan = survey(store, s, ada, 2, "2026-04-09T09:00:00+00:00", comment="poor")
+    refused(
+        "survey_call_missing",
+        act,
+        store,
+        "close_survey_actioned",
+        survey=orphan["code"],
+        followup_due="2026-04-12T09:00:00+00:00",
+    )
+    assert count(store, "callback") == 0
+    assert status_of(store, "survey_response", orphan["code"]) == "received"
+    on_call = completed_call(store, s, where, who=ada, phone="0777")
+    angry = survey(
+        store,
+        s,
+        ada,
+        2,
+        "2026-04-09T10:00:00+00:00",
+        "reviewed",
+        on_call=on_call,
+        comment="kept waiting",
+    )
+    result = act(
+        store,
+        "close_survey_actioned",
+        survey=angry["code"],
+        followup_due="2026-04-12T09:00:00+00:00",
+    )
+    booked = records.get_record(store, "callback", result["callback"])
+    assert result == {
+        "survey": angry["code"],
+        "status": "actioned",
+        "score": 2,
+        "callback": booked["code"],
+    }
+    assert (
+        booked["queue"],
+        booked["agent"],
+        booked["phone_number"],
+        booked["attempts"],
+        booked["due_at"],
+        booked["reason"],
+        booked["status"],
+    ) == (
+        where["id"],
+        ada["id"],
+        "0777",
+        0,
+        "2026-04-12T09:00:00+00:00",
+        f"Survey follow-up {angry['code']}",
+        "scheduled",
+    )
