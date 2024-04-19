@@ -11,7 +11,7 @@ from callline import actions_service_desk, records, reports_service_desk
 from callline.actions import run_action
 from callline.actions_engine import ACTIONS
 from callline.reports_engine import REPORTS, run_report
-from harness import ACTOR
+from harness import ACTOR, refused, status_of
 
 REGISTERED = (actions_service_desk, reports_service_desk)
 AS_OF = "2026-04-10T12:00:00+00:00"
@@ -623,3 +623,153 @@ def test_service_desk_reports_empty_quiet(store):
     for name in plain:
         result = report(store, name)
         assert (result["rows"], result["alerts"]) == ([], 0), name
+
+
+def test_reopen_ticket_action_and_refusals(store, seeder):
+    s = seeder
+    where = queue(s, "Reopen Q")
+    ada = agent(s, "Ada Reopen")
+    live = ticket(s, where, "2026-04-01T09:00:00+00:00", "2026-04-02T09:00:00+00:00")
+    refused(
+        "ticket_not_finished",
+        act,
+        store,
+        "reopen_ticket",
+        ticket=live["code"],
+        opened_at="2026-04-10T09:00:00+00:00",
+        due_at="2026-04-11T09:00:00+00:00",
+        reason="still broken",
+    )
+    assert count(store, "ticket") == 1
+    done = ticket_at(
+        store,
+        s,
+        where,
+        "resolved",
+        "2026-04-01T09:00:00+00:00",
+        "2026-04-02T09:00:00+00:00",
+        priority="high",
+        who=ada,
+        subject="printer jam",
+        customer="C-9",
+    )
+    refused(
+        "reopen_due_before_opened",
+        act,
+        store,
+        "reopen_ticket",
+        ticket=done["code"],
+        opened_at="2026-04-11T09:00:00+00:00",
+        due_at="2026-04-10T09:00:00+00:00",
+        reason="still broken",
+    )
+    assert count(store, "ticket") == 2
+    result = act(
+        store,
+        "reopen_ticket",
+        ticket=done["code"],
+        opened_at="2026-04-10T09:00:00+00:00",
+        due_at="2026-04-11T09:00:00+00:00",
+        reason="still broken",
+    )
+    successor = records.get_record(store, "ticket", result["ticket"])
+    assert result == {
+        "ticket": successor["code"],
+        "reopened_from": done["code"],
+        "status": "assigned",
+        "priority": "high",
+    }
+    assert (successor["subject"], successor["customer_ref"], successor["agent"]) == (
+        "Reopened: printer jam",
+        "C-9",
+        ada["id"],
+    )
+    assert status_of(store, "ticket", done["code"]) == "resolved"
+    refused(
+        "reopen_already_open",
+        act,
+        store,
+        "reopen_ticket",
+        ticket=done["code"],
+        opened_at="2026-04-10T10:00:00+00:00",
+        due_at="2026-04-11T10:00:00+00:00",
+        reason="again",
+    )
+    assert count(store, "ticket") == 3
+
+
+def test_escalate_overdue_ticket_action_and_refusals(store, seeder):
+    s = seeder
+    where = queue(s, "Overdue Q")
+    ada = agent(s, "Ada Overdue")
+    early = ticket(s, where, "2026-04-09T09:00:00+00:00", "2026-04-12T09:00:00+00:00")
+    refused(
+        "ticket_not_overdue",
+        act,
+        store,
+        "escalate_overdue_ticket",
+        ticket=early["code"],
+        raised_by=ada["code"],
+        level=1,
+        reason="late",
+        raised_at="2026-04-10T09:00:00+00:00",
+    )
+    late = ticket(s, where, "2026-04-08T09:00:00+00:00", "2026-04-09T09:00:00+00:00")
+    result = act(
+        store,
+        "escalate_overdue_ticket",
+        ticket=late["code"],
+        raised_by=ada["code"],
+        level=2,
+        reason="late",
+        raised_at="2026-04-10T09:00:00+00:00",
+    )
+    assert result == {
+        "escalation": records.get_record(store, "escalation", result["escalation"])["code"],
+        "ticket": late["code"],
+        "level": 2,
+        "status": "raised",
+    }
+    for level in (1, 2):
+        refused(
+            "escalation_already_open",
+            act,
+            store,
+            "escalate_overdue_ticket",
+            ticket=late["code"],
+            raised_by=ada["code"],
+            level=level,
+            reason="late",
+            raised_at="2026-04-10T10:00:00+00:00",
+        )
+    assert count(store, "escalation") == 1
+    higher = act(
+        store,
+        "escalate_overdue_ticket",
+        ticket=late["code"],
+        raised_by=ada["code"],
+        level=3,
+        reason="still late",
+        raised_at="2026-04-10T11:00:00+00:00",
+    )
+    assert (higher["level"], higher["status"]) == (3, "raised")
+    finished = ticket_at(
+        store,
+        s,
+        where,
+        "closed",
+        "2026-04-01T09:00:00+00:00",
+        "2026-04-02T09:00:00+00:00",
+    )
+    refused(
+        "ticket_finished",
+        act,
+        store,
+        "escalate_overdue_ticket",
+        ticket=finished["code"],
+        raised_by=ada["code"],
+        level=1,
+        reason="late",
+        raised_at="2026-04-10T09:00:00+00:00",
+    )
+    assert count(store, "escalation") == 2
