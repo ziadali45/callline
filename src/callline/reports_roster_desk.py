@@ -127,3 +127,139 @@ report(
     ),
     alert=("premium_points", 1500),
 )
+
+report(
+    "leave_overlap_pairs",
+    "scheduling",
+    "Overlapping approved leave between agents",
+    (
+        "SELECT a.name AS first_agent, b.name AS second_agent, x.kind AS first_kind, "
+        "y.kind AS second_kind, MAX(x.starts_on, y.starts_on) AS overlap_starts_on, "
+        "MIN(x.ends_on, y.ends_on) AS overlap_ends_on, "
+        "CAST(julianday(MIN(x.ends_on, y.ends_on)) "
+        "- julianday(MAX(x.starts_on, y.starts_on)) + 1 AS INTEGER) AS overlap_days "
+        "FROM leave_request x "
+        "JOIN leave_request y ON y.id > x.id AND y.agent != x.agent "
+        "AND x.starts_on <= y.ends_on AND y.starts_on <= x.ends_on "
+        "JOIN agent a ON a.id = x.agent JOIN agent b ON b.id = y.agent "
+        "WHERE x.status IN ('approved', 'taken') AND y.status IN ('approved', 'taken') "
+        "ORDER BY overlap_days DESC, first_agent, second_agent, overlap_starts_on"
+    ),
+    alert=("overlap_days", 2),
+)
+
+report(
+    "leave_overlap_risk_by_team",
+    "scheduling",
+    "Overlapping approved leave risk by team",
+    (
+        "SELECT t.name AS team, COUNT(*) AS overlapping_pairs, "
+        "SUM(CAST(julianday(MIN(x.ends_on, y.ends_on)) "
+        "- julianday(MAX(x.starts_on, y.starts_on)) + 1 AS INTEGER)) AS overlap_days, "
+        "MAX(CAST(julianday(MIN(x.ends_on, y.ends_on)) "
+        "- julianday(MAX(x.starts_on, y.starts_on)) + 1 AS INTEGER)) "
+        "AS longest_overlap_days "
+        "FROM leave_request x "
+        "JOIN leave_request y ON y.id > x.id AND y.agent != x.agent "
+        "AND x.starts_on <= y.ends_on AND y.starts_on <= x.ends_on "
+        "JOIN team_member mx ON mx.agent = x.agent AND mx.status = 'active' "
+        "JOIN team_member my ON my.agent = y.agent AND my.status = 'active' "
+        "AND my.team = mx.team "
+        "JOIN team t ON t.id = mx.team "
+        "WHERE x.status IN ('approved', 'taken') AND y.status IN ('approved', 'taken') "
+        "GROUP BY t.name ORDER BY overlapping_pairs DESC, t.name"
+    ),
+    alert=("overlapping_pairs", 0),
+)
+
+report(
+    "absence_pattern_by_agent",
+    "scheduling",
+    "Absence pattern by agent",
+    (
+        "SELECT a.name AS agent, COUNT(*) AS absences, "
+        "SUM(b.kind = 'sick') AS sick, SUM(b.kind = 'unauthorised') AS unauthorised, "
+        "SUM(b.kind = 'emergency') AS emergency, SUM(b.kind = 'other') AS other_kind, "
+        "SUM(b.status IN ('verified', 'closed')) AS verified, "
+        "MIN(b.absence_date) AS first_absence, MAX(b.absence_date) AS last_absence, "
+        "CAST(julianday(MAX(b.absence_date)) - julianday(MIN(b.absence_date)) + 1 "
+        "AS INTEGER) AS span_days, "
+        "COUNT(*) * 10000 / CAST(julianday(MAX(b.absence_date)) "
+        "- julianday(MIN(b.absence_date)) + 1 AS INTEGER) AS density_pct_x100 "
+        "FROM absence b JOIN agent a ON a.id = b.agent "
+        "GROUP BY a.name ORDER BY absences DESC, a.name"
+    ),
+    alert=("absences", 2),
+)
+
+report(
+    "absence_by_weekday_kind",
+    "scheduling",
+    "Absences by weekday and kind",
+    (
+        "SELECT CAST(strftime('%w', absence_date) AS INTEGER) AS weekday, kind, "
+        "COUNT(*) AS absences, "
+        "COUNT(*) * 10000 / (SELECT COUNT(*) FROM absence) AS share_pct_x100 "
+        "FROM absence GROUP BY weekday, kind ORDER BY weekday, kind"
+    ),
+    alert=("absences", 3),
+)
+
+report(
+    "absence_notice_lag_by_agent",
+    "scheduling",
+    "Absence notice timing by agent",
+    (
+        "SELECT a.name AS agent, COUNT(*) AS absences, "
+        "SUM(b.notified_at IS NOT NULL) AS notified, "
+        "SUM(b.notified_at IS NOT NULL AND date(b.notified_at) > b.absence_date) "
+        "AS late_notice, "
+        "SUM(b.notified_at IS NOT NULL AND date(b.notified_at) = b.absence_date) "
+        "AS same_day_notice, "
+        "SUM(b.notified_at IS NOT NULL AND date(b.notified_at) < b.absence_date) "
+        "AS early_notice, "
+        "SUM(b.status = 'reported') AS still_reported "
+        "FROM absence b JOIN agent a ON a.id = b.agent "
+        "GROUP BY a.name ORDER BY late_notice DESC, a.name"
+    ),
+    alert=("late_notice", 0),
+)
+
+report(
+    "roster_publication_backlog_by_queue",
+    "scheduling",
+    "Unpublished roster backlog by queue",
+    (
+        "SELECT q.name AS queue, COUNT(*) AS entries, "
+        "SUM(r.status = 'planned') AS planned, SUM(r.status = 'published') AS published, "
+        "SUM(r.status = 'worked') AS worked, SUM(r.status = 'absent') AS absent, "
+        "SUM(r.status = 'cancelled') AS cancelled, "
+        "SUM(r.status = 'planned') * 10000 / COUNT(*) AS unpublished_pct_x100, "
+        "MIN(CASE WHEN r.status = 'planned' THEN r.work_date END) AS earliest_planned_date "
+        "FROM roster_entry r JOIN queue q ON q.id = r.queue "
+        "GROUP BY q.name ORDER BY unpublished_pct_x100 DESC, q.name"
+    ),
+    alert=("planned", 0),
+)
+
+report(
+    "roster_outcome_by_pattern",
+    "scheduling",
+    "Roster outcomes and planned breaks by shift pattern",
+    (
+        "SELECT p.name AS pattern, p.status AS pattern_status, "
+        "p.break_minutes AS break_minutes, COUNT(r.id) AS entries, "
+        "COALESCE(SUM(r.status = 'planned'), 0) AS planned, "
+        "COALESCE(SUM(r.status = 'published'), 0) AS published, "
+        "COALESCE(SUM(r.status = 'worked'), 0) AS worked, "
+        "COALESCE(SUM(r.status = 'absent'), 0) AS absent, "
+        "COALESCE(SUM(r.status = 'cancelled'), 0) AS cancelled, "
+        "CASE WHEN COALESCE(SUM(r.status IN ('worked', 'absent')), 0) = 0 THEN 0 "
+        "ELSE SUM(r.status = 'worked') * 10000 "
+        "/ SUM(r.status IN ('worked', 'absent')) END AS worked_pct_x100, "
+        "COUNT(r.id) * p.break_minutes AS planned_break_total "
+        "FROM shift_pattern p LEFT JOIN roster_entry r ON r.pattern = p.id "
+        "GROUP BY p.name, p.status, p.break_minutes ORDER BY entries DESC, p.name"
+    ),
+    alert=("absent", 1),
+)
