@@ -263,3 +263,111 @@ report(
     ),
     alert=("absent", 1),
 )
+
+report(
+    "swap_completion_by_requester",
+    "scheduling",
+    "Shift swap completion by requester",
+    (
+        "SELECT a.name AS requester, COUNT(*) AS swaps, "
+        "SUM(w.status = 'completed') AS completed, SUM(w.status = 'rejected') AS rejected, "
+        "SUM(w.status IN ('requested', 'approved')) AS open_swaps, "
+        "SUM(w.status = 'completed') * 10000 / COUNT(*) AS completion_pct_x100 "
+        "FROM shift_swap w JOIN agent a ON a.id = w.requester "
+        "GROUP BY a.name ORDER BY open_swaps DESC, a.name"
+    ),
+    alert=("open_swaps", 1),
+)
+
+report(
+    "swap_cover_load_by_agent",
+    "scheduling",
+    "Shift swap cover load by agent",
+    (
+        "SELECT a.name AS cover, COUNT(*) AS covers, "
+        "SUM(w.status = 'completed') AS completed, SUM(w.status = 'rejected') AS rejected, "
+        "SUM(w.status IN ('requested', 'approved')) AS open_covers, "
+        "COUNT(DISTINCT w.requester) AS requesters "
+        "FROM shift_swap w JOIN agent a ON a.id = w.cover "
+        "GROUP BY a.name ORDER BY completed DESC, covers DESC, a.name"
+    ),
+    alert=("completed", 2),
+)
+
+report(
+    "holiday_staffing",
+    "scheduling",
+    "Roster and shift staffing on holidays",
+    (
+        "SELECT h.name AS holiday, h.holiday_date AS holiday_date, h.paid AS paid, "
+        "h.status AS status, COALESCE(r.entries, 0) AS roster_entries, "
+        "COALESCE(r.agents, 0) AS rostered_agents, COALESCE(s.shifts, 0) AS shifts, "
+        "COALESCE(s.agents, 0) AS shift_agents, "
+        "COALESCE(s.scheduled_minutes, 0) AS scheduled_minutes, "
+        "CASE WHEN COALESCE(s.shifts, 0) = 0 THEN 1 ELSE 0 END AS unstaffed "
+        "FROM holiday h "
+        "LEFT JOIN (SELECT work_date, COUNT(*) AS entries, COUNT(DISTINCT agent) AS agents "
+        "FROM roster_entry WHERE status IN ('published', 'worked') "
+        "GROUP BY work_date) r ON r.work_date = h.holiday_date "
+        "LEFT JOIN (SELECT date(starts_at) AS work_date, COUNT(*) AS shifts, "
+        "COUNT(DISTINCT agent) AS agents, "
+        "SUM((strftime('%s', ends_at) - strftime('%s', starts_at)) / 60) "
+        "AS scheduled_minutes FROM shift "
+        "WHERE status IN ('scheduled', 'in_progress', 'completed') "
+        "GROUP BY date(starts_at)) s ON s.work_date = h.holiday_date "
+        "ORDER BY h.holiday_date, h.name"
+    ),
+    alert=("unstaffed", 0),
+)
+
+report(
+    "break_minute_load_by_agent",
+    "scheduling",
+    "Planned break load by agent",
+    (
+        "SELECT a.name AS agent, COUNT(*) AS shifts, "
+        "SUM((strftime('%s', s.ends_at) - strftime('%s', s.starts_at)) / 60) "
+        "AS scheduled_minutes, SUM(s.planned_break_minutes) AS break_minutes, "
+        "SUM((strftime('%s', s.ends_at) - strftime('%s', s.starts_at)) / 60 "
+        "- s.planned_break_minutes) AS net_minutes, "
+        "SUM(s.planned_break_minutes) * 10000 "
+        "/ SUM((strftime('%s', s.ends_at) - strftime('%s', s.starts_at)) / 60) "
+        "AS break_pct_x100, "
+        "SUM(s.planned_break_minutes) * 100 / COUNT(*) AS break_per_shift_x100 "
+        "FROM shift s JOIN agent a ON a.id = s.agent "
+        "WHERE s.status IN ('scheduled', 'in_progress', 'completed') "
+        "GROUP BY a.name ORDER BY break_pct_x100 DESC, a.name"
+    ),
+    alert=("break_pct_x100", 1500),
+)
+
+report(
+    "agent_hours_balance",
+    "scheduling",
+    "Shift, overtime, leave and absence balance by agent",
+    (
+        "SELECT a.name AS agent, a.status AS status, COALESCE(s.shifts, 0) AS shifts, "
+        "COALESCE(s.net_minutes, 0) AS net_shift_minutes, "
+        "COALESCE(o.hours, 0) AS overtime_hours, "
+        "COALESCE(o.hours, 0) * 60 AS overtime_minutes, "
+        "COALESCE(s.net_minutes, 0) + COALESCE(o.hours, 0) * 60 AS worked_minutes, "
+        "COALESCE(l.days, 0) AS leave_days, COALESCE(b.absences, 0) AS absences, "
+        "COALESCE(s.net_minutes, 0) + COALESCE(o.hours, 0) * 60 "
+        "+ COALESCE(l.days, 0) * 480 AS committed_minutes "
+        "FROM agent a "
+        "LEFT JOIN (SELECT agent, COUNT(*) AS shifts, "
+        "SUM((strftime('%s', ends_at) - strftime('%s', starts_at)) / 60 "
+        "- planned_break_minutes) AS net_minutes FROM shift "
+        "WHERE status IN ('scheduled', 'in_progress', 'completed') GROUP BY agent) s "
+        "ON s.agent = a.id "
+        "LEFT JOIN (SELECT agent, SUM(hours) AS hours FROM overtime_request "
+        "WHERE status IN ('approved', 'worked') GROUP BY agent) o ON o.agent = a.id "
+        "LEFT JOIN (SELECT agent, SUM(days) AS days FROM leave_request "
+        "WHERE status IN ('approved', 'taken') GROUP BY agent) l ON l.agent = a.id "
+        "LEFT JOIN (SELECT agent, COUNT(*) AS absences FROM absence GROUP BY agent) b "
+        "ON b.agent = a.id "
+        "WHERE a.status IN ('training', 'active', 'on_leave') "
+        "ORDER BY worked_minutes DESC, a.name"
+    ),
+    alert=("worked_minutes", 10000),
+)
