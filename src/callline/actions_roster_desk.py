@@ -129,3 +129,132 @@ def approve_leave_with_balance(ctx: ActionContext) -> dict[str, Any]:
         "remaining_after": allowance - used - int(leave["days"]),
         "scheduled_shifts": scheduled,
     }
+
+
+@action(
+    ActionSpec(
+        "complete_swap",
+        "scheduling",
+        "Complete a shift swap after rechecking cover availability",
+        "complete_swap",
+        (ref("swap", "shift_swap"),),
+    )
+)
+def complete_swap(ctx: ActionContext) -> dict[str, Any]:
+    swap = ctx.record("shift_swap", ctx.param("swap"))
+    ctx.require(
+        swap["status"] in ("requested", "approved"),
+        "swap_not_open",
+        "only an open shift swap can be completed",
+    )
+    shift = ctx.record("shift", swap["shift"])
+    ctx.require(
+        shift["agent"] == swap["requester"],
+        "swap_stale",
+        "shift no longer belongs to the requester",
+    )
+    ctx.require(
+        shift["status"] == "scheduled",
+        "swap_shift_not_scheduled",
+        "swapped shift is not scheduled",
+    )
+    cover = ctx.record("agent", swap["cover"])
+    _require_active_cover(ctx, cover, swap["requester"])
+    _require_cover_free(ctx, cover["id"], shift["starts_at"], shift["ends_at"])
+    ctx.update("shift", shift["id"], {"agent": cover["id"]})
+    done = ctx.move_through("shift_swap", swap, "approved", "completed")
+    requester = ctx.record("agent", swap["requester"])
+    return {
+        "swap": done["code"],
+        "shift": shift["code"],
+        "requester": requester["code"],
+        "cover": cover["code"],
+    }
+
+
+@action(
+    ActionSpec(
+        "mark_roster_worked",
+        "scheduling",
+        "Mark a published roster day worked for a queue",
+        "mark_roster_worked",
+        (text("work_date"), ref("queue", "queue")),
+    )
+)
+def mark_roster_worked(ctx: ActionContext) -> dict[str, Any]:
+    queue = ctx.record("queue", ctx.param("queue"))
+    work_date = str(ctx.param("work_date"))
+    planned = ctx.tally(
+        "SELECT COUNT(*) FROM roster_entry WHERE work_date = ? AND queue = ? "
+        "AND status = 'planned'",
+        (work_date, queue["id"]),
+    )
+    ctx.require(
+        planned == 0,
+        "roster_unpublished_entries",
+        "roster day still has unpublished entries for the queue",
+    )
+    rows = ctx.store.conn.execute(
+        "SELECT id, agent, pattern FROM roster_entry WHERE work_date = ? AND queue = ? "
+        "AND status = 'published' ORDER BY id",
+        (work_date, queue["id"]),
+    ).fetchall()
+    ctx.require(bool(rows), "roster_none_published", "no published roster entries that day")
+    for row in rows:
+        absent = ctx.tally(
+            "SELECT COUNT(*) FROM absence WHERE agent = ? AND absence_date = ?",
+            (row["agent"], work_date),
+        )
+        ctx.require(absent == 0, "roster_agent_absent", "a rostered agent is absent that day")
+        pattern = ctx.record("shift_pattern", row["pattern"])
+        ctx.require(
+            pattern["status"] == "active",
+            "roster_pattern_not_active",
+            "a rostered shift pattern is not active",
+        )
+    worked = [ctx.move("roster_entry", row["id"], "worked")["code"] for row in rows]
+    return {"work_date": work_date, "queue": queue["code"], "worked": worked, "count": len(worked)}
+
+
+@action(
+    ActionSpec(
+        "reject_overtime_over_cap",
+        "scheduling",
+        "Reject overtime that would breach a monthly cap",
+        "reject_overtime_over_cap",
+        (
+            ref("request", "overtime_request"),
+            count("cap_hours", minimum=1, maximum=744),
+            text("reason"),
+        ),
+    )
+)
+def reject_overtime_over_cap(ctx: ActionContext) -> dict[str, Any]:
+    request = ctx.record("overtime_request", ctx.param("request"))
+    ctx.require(
+        request["status"] == "requested",
+        "overtime_not_requested",
+        "only a requested overtime request can be rejected over cap",
+    )
+    month = str(request["work_date"])[:7]
+    approved = ctx.tally(
+        "SELECT COALESCE(SUM(hours), 0) FROM overtime_request WHERE agent = ? "
+        "AND status IN ('approved', 'worked') AND substr(work_date, 1, 7) = ?",
+        (request["agent"], month),
+    )
+    cap = int(ctx.param("cap_hours"))
+    ctx.require(
+        approved + int(request["hours"]) > cap,
+        "overtime_within_cap",
+        "overtime fits within the monthly cap",
+    )
+    rejected = ctx.move(
+        "overtime_request", request["id"], "rejected", reason=str(ctx.param("reason"))
+    )
+    return {
+        "request": rejected["code"],
+        "hours": request["hours"],
+        "approved_before": approved,
+        "cap_hours": cap,
+        "month": month,
+    }
