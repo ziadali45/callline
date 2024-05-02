@@ -11,7 +11,7 @@ import callline.reports_roster_desk  # noqa: F401  (registers the reports)
 from callline import records
 from callline.actions_engine import ACTIONS, run_action
 from callline.reports_engine import REPORTS, run_report
-from harness import ACTOR
+from harness import ACTOR, refused, status_of
 
 REPORT_NAMES = (
     "queue_day_coverage",
@@ -64,8 +64,9 @@ def result_of(store, name):
     return result
 
 
-def table(result, *keys):
+def table(result, keys):
     """Whole ordered rows as tuples, asserting no column is left out."""
+    keys = keys.split()
     assert all(set(row) == set(keys) for row in result["rows"])
     return [tuple(row[key] for key in keys) for row in result["rows"]]
 
@@ -203,95 +204,41 @@ def test_coverage_missed_break_and_balance_reports(store, seeder):
 
     coverage = result_of(store, "queue_day_coverage")
     assert coverage["alerts"] == 0
-    assert coverage["rows"] == [
-        {
-            "queue": "Alpha Rd",
-            "work_date": "2026-04-06",
-            "shifts": 3,
-            "agents": 3,
-            "scheduled_minutes": 960,
-            "break_minutes": 105,
-            "net_minutes": 855,
-        },
-        {
-            "queue": "Beta Rd",
-            "work_date": "2026-04-06",
-            "shifts": 1,
-            "agents": 1,
-            "scheduled_minutes": 240,
-            "break_minutes": 30,
-            "net_minutes": 210,
-        },
-        {
-            "queue": "Alpha Rd",
-            "work_date": "2026-04-07",
-            "shifts": 1,
-            "agents": 1,
-            "scheduled_minutes": 480,
-            "break_minutes": 45,
-            "net_minutes": 435,
-        },
-        {
-            "queue": "Beta Rd",
-            "work_date": "2026-04-07",
-            "shifts": 1,
-            "agents": 1,
-            "scheduled_minutes": 240,
-            "break_minutes": 20,
-            "net_minutes": 220,
-        },
+    assert table(
+        coverage, "queue work_date shifts agents scheduled_minutes break_minutes net_minutes"
+    ) == [
+        ("Alpha Rd", "2026-04-06", 3, 3, 960, 105, 855),
+        ("Beta Rd", "2026-04-06", 1, 1, 240, 30, 210),
+        ("Alpha Rd", "2026-04-07", 1, 1, 480, 45, 435),
+        ("Beta Rd", "2026-04-07", 1, 1, 240, 20, 220),
     ]
     gap = result_of(store, "roster_coverage_gap_by_queue_day")
     assert gap["alerts"] == 1  # only 2026-04-08 Alpha has roster without shifts
-    assert gap["rows"] == [
-        {"queue": "Alpha Rd", "work_date": "2026-04-06", "rostered": 2, "shifts": 3, "gap": -1},
-        {"queue": "Beta Rd", "work_date": "2026-04-06", "rostered": 0, "shifts": 1, "gap": -1},
-        {"queue": "Alpha Rd", "work_date": "2026-04-07", "rostered": 0, "shifts": 1, "gap": -1},
-        {"queue": "Beta Rd", "work_date": "2026-04-07", "rostered": 1, "shifts": 1, "gap": 0},
-        {"queue": "Alpha Rd", "work_date": "2026-04-08", "rostered": 1, "shifts": 0, "gap": 1},
+    assert table(gap, "queue work_date rostered shifts gap") == [
+        ("Alpha Rd", "2026-04-06", 2, 3, -1),
+        ("Beta Rd", "2026-04-06", 0, 1, -1),
+        ("Alpha Rd", "2026-04-07", 0, 1, -1),
+        ("Beta Rd", "2026-04-07", 1, 1, 0),
+        ("Alpha Rd", "2026-04-08", 1, 0, 1),
     ]
     by_queue = result_of(store, "missed_shift_rate_by_queue")
     assert by_queue["alerts"] == 2
-    assert by_queue["rows"] == [
-        {"queue": "Beta Rd", "decided": 3, "completed": 1, "missed": 2, "missed_pct_x100": 6666},
-        {"queue": "Alpha Rd", "decided": 3, "completed": 2, "missed": 1, "missed_pct_x100": 3333},
-    ]
+    keys = "queue decided completed missed missed_pct_x100"
+    assert table(by_queue, keys) == [("Beta Rd", 3, 1, 2, 6666), ("Alpha Rd", 3, 2, 1, 3333)]
     by_agent = result_of(store, "missed_shift_rate_by_agent")
     assert by_agent["alerts"] == 3
-    assert by_agent["rows"] == [
-        {"agent": name, "decided": 2, "completed": 1, "missed": 1, "missed_pct_x100": 5000}
-        for name in ("Ada Rd", "Ben Rd", "Cy Rd")
-    ]
+    keys = "agent decided completed missed missed_pct_x100"
+    assert table(by_agent, keys) == [(n, 2, 1, 1, 5000) for n in ("Ada Rd", "Ben Rd", "Cy Rd")]
     breaks = result_of(store, "break_minute_load_by_agent")
     assert breaks["alerts"] == 1  # only Cy breaks past 15% of scheduled time
-    assert breaks["rows"] == [
-        {
-            "agent": "Cy Rd",
-            "shifts": 1,
-            "scheduled_minutes": 240,
-            "break_minutes": 60,
-            "net_minutes": 180,
-            "break_pct_x100": 2500,
-            "break_per_shift_x100": 6000,
-        },
-        {
-            "agent": "Ada Rd",
-            "shifts": 3,
-            "scheduled_minutes": 960,
-            "break_minutes": 80,
-            "net_minutes": 880,
-            "break_pct_x100": 833,
-            "break_per_shift_x100": 2666,
-        },
-        {
-            "agent": "Ben Rd",
-            "shifts": 2,
-            "scheduled_minutes": 720,
-            "break_minutes": 60,
-            "net_minutes": 660,
-            "break_pct_x100": 833,
-            "break_per_shift_x100": 3000,
-        },
+    keys = (
+        "agent shifts scheduled_minutes break_minutes net_minutes "
+        "break_pct_x100 break_per_shift_x100"
+    )
+    assert table(breaks, keys) == [
+        ("Cy Rd", 1, 240, 60, 180, 2500, 6000),
+        ("Ada Rd", 3, 960, 80, 880, 833, 2666),
+        ("Ben Rd", 2, 720, 60, 660, 833, 3000),
     ]
 
     overtime(s, store, ada, "2026-04-06", 4, path=("approved",))
@@ -304,43 +251,14 @@ def test_coverage_missed_break_and_balance_reports(store, seeder):
     absence(s, store, cy, "2026-03-09", "emergency")
     balance = result_of(store, "agent_hours_balance")
     assert balance["alerts"] == 0
-    assert balance["rows"] == [
-        {
-            "agent": "Ada Rd",
-            "status": "active",
-            "shifts": 3,
-            "net_shift_minutes": 880,
-            "overtime_hours": 4,
-            "overtime_minutes": 240,
-            "worked_minutes": 1120,
-            "leave_days": 2,
-            "absences": 1,
-            "committed_minutes": 2080,
-        },
-        {
-            "agent": "Ben Rd",
-            "status": "active",
-            "shifts": 2,
-            "net_shift_minutes": 660,
-            "overtime_hours": 2,
-            "overtime_minutes": 120,
-            "worked_minutes": 780,
-            "leave_days": 1,
-            "absences": 0,
-            "committed_minutes": 1260,
-        },
-        {
-            "agent": "Cy Rd",
-            "status": "training",
-            "shifts": 1,
-            "net_shift_minutes": 180,
-            "overtime_hours": 0,
-            "overtime_minutes": 0,
-            "worked_minutes": 180,
-            "leave_days": 0,
-            "absences": 2,
-            "committed_minutes": 180,
-        },
+    keys = (
+        "agent status shifts net_shift_minutes overtime_hours overtime_minutes "
+        "worked_minutes leave_days absences committed_minutes"
+    )
+    assert table(balance, keys) == [
+        ("Ada Rd", "active", 3, 880, 4, 240, 1120, 2, 1, 2080),
+        ("Ben Rd", "active", 2, 660, 2, 120, 780, 1, 0, 1260),
+        ("Cy Rd", "training", 1, 180, 0, 0, 180, 0, 2, 180),
     ]
 
 
@@ -364,53 +282,26 @@ def test_overtime_concentration_and_premium_reports(store, seeder):
 
     by_agent = result_of(store, "overtime_concentration_by_agent")
     assert by_agent["alerts"] == 2  # Ada 50% and Ben 31.25% exceed a quarter
-    assert by_agent["rows"] == [
-        {"agent": "Ada Ot", "requests": 2, "hours": 16, "share_pct_x100": 5000},
-        {"agent": "Ben Ot", "requests": 2, "hours": 10, "share_pct_x100": 3125},
-        {"agent": "Cy Ot", "requests": 1, "hours": 4, "share_pct_x100": 1250},
-        {"agent": "Dee Ot", "requests": 1, "hours": 2, "share_pct_x100": 625},
+    assert table(by_agent, "agent requests hours share_pct_x100") == [
+        ("Ada Ot", 2, 16, 5000),
+        ("Ben Ot", 2, 10, 3125),
+        ("Cy Ot", 1, 4, 1250),
+        ("Dee Ot", 1, 2, 625),
     ]
     by_team = result_of(store, "overtime_concentration_by_team")
     assert by_team["alerts"] == 1
-    assert by_team["rows"] == [
-        {"team": "North Ot", "requests": 4, "hours": 26, "share_pct_x100": 8666},
-        {"team": "South Ot", "requests": 1, "hours": 4, "share_pct_x100": 1333},
+    assert table(by_team, "team requests hours share_pct_x100") == [
+        ("North Ot", 4, 26, 8666),
+        ("South Ot", 1, 4, 1333),
     ]
     premium = result_of(store, "overtime_premium_load_by_agent")
     assert premium["alerts"] == 1  # only Ada passes 1500 premium points
-    assert premium["rows"] == [
-        {
-            "agent": "Ada Ot",
-            "requests": 2,
-            "hours": 16,
-            "premium_points": 1600,
-            "weighted_rate_pct_x100": 10000,
-            "top_rate_pct": 100,
-        },
-        {
-            "agent": "Ben Ot",
-            "requests": 2,
-            "hours": 10,
-            "premium_points": 300,
-            "weighted_rate_pct_x100": 3000,
-            "top_rate_pct": 50,
-        },
-        {
-            "agent": "Cy Ot",
-            "requests": 1,
-            "hours": 4,
-            "premium_points": 300,
-            "weighted_rate_pct_x100": 7500,
-            "top_rate_pct": 75,
-        },
-        {
-            "agent": "Dee Ot",
-            "requests": 1,
-            "hours": 2,
-            "premium_points": 20,
-            "weighted_rate_pct_x100": 1000,
-            "top_rate_pct": 10,
-        },
+    keys = "agent requests hours premium_points weighted_rate_pct_x100 top_rate_pct"
+    assert table(premium, keys) == [
+        ("Ada Ot", 2, 16, 1600, 10000, 100),
+        ("Ben Ot", 2, 10, 300, 3000, 50),
+        ("Cy Ot", 1, 4, 300, 7500, 75),
+        ("Dee Ot", 1, 2, 20, 1000, 10),
     ]
 
 
@@ -435,67 +326,22 @@ def test_leave_overlap_reports(store, seeder):
 
     pairs = result_of(store, "leave_overlap_pairs")
     assert pairs["alerts"] == 3  # the three 3-day overlaps exceed two days
-    assert pairs["rows"] == [
-        {
-            "first_agent": "Ada Lo",
-            "second_agent": "Ben Lo",
-            "first_kind": "annual",
-            "second_kind": "sick",
-            "overlap_starts_on": "2026-05-06",
-            "overlap_ends_on": "2026-05-08",
-            "overlap_days": 3,
-        },
-        {
-            "first_agent": "Ben Lo",
-            "second_agent": "Cy Lo",
-            "first_kind": "sick",
-            "second_kind": "annual",
-            "overlap_starts_on": "2026-05-08",
-            "overlap_ends_on": "2026-05-10",
-            "overlap_days": 3,
-        },
-        {
-            "first_agent": "Ben Lo",
-            "second_agent": "Dee Lo",
-            "first_kind": "sick",
-            "second_kind": "annual",
-            "overlap_starts_on": "2026-05-07",
-            "overlap_ends_on": "2026-05-09",
-            "overlap_days": 3,
-        },
-        {
-            "first_agent": "Ada Lo",
-            "second_agent": "Dee Lo",
-            "first_kind": "annual",
-            "second_kind": "annual",
-            "overlap_starts_on": "2026-05-07",
-            "overlap_ends_on": "2026-05-08",
-            "overlap_days": 2,
-        },
-        {
-            "first_agent": "Cy Lo",
-            "second_agent": "Dee Lo",
-            "first_kind": "annual",
-            "second_kind": "annual",
-            "overlap_starts_on": "2026-05-08",
-            "overlap_ends_on": "2026-05-09",
-            "overlap_days": 2,
-        },
-        {
-            "first_agent": "Ada Lo",
-            "second_agent": "Cy Lo",
-            "first_kind": "annual",
-            "second_kind": "annual",
-            "overlap_starts_on": "2026-05-08",
-            "overlap_ends_on": "2026-05-08",
-            "overlap_days": 1,
-        },
+    keys = (
+        "first_agent second_agent first_kind second_kind overlap_starts_on "
+        "overlap_ends_on overlap_days"
+    )
+    assert table(pairs, keys) == [
+        ("Ada Lo", "Ben Lo", "annual", "sick", "2026-05-06", "2026-05-08", 3),
+        ("Ben Lo", "Cy Lo", "sick", "annual", "2026-05-08", "2026-05-10", 3),
+        ("Ben Lo", "Dee Lo", "sick", "annual", "2026-05-07", "2026-05-09", 3),
+        ("Ada Lo", "Dee Lo", "annual", "annual", "2026-05-07", "2026-05-08", 2),
+        ("Cy Lo", "Dee Lo", "annual", "annual", "2026-05-08", "2026-05-09", 2),
+        ("Ada Lo", "Cy Lo", "annual", "annual", "2026-05-08", "2026-05-08", 1),
     ]
     risk = result_of(store, "leave_overlap_risk_by_team")
     assert risk["alerts"] == 1
-    assert risk["rows"] == [
-        {"team": "North Lo", "overlapping_pairs": 3, "overlap_days": 7, "longest_overlap_days": 3},
-    ]
+    keys = "team overlapping_pairs overlap_days longest_overlap_days"
+    assert table(risk, keys) == [("North Lo", 3, 7, 3)]
 
 
 # --- Absence patterns --------------------------------------------------------
@@ -513,26 +359,15 @@ def test_absence_pattern_reports(store, seeder):
 
     pattern_rows = result_of(store, "absence_pattern_by_agent")
     assert pattern_rows["alerts"] == 1
-    keys = (
-        "agent",
-        "absences",
-        "sick",
-        "unauthorised",
-        "emergency",
-        "other_kind",
-        "verified",
-        "first_absence",
-        "last_absence",
-        "span_days",
-        "density_pct_x100",
-    )
-    assert table(pattern_rows, *keys) == [
+    keys = "agent absences sick unauthorised emergency "
+    keys += "other_kind verified first_absence last_absence span_days density_pct_x100"
+    assert table(pattern_rows, keys) == [
         ("Ada Ab", 4, 2, 1, 1, 0, 3, "2026-04-06", "2026-04-21", 16, 2500),
         ("Ben Ab", 2, 1, 0, 0, 1, 1, "2026-04-06", "2026-04-08", 3, 6666),
     ]
     weekday = result_of(store, "absence_by_weekday_kind")
     assert weekday["alerts"] == 0  # three Monday sick absences do not exceed three
-    assert table(weekday, "weekday", "kind", "absences", "share_pct_x100") == [
+    assert table(weekday, "weekday kind absences share_pct_x100") == [
         (1, "emergency", 1, 1666),
         (1, "sick", 3, 5000),
         (2, "unauthorised", 1, 1666),
@@ -540,16 +375,8 @@ def test_absence_pattern_reports(store, seeder):
     ]
     lag = result_of(store, "absence_notice_lag_by_agent")
     assert lag["alerts"] == 2
-    keys = (
-        "agent",
-        "absences",
-        "notified",
-        "late_notice",
-        "same_day_notice",
-        "early_notice",
-        "still_reported",
-    )
-    assert table(lag, *keys) == [("Ada Ab", 4, 3, 1, 1, 1, 1), ("Ben Ab", 2, 2, 1, 1, 0, 1)]
+    keys = "agent absences notified late_notice same_day_notice early_notice still_reported"
+    assert table(lag, keys) == [("Ada Ab", 4, 3, 1, 1, 1, 1), ("Ben Ab", 2, 2, 1, 1, 0, 1)]
 
 
 # --- Roster backlog and pattern outcomes -------------------------------------
@@ -576,37 +403,17 @@ def test_roster_backlog_and_outcome_reports(store, seeder):
 
     backlog = result_of(store, "roster_publication_backlog_by_queue")
     assert backlog["alerts"] == 2
-    keys = (
-        "queue",
-        "entries",
-        "planned",
-        "published",
-        "worked",
-        "absent",
-        "cancelled",
-        "unpublished_pct_x100",
-        "earliest_planned_date",
-    )
-    assert table(backlog, *keys) == [
+    keys = "queue entries planned published "
+    keys += "worked absent cancelled unpublished_pct_x100 earliest_planned_date"
+    assert table(backlog, keys) == [
         ("Beta Ro", 3, 1, 0, 2, 0, 0, 3333, "2026-04-09"),
         ("Alpha Ro", 5, 1, 1, 1, 1, 1, 2000, "2026-04-10"),
     ]
     outcome = result_of(store, "roster_outcome_by_pattern")
     assert outcome["alerts"] == 1  # only the retired pattern has two absences
-    keys = (
-        "pattern",
-        "pattern_status",
-        "break_minutes",
-        "entries",
-        "planned",
-        "published",
-        "worked",
-        "absent",
-        "cancelled",
-        "worked_pct_x100",
-        "planned_break_total",
-    )
-    assert table(outcome, *keys) == [
+    keys = "pattern pattern_status break_minutes entries planned "
+    keys += "published worked absent cancelled worked_pct_x100 planned_break_total"
+    assert table(outcome, keys) == [
         ("Early Ro", "active", 30, 4, 1, 1, 1, 1, 0, 5000, 120),
         ("Late Ro", "active", 45, 4, 1, 0, 2, 0, 1, 10000, 180),
         ("Old Ro", "retired", 15, 2, 0, 0, 0, 2, 0, 0, 30),
@@ -650,16 +457,16 @@ def test_swap_and_holiday_staffing_reports(store, seeder):
 
     by_requester = result_of(store, "swap_completion_by_requester")
     assert by_requester["alerts"] == 1  # Ada has three open swaps
-    keys = ("requester", "swaps", "completed", "rejected", "open_swaps", "completion_pct_x100")
-    assert table(by_requester, *keys) == [
+    keys = "requester swaps completed rejected open_swaps completion_pct_x100"
+    assert table(by_requester, keys) == [
         ("Ada Sw", 5, 2, 0, 3, 4000),
         ("Ben Sw", 1, 0, 0, 1, 0),
         ("Cy Sw", 1, 1, 0, 0, 10000),
     ]
     cover_load = result_of(store, "swap_cover_load_by_agent")
     assert cover_load["alerts"] == 1  # Ben completed three covers
-    keys = ("cover", "covers", "completed", "rejected", "open_covers", "requesters")
-    assert table(cover_load, *keys) == [("Ben Sw", 4, 3, 0, 1, 2), ("Cy Sw", 3, 0, 0, 3, 2)]
+    keys = "cover covers completed rejected open_covers requesters"
+    assert table(cover_load, keys) == [("Ben Sw", 4, 3, 0, 1, 2), ("Cy Sw", 3, 0, 0, 3, 2)]
 
     early = pattern(s, store, "Early Sw", 30)
     roster(s, store, ada, early, "2026-04-06", where, ("published",))
@@ -676,20 +483,313 @@ def test_swap_and_holiday_staffing_reports(store, seeder):
 
     staffing = result_of(store, "holiday_staffing")
     assert staffing["alerts"] == 1
-    keys = (
-        "holiday",
-        "holiday_date",
-        "paid",
-        "status",
-        "roster_entries",
-        "rostered_agents",
-        "shifts",
-        "shift_agents",
-        "scheduled_minutes",
-        "unstaffed",
-    )
-    assert table(staffing, *keys) == [
+    keys = "holiday holiday_date paid status roster_entries "
+    keys += "rostered_agents shifts shift_agents scheduled_minutes unstaffed"
+    assert table(staffing, keys) == [
         ("Founders Sw", "2026-04-06", 1, "observed", 2, 2, 2, 2, 720, 0),
         ("Quiet Sw", "2026-04-13", 0, "declared", 0, 0, 0, 0, 0, 1),
         ("Busy Sw", "2026-04-20", 1, "declared", 1, 1, 1, 1, 480, 0),
     ]
+
+
+# --- Actions -----------------------------------------------------------------
+
+
+def test_cancel_shift_with_cover_action_and_refusals(store, seeder):
+    s = seeder
+    where = queue(s, "Cover Q")
+    ada, ben, dee, eve, fay = (
+        agent(s, store, n) for n in ("Ada Cv", "Ben Cv", "Dee Cv", "Eve Cv", "Fay Cv")
+    )
+    cy = agent(s, store, "Cy Cv", stage="applicant")
+    main = shift(s, store, ada, where, "2026-06-01", "08:00", "16:00", breaks=45)
+    result = act(
+        store,
+        "cancel_shift_with_cover",
+        shift=main["code"],
+        cover=ben["code"],
+        reason="family emergency",
+    )
+    assert result["shift"] == main["code"] and result["cover"] == ben["code"]
+    assert result["queue"] == where["code"] and result["replacement"].startswith("SHF-")
+    replacement = records.get_record(store, "shift", result["replacement"])
+    assert (replacement["agent"], replacement["queue"], replacement["status"]) == (
+        ben["id"],
+        where["id"],
+        "scheduled",
+    )
+    assert (
+        replacement["starts_at"],
+        replacement["ends_at"],
+        replacement["planned_break_minutes"],
+    ) == ("2026-06-01T08:00:00+00:00", "2026-06-01T16:00:00+00:00", 45)
+    cancelled = records.get_record(store, "shift", main["code"])
+    assert cancelled["status"] == "cancelled" and "family emergency" in cancelled["notes"]
+
+    plain = shift(s, store, ada, where, "2026-06-02", "08:00", "16:00")
+    shift(s, store, dee, where, "2026-06-03", "08:00", "16:00")
+    clash = shift(s, store, ada, where, "2026-06-03", "08:00", "16:00")
+    leave(s, store, eve, "annual", "2026-06-04", "2026-06-05", 2, ("approved",))
+    on_leave = shift(s, store, ada, where, "2026-06-04", "08:00", "16:00")
+    absence(s, store, fay, "2026-06-05", "sick")
+    absent = shift(s, store, ada, where, "2026-06-05", "08:00", "16:00")
+    gone = shift(s, store, ada, where, "2026-06-06", "08:00", "16:00", 30, ("cancelled",))
+    before = count_rows(store, "shift")
+    cases = [
+        ("cover_is_owner", plain, ada),
+        ("cover_not_active", plain, cy),
+        ("cover_overlapping_shift", clash, dee),
+        ("cover_on_leave", on_leave, eve),
+        ("cover_absent", absent, fay),
+        ("shift_not_cancellable", gone, ben),
+    ]
+    for code, target, cover in cases:
+        refused(
+            code,
+            act,
+            store,
+            "cancel_shift_with_cover",
+            shift=target["code"],
+            cover=cover["code"],
+            reason="cover please",
+        )
+        expected = "cancelled" if target is gone else "scheduled"
+        assert status_of(store, "shift", target["code"]) == expected
+    assert count_rows(store, "shift") == before  # no replacement was booked
+
+
+def test_approve_leave_with_balance_action_and_refusals(store, seeder):
+    s = seeder
+    where = queue(s, "Balance Q")
+    ada = agent(s, store, "Ada Ba")
+    leave(s, store, ada, "annual", "2026-05-04", "2026-05-13", 10, ("approved",))
+    leave(s, store, ada, "sick", "2026-05-18", "2026-05-20", 3, ("approved",))
+    wanted = leave(s, store, ada, "annual", "2026-06-01", "2026-06-05", 5)
+    for day in ("2026-06-01", "2026-06-03", "2026-06-08"):
+        shift(s, store, ada, where, day, "08:00", "16:00")
+    refused(
+        "leave_allowance_exceeded",
+        act,
+        store,
+        "approve_leave_with_balance",
+        leave=wanted["code"],
+        allowance_days=14,
+    )  # 10 used + 5 wanted > 14
+    assert status_of(store, "leave_request", wanted["code"]) == "requested"
+    overlap = leave(s, store, ada, "unpaid", "2026-05-12", "2026-05-14", 3)
+    refused(
+        "leave_overlap",
+        act,
+        store,
+        "approve_leave_with_balance",
+        leave=overlap["code"],
+        allowance_days=99,
+    )
+    assert status_of(store, "leave_request", overlap["code"]) == "requested"
+    result = act(store, "approve_leave_with_balance", leave=wanted["code"], allowance_days=15)
+    assert result == {
+        "leave": wanted["code"],
+        "kind": "annual",
+        "days": 5,
+        "used_before": 10,
+        "remaining_after": 0,
+        "scheduled_shifts": 2,
+    }
+    assert status_of(store, "leave_request", wanted["code"]) == "approved"
+    refused(
+        "leave_not_requested",
+        act,
+        store,
+        "approve_leave_with_balance",
+        leave=wanted["code"],
+        allowance_days=99,
+    )
+    refused(
+        "out_of_range",
+        act,
+        store,
+        "approve_leave_with_balance",
+        leave=overlap["code"],
+        allowance_days=0,
+    )
+
+
+def test_complete_swap_action_and_refusals(store, seeder):
+    s = seeder
+    where = queue(s, "Complete Swap Q")
+    ada, ben, cy, eve, fay = (
+        agent(s, store, n) for n in ("Ada Cs", "Ben Cs", "Cy Cs", "Eve Cs", "Fay Cs")
+    )
+    dee = agent(s, store, "Dee Cs", stage="applicant")
+    main_shift = shift(s, store, ada, where, "2026-06-01", "08:00", "16:00")
+    main = swap(s, store, main_shift, ada, ben)
+    result = act(store, "complete_swap", swap=main["code"])
+    assert result == {
+        "swap": main["code"],
+        "shift": main_shift["code"],
+        "requester": ada["code"],
+        "cover": ben["code"],
+    }
+    assert records.get_record(store, "shift", main_shift["code"])["agent"] == ben["id"]
+    assert status_of(store, "shift_swap", main["code"]) == "completed"
+    refused("swap_not_open", act, store, "complete_swap", swap=main["code"])
+    approved_shift = shift(s, store, ada, where, "2026-06-02", "08:00", "16:00")
+    approved = swap(s, store, approved_shift, ada, ben, ("approved",))
+    assert act(store, "complete_swap", swap=approved["code"])["cover"] == ben["code"]
+    assert status_of(store, "shift_swap", approved["code"]) == "completed"
+
+    stale_shift = shift(s, store, ada, where, "2026-06-03", "08:00", "16:00")
+    stale = swap(s, store, stale_shift, ada, ben)
+    records.update_record(store, "shift", stale_shift["code"], {"agent": cy["id"]}, ACTOR)
+    gone_shift = shift(s, store, ada, where, "2026-06-04", "08:00", "16:00", 30, ("cancelled",))
+    gone = swap(s, store, gone_shift, ada, ben)
+    inactive_shift = shift(s, store, ada, where, "2026-06-05", "08:00", "16:00")
+    inactive = swap(s, store, inactive_shift, ada, dee)
+    shift(s, store, ben, where, "2026-06-06", "08:00", "16:00")
+    clash_shift = shift(s, store, ada, where, "2026-06-06", "08:00", "16:00")
+    clash = swap(s, store, clash_shift, ada, ben)
+    leave(s, store, eve, "annual", "2026-06-07", "2026-06-07", 1, ("approved",))
+    leave_shift = shift(s, store, ada, where, "2026-06-07", "08:00", "16:00")
+    on_leave = swap(s, store, leave_shift, ada, eve)
+    absence(s, store, fay, "2026-06-08", "emergency")
+    absent_shift = shift(s, store, ada, where, "2026-06-08", "08:00", "16:00")
+    absent = swap(s, store, absent_shift, ada, fay)
+    cases = [
+        ("swap_stale", stale, stale_shift, cy["id"]),
+        ("swap_shift_not_scheduled", gone, gone_shift, ada["id"]),
+        ("cover_not_active", inactive, inactive_shift, ada["id"]),
+        ("cover_overlapping_shift", clash, clash_shift, ada["id"]),
+        ("cover_on_leave", on_leave, leave_shift, ada["id"]),
+        ("cover_absent", absent, absent_shift, ada["id"]),
+    ]
+    for code, record, target, owner in cases:
+        refused(code, act, store, "complete_swap", swap=record["code"])
+        assert status_of(store, "shift_swap", record["code"]) == "requested"
+        assert records.get_record(store, "shift", target["code"])["agent"] == owner
+
+
+def test_mark_roster_worked_action_and_refusals(store, seeder):
+    s = seeder
+    where, other = queue(s, "Worked Q"), queue(s, "Other Worked Q")
+    ada, ben, cy, dee = (agent(s, store, n) for n in ("Ada Wk", "Ben Wk", "Cy Wk", "Dee Wk"))
+    early = pattern(s, store, "Early Wk", 30)
+    draft = pattern(s, store, "Draft Wk", 30, stage="draft")
+    first = roster(s, store, ada, early, "2026-06-01", where, ("published",))
+    second = roster(s, store, ben, early, "2026-06-01", where, ("published",))
+    elsewhere = roster(s, store, cy, early, "2026-06-01", other)
+    tomorrow = roster(s, store, dee, early, "2026-06-02", where, ("published",))
+    result = act(store, "mark_roster_worked", work_date="2026-06-01", queue=where["code"])
+    assert result == {
+        "work_date": "2026-06-01",
+        "queue": where["code"],
+        "worked": [first["code"], second["code"]],
+        "count": 2,
+    }
+    assert status_of(store, "roster_entry", first["code"]) == "worked"
+    assert status_of(store, "roster_entry", second["code"]) == "worked"
+    assert status_of(store, "roster_entry", elsewhere["code"]) == "planned"
+    assert status_of(store, "roster_entry", tomorrow["code"]) == "published"
+    refused(
+        "roster_none_published",
+        act,
+        store,
+        "mark_roster_worked",
+        work_date="2026-06-01",
+        queue=where["code"],
+    )
+
+    published = roster(s, store, ada, early, "2026-06-03", where, ("published",))
+    roster(s, store, ben, early, "2026-06-03", where)
+    refused(
+        "roster_unpublished_entries",
+        act,
+        store,
+        "mark_roster_worked",
+        work_date="2026-06-03",
+        queue=where["code"],
+    )
+    assert status_of(store, "roster_entry", published["code"]) == "published"
+    refused(
+        "roster_none_published",
+        act,
+        store,
+        "mark_roster_worked",
+        work_date="2026-06-04",
+        queue=where["code"],
+    )
+    absence(s, store, cy, "2026-06-05", "sick")
+    absent = roster(s, store, cy, early, "2026-06-05", where, ("published",))
+    refused(
+        "roster_agent_absent",
+        act,
+        store,
+        "mark_roster_worked",
+        work_date="2026-06-05",
+        queue=where["code"],
+    )
+    assert status_of(store, "roster_entry", absent["code"]) == "published"
+    drafted = roster(s, store, dee, draft, "2026-06-06", where, ("published",))
+    refused(
+        "roster_pattern_not_active",
+        act,
+        store,
+        "mark_roster_worked",
+        work_date="2026-06-06",
+        queue=where["code"],
+    )
+    assert status_of(store, "roster_entry", drafted["code"]) == "published"
+
+
+def test_reject_overtime_over_cap_action_and_refusals(store, seeder):
+    s = seeder
+    ada = agent(s, store, "Ada Cap")
+    overtime(s, store, ada, "2026-06-01", 10, path=("approved",))
+    overtime(s, store, ada, "2026-06-02", 6, path=("approved",))
+    overtime(s, store, ada, "2026-06-03", 4, path=("approved", "rejected", "worked"))
+    overtime(s, store, ada, "2026-07-01", 16, path=("approved",))  # other month
+    wanted = overtime(s, store, ada, "2026-06-10", 5)
+    result = act(
+        store,
+        "reject_overtime_over_cap",
+        request=wanted["code"],
+        cap_hours=24,
+        reason="monthly cap reached",
+    )
+    assert result == {
+        "request": wanted["code"],
+        "hours": 5,
+        "approved_before": 20,
+        "cap_hours": 24,
+        "month": "2026-06",
+    }
+    rejected = records.get_record(store, "overtime_request", wanted["code"])
+    assert rejected["status"] == "rejected" and "monthly cap reached" in rejected["notes"]
+    fits = overtime(s, store, ada, "2026-06-11", 4)  # 20 + 4 reaches, not breaches, 24
+    refused(
+        "overtime_within_cap",
+        act,
+        store,
+        "reject_overtime_over_cap",
+        request=fits["code"],
+        cap_hours=24,
+        reason="cap",
+    )
+    assert status_of(store, "overtime_request", fits["code"]) == "requested"
+    refused(
+        "overtime_not_requested",
+        act,
+        store,
+        "reject_overtime_over_cap",
+        request=wanted["code"],
+        cap_hours=1,
+        reason="cap",
+    )
+    refused(
+        "out_of_range",
+        act,
+        store,
+        "reject_overtime_over_cap",
+        request=fits["code"],
+        cap_hours=0,
+        reason="cap",
+    )
