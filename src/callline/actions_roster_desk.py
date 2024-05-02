@@ -97,6 +97,8 @@ def approve_leave_with_balance(ctx: ActionContext) -> dict[str, Any]:
         "leave_not_requested",
         "only a requested leave request can be approved",
     )
+    allowance = int(ctx.param("allowance_days"))
+    ctx.require(1 <= allowance <= 366, "out_of_range", "allowance_days is out of range")
     overlapping = ctx.tally(
         "SELECT COUNT(*) FROM leave_request WHERE agent = ? AND id != ? "
         "AND status IN ('approved', 'taken') AND starts_on <= ? AND ends_on >= ?",
@@ -108,7 +110,6 @@ def approve_leave_with_balance(ctx: ActionContext) -> dict[str, Any]:
         "AND status IN ('approved', 'taken')",
         (leave["agent"], leave["kind"]),
     )
-    allowance = int(ctx.param("allowance_days"))
     ctx.require(
         used + int(leave["days"]) <= allowance,
         "leave_allowance_exceeded",
@@ -236,13 +237,14 @@ def reject_overtime_over_cap(ctx: ActionContext) -> dict[str, Any]:
         "overtime_not_requested",
         "only a requested overtime request can be rejected over cap",
     )
+    cap = int(ctx.param("cap_hours"))
+    ctx.require(1 <= cap <= 744, "out_of_range", "cap_hours is out of range")
     month = str(request["work_date"])[:7]
     approved = ctx.tally(
         "SELECT COALESCE(SUM(hours), 0) FROM overtime_request WHERE agent = ? "
         "AND status IN ('approved', 'worked') AND substr(work_date, 1, 7) = ?",
         (request["agent"], month),
     )
-    cap = int(ctx.param("cap_hours"))
     ctx.require(
         approved + int(request["hours"]) > cap,
         "overtime_within_cap",
