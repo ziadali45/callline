@@ -64,6 +64,12 @@ def result_of(store, name):
     return result
 
 
+def table(result, *keys):
+    """Whole ordered rows as tuples, asserting no column is left out."""
+    assert all(set(row) == set(keys) for row in result["rows"])
+    return [tuple(row[key] for key in keys) for row in result["rows"]]
+
+
 def agent(s, store, name, stage="active"):
     slug = name.lower().replace(" ", ".")
     who = s.seed("agent", name=name, email=f"{slug}@desk.test", employee_no=f"D-{slug}")
@@ -489,4 +495,201 @@ def test_leave_overlap_reports(store, seeder):
     assert risk["alerts"] == 1
     assert risk["rows"] == [
         {"team": "North Lo", "overlapping_pairs": 3, "overlap_days": 7, "longest_overlap_days": 3},
+    ]
+
+
+# --- Absence patterns --------------------------------------------------------
+
+
+def test_absence_pattern_reports(store, seeder):
+    s = seeder
+    ada, ben = agent(s, store, "Ada Ab"), agent(s, store, "Ben Ab")
+    absence(s, store, ada, "2026-04-06", "sick", "2026-04-07", ("verified",))
+    absence(s, store, ada, "2026-04-13", "sick", "2026-04-13")
+    absence(s, store, ada, "2026-04-20", "emergency", "2026-04-19", ("verified", "closed"))
+    absence(s, store, ada, "2026-04-21", "unauthorised", None, ("verified",))
+    absence(s, store, ben, "2026-04-06", "sick", "2026-04-06", ("verified",))
+    absence(s, store, ben, "2026-04-08", "other", "2026-04-10")
+
+    pattern_rows = result_of(store, "absence_pattern_by_agent")
+    assert pattern_rows["alerts"] == 1
+    keys = (
+        "agent",
+        "absences",
+        "sick",
+        "unauthorised",
+        "emergency",
+        "other_kind",
+        "verified",
+        "first_absence",
+        "last_absence",
+        "span_days",
+        "density_pct_x100",
+    )
+    assert table(pattern_rows, *keys) == [
+        ("Ada Ab", 4, 2, 1, 1, 0, 3, "2026-04-06", "2026-04-21", 16, 2500),
+        ("Ben Ab", 2, 1, 0, 0, 1, 1, "2026-04-06", "2026-04-08", 3, 6666),
+    ]
+    weekday = result_of(store, "absence_by_weekday_kind")
+    assert weekday["alerts"] == 0  # three Monday sick absences do not exceed three
+    assert table(weekday, "weekday", "kind", "absences", "share_pct_x100") == [
+        (1, "emergency", 1, 1666),
+        (1, "sick", 3, 5000),
+        (2, "unauthorised", 1, 1666),
+        (3, "other", 1, 1666),
+    ]
+    lag = result_of(store, "absence_notice_lag_by_agent")
+    assert lag["alerts"] == 2
+    keys = (
+        "agent",
+        "absences",
+        "notified",
+        "late_notice",
+        "same_day_notice",
+        "early_notice",
+        "still_reported",
+    )
+    assert table(lag, *keys) == [("Ada Ab", 4, 3, 1, 1, 1, 1), ("Ben Ab", 2, 2, 1, 1, 0, 1)]
+
+
+# --- Roster backlog and pattern outcomes -------------------------------------
+
+
+def test_roster_backlog_and_outcome_reports(store, seeder):
+    s = seeder
+    alpha, beta = queue(s, "Alpha Ro"), queue(s, "Beta Ro")
+    ada, ben, cy, dee = (agent(s, store, n) for n in ("Ada Ro", "Ben Ro", "Cy Ro", "Dee Ro"))
+    early = pattern(s, store, "Early Ro", 30)
+    late = pattern(s, store, "Late Ro", 45)
+    old = pattern(s, store, "Old Ro", 15, stage="retired")
+    pattern(s, store, "Unused Ro", 20, stage="draft")
+    roster(s, store, ada, early, "2026-04-06", alpha, ("published", "worked"))
+    roster(s, store, ben, early, "2026-04-07", alpha, ("published", "worked", "absent"))
+    roster(s, store, cy, early, "2026-04-08", alpha, ("published",))
+    roster(s, store, dee, early, "2026-04-09", beta)
+    roster(s, store, ada, late, "2026-04-07", beta, ("published", "worked"))
+    roster(s, store, ben, late, "2026-04-08", beta, ("published", "worked"))
+    roster(s, store, cy, late, "2026-04-09", alpha, ("cancelled",))
+    roster(s, store, dee, late, "2026-04-10", alpha)
+    roster(s, store, ada, old, "2026-04-08", None, ("published", "worked", "absent"))
+    roster(s, store, ben, old, "2026-04-09", None, ("published", "worked", "absent"))
+
+    backlog = result_of(store, "roster_publication_backlog_by_queue")
+    assert backlog["alerts"] == 2
+    keys = (
+        "queue",
+        "entries",
+        "planned",
+        "published",
+        "worked",
+        "absent",
+        "cancelled",
+        "unpublished_pct_x100",
+        "earliest_planned_date",
+    )
+    assert table(backlog, *keys) == [
+        ("Beta Ro", 3, 1, 0, 2, 0, 0, 3333, "2026-04-09"),
+        ("Alpha Ro", 5, 1, 1, 1, 1, 1, 2000, "2026-04-10"),
+    ]
+    outcome = result_of(store, "roster_outcome_by_pattern")
+    assert outcome["alerts"] == 1  # only the retired pattern has two absences
+    keys = (
+        "pattern",
+        "pattern_status",
+        "break_minutes",
+        "entries",
+        "planned",
+        "published",
+        "worked",
+        "absent",
+        "cancelled",
+        "worked_pct_x100",
+        "planned_break_total",
+    )
+    assert table(outcome, *keys) == [
+        ("Early Ro", "active", 30, 4, 1, 1, 1, 1, 0, 5000, 120),
+        ("Late Ro", "active", 45, 4, 1, 0, 2, 0, 1, 10000, 180),
+        ("Old Ro", "retired", 15, 2, 0, 0, 0, 2, 0, 0, 30),
+        ("Unused Ro", "draft", 20, 0, 0, 0, 0, 0, 0, 0, 0),
+    ]
+
+
+# --- Swaps and holiday staffing ----------------------------------------------
+
+
+def swap(s, store, record, requester, cover, path=()):
+    seeded = s.seed("shift_swap", shift=record["id"], requester=requester["id"], cover=cover["id"])
+    return walk(store, "shift_swap", seeded, *path)
+
+
+def test_swap_and_holiday_staffing_reports(store, seeder):
+    s = seeder
+    where = queue(s, "Alpha Sw")
+    ada, ben, cy = (agent(s, store, n) for n in ("Ada Sw", "Ben Sw", "Cy Sw"))
+    done = ("approved", "completed")
+    for day, path in (("2026-04-06", done), ("2026-04-07", done), ("2026-04-08", ())):
+        swap(s, store, shift(s, store, ada, where, day, "08:00", "16:00"), ada, ben, path)
+    swap(s, store, shift(s, store, ada, where, "2026-04-09", "08:00", "16:00"), ada, cy)
+    swap(
+        s,
+        store,
+        shift(s, store, ada, where, "2026-04-12", "08:00", "16:00"),
+        ada,
+        cy,
+        ("approved",),
+    )
+    swap(
+        s,
+        store,
+        shift(s, store, ben, where, "2026-04-10", "08:00", "16:00"),
+        ben,
+        cy,
+        ("approved",),
+    )
+    swap(s, store, shift(s, store, cy, where, "2026-04-11", "08:00", "16:00"), cy, ben, done)
+
+    by_requester = result_of(store, "swap_completion_by_requester")
+    assert by_requester["alerts"] == 1  # Ada has three open swaps
+    keys = ("requester", "swaps", "completed", "rejected", "open_swaps", "completion_pct_x100")
+    assert table(by_requester, *keys) == [
+        ("Ada Sw", 5, 2, 0, 3, 4000),
+        ("Ben Sw", 1, 0, 0, 1, 0),
+        ("Cy Sw", 1, 1, 0, 0, 10000),
+    ]
+    cover_load = result_of(store, "swap_cover_load_by_agent")
+    assert cover_load["alerts"] == 1  # Ben completed three covers
+    keys = ("cover", "covers", "completed", "rejected", "open_covers", "requesters")
+    assert table(cover_load, *keys) == [("Ben Sw", 4, 3, 0, 1, 2), ("Cy Sw", 3, 0, 0, 3, 2)]
+
+    early = pattern(s, store, "Early Sw", 30)
+    roster(s, store, ada, early, "2026-04-06", where, ("published",))
+    roster(s, store, ben, early, "2026-04-06", where, ("published", "worked"))
+    roster(s, store, cy, early, "2026-04-20", where, ("published",))
+    shift(s, store, ben, where, "2026-04-06", "08:00", "12:00")
+    shift(s, store, cy, where, "2026-04-06", "12:00", "16:00", 30, ("cancelled",))
+    shift(s, store, ada, where, "2026-04-20", "08:00", "16:00", 30, ("in_progress", "completed"))
+    shift(s, store, ben, where, "2026-04-20", "08:00", "12:00", 30, ("missed",))
+    founders = s.seed("holiday", name="Founders Sw", holiday_date="2026-04-06", paid=True)
+    move(store, "holiday", founders, "observed")
+    s.seed("holiday", name="Quiet Sw", holiday_date="2026-04-13", paid=False)
+    s.seed("holiday", name="Busy Sw", holiday_date="2026-04-20", paid=True)
+
+    staffing = result_of(store, "holiday_staffing")
+    assert staffing["alerts"] == 1
+    keys = (
+        "holiday",
+        "holiday_date",
+        "paid",
+        "status",
+        "roster_entries",
+        "rostered_agents",
+        "shifts",
+        "shift_agents",
+        "scheduled_minutes",
+        "unstaffed",
+    )
+    assert table(staffing, *keys) == [
+        ("Founders Sw", "2026-04-06", 1, "observed", 2, 2, 2, 2, 720, 0),
+        ("Quiet Sw", "2026-04-13", 0, "declared", 0, 0, 0, 0, 0, 1),
+        ("Busy Sw", "2026-04-20", 1, "declared", 1, 1, 1, 1, 480, 0),
     ]
