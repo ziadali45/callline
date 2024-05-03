@@ -130,3 +130,168 @@ report(
     ),
     alert=("dispute_rate_per_mille", 250),
 )
+
+report(
+    "coaching_follow_through_by_agent",
+    "quality",
+    "Coaching follow-through by agent",
+    (
+        "SELECT a.name AS agent, COUNT(*) AS sessions, "
+        "SUM(CASE WHEN c.status = 'completed' THEN 1 ELSE 0 END) AS completed, "
+        "SUM(CASE WHEN c.status = 'missed' THEN 1 ELSE 0 END) AS missed, "
+        "SUM(CASE WHEN c.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled, "
+        "SUM(CASE WHEN c.status = 'scheduled' THEN 1 ELSE 0 END) AS scheduled, "
+        "SUM(CASE WHEN c.status != 'scheduled' THEN 1 ELSE 0 END) AS closed, "
+        "SUM(CASE WHEN c.status = 'completed' THEN 1 ELSE 0 END) * 1000 "
+        "/ SUM(CASE WHEN c.status != 'scheduled' THEN 1 ELSE 0 END) "
+        "AS completion_per_mille "
+        "FROM coaching_session c JOIN agent a ON a.id = c.agent "
+        "GROUP BY a.id, a.name "
+        "HAVING SUM(CASE WHEN c.status != 'scheduled' THEN 1 ELSE 0 END) > 0 "
+        "ORDER BY completion_per_mille, a.name"
+    ),
+    alert=("missed", 0),
+)
+
+report(
+    "coaching_topic_follow_through",
+    "quality",
+    "Coaching follow-through by topic",
+    (
+        "SELECT c.topic AS topic, COUNT(*) AS sessions, "
+        "COUNT(DISTINCT c.agent) AS agents, COUNT(DISTINCT c.coach) AS coaches, "
+        "SUM(CASE WHEN c.status = 'completed' THEN 1 ELSE 0 END) AS completed, "
+        "SUM(CASE WHEN c.status = 'missed' THEN 1 ELSE 0 END) AS missed, "
+        "SUM(CASE WHEN c.status = 'completed' THEN 1 ELSE 0 END) * 1000 "
+        "/ SUM(CASE WHEN c.status != 'scheduled' THEN 1 ELSE 0 END) "
+        "AS completion_per_mille "
+        "FROM coaching_session c GROUP BY c.topic "
+        "HAVING SUM(CASE WHEN c.status != 'scheduled' THEN 1 ELSE 0 END) > 0 "
+        "ORDER BY completion_per_mille, c.topic"
+    ),
+    alert=("missed", 0),
+)
+
+report(
+    "low_score_coaching_coverage",
+    "quality",
+    "Coaching coverage for low QA scores",
+    (
+        "SELECT a.name AS agent, q.evaluations AS evaluations, "
+        "q.score_sum * 10 / q.evaluations AS avg_score_x10, "
+        "q.low_evaluations AS low_evaluations, "
+        "COALESCE(c.sessions, 0) AS coaching_sessions, "
+        "COALESCE(c.completed, 0) AS completed_coaching, "
+        "CASE WHEN COALESCE(c.sessions, 0) = 0 THEN 1 ELSE 0 END AS uncovered "
+        "FROM (SELECT agent, COUNT(*) AS evaluations, SUM(score) AS score_sum, "
+        "SUM(CASE WHEN score < 60 THEN 1 ELSE 0 END) AS low_evaluations "
+        "FROM qa_evaluation WHERE status = 'final' GROUP BY agent "
+        "HAVING SUM(score) < 70 * COUNT(*)) q "
+        "JOIN agent a ON a.id = q.agent "
+        "LEFT JOIN (SELECT agent, COUNT(*) AS sessions, "
+        "SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed "
+        "FROM coaching_session GROUP BY agent) c ON c.agent = q.agent "
+        "ORDER BY avg_score_x10, a.name"
+    ),
+    alert=("uncovered", 0),
+)
+
+report(
+    "missed_coaching_by_coach",
+    "quality",
+    "Missed coaching by coach",
+    (
+        "SELECT a.name AS coach, COUNT(*) AS sessions, "
+        "SUM(CASE WHEN c.status = 'missed' THEN 1 ELSE 0 END) AS missed, "
+        "SUM(CASE WHEN c.status = 'completed' THEN 1 ELSE 0 END) AS completed, "
+        "SUM(CASE WHEN c.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled, "
+        "SUM(CASE WHEN c.status = 'missed' THEN 1 ELSE 0 END) * 1000 / COUNT(*) "
+        "AS miss_rate_per_mille "
+        "FROM coaching_session c JOIN agent a ON a.id = c.coach "
+        "GROUP BY a.id, a.name "
+        "HAVING SUM(CASE WHEN c.status = 'missed' THEN 1 ELSE 0 END) > 0 "
+        "ORDER BY miss_rate_per_mille DESC, a.name"
+    ),
+    alert=("missed", 1),
+)
+
+report(
+    "training_completion_by_skill",
+    "quality",
+    "Training completion by skill",
+    (
+        "SELECT s.name AS skill, COUNT(DISTINCT c.id) AS courses, "
+        "COUNT(e.id) AS enrollments, "
+        "SUM(CASE WHEN e.status = 'passed' THEN 1 ELSE 0 END) AS passed, "
+        "SUM(CASE WHEN e.status = 'failed' THEN 1 ELSE 0 END) AS failed, "
+        "SUM(CASE WHEN e.status = 'dropped' THEN 1 ELSE 0 END) AS dropped, "
+        "SUM(CASE WHEN e.status IN ('enrolled','attending') THEN 1 ELSE 0 END) "
+        "AS in_progress, "
+        "SUM(CASE WHEN e.status = 'passed' THEN 1 ELSE 0 END) * 1000 "
+        "/ MAX(SUM(CASE WHEN e.status IN ('passed','failed') THEN 1 ELSE 0 END), 1) "
+        "AS completion_per_mille, "
+        "COALESCE(SUM(e.score), 0) * 10 / MAX(COUNT(e.score), 1) AS avg_score_x10 "
+        "FROM training_course c JOIN skill s ON s.id = c.skill "
+        "LEFT JOIN training_enrollment e ON e.course = c.id "
+        "GROUP BY s.id, s.name ORDER BY completion_per_mille DESC, s.name"
+    ),
+    alert=("failed", 1),
+)
+
+report(
+    "training_scores_by_course",
+    "quality",
+    "Training score spread by course",
+    (
+        "SELECT c.name AS course, COUNT(e.score) AS scored_enrollments, "
+        "SUM(e.score) * 10 / COUNT(e.score) AS avg_score_x10, "
+        "MIN(e.score) AS min_score, MAX(e.score) AS max_score, "
+        "SUM(CASE WHEN e.score < 60 THEN 1 ELSE 0 END) AS below_60, "
+        "SUM(CASE WHEN e.score >= 80 THEN 1 ELSE 0 END) AS at_least_80, "
+        "SUM(CASE WHEN e.status = 'passed' THEN 1 ELSE 0 END) AS passed, "
+        "SUM(CASE WHEN e.status = 'failed' THEN 1 ELSE 0 END) AS failed "
+        "FROM training_enrollment e JOIN training_course c ON c.id = e.course "
+        "WHERE e.score IS NOT NULL GROUP BY c.id, c.name "
+        "ORDER BY avg_score_x10, c.name"
+    ),
+    alert=("below_60", 0),
+)
+
+report(
+    "certification_expiry_risk",
+    "quality",
+    "Certification expiry risk by skill",
+    (
+        "SELECT s.name AS skill, COUNT(*) AS active_holders, "
+        "SUM(CASE WHEN k.expires_on BETWEEN :from_date AND :until_date "
+        "THEN 1 ELSE 0 END) AS expiring, "
+        "SUM(CASE WHEN k.expires_on < :from_date THEN 1 ELSE 0 END) "
+        "AS already_expired, "
+        "SUM(CASE WHEN k.expires_on IS NULL THEN 1 ELSE 0 END) AS no_expiry, "
+        "MIN(k.expires_on) AS earliest_expiry, "
+        "SUM(k.level) * 10 / COUNT(*) AS avg_level_x10 "
+        "FROM agent_skill k JOIN skill s ON s.id = k.skill "
+        "WHERE k.status = 'active' GROUP BY s.id, s.name "
+        "HAVING SUM(CASE WHEN k.expires_on <= :until_date THEN 1 ELSE 0 END) > 0 "
+        "ORDER BY earliest_expiry, s.name"
+    ),
+    alert=("expiring", 0),
+)
+
+report(
+    "certification_coverage_by_skill",
+    "quality",
+    "Certification coverage for required skills",
+    (
+        "SELECT s.name AS skill, COUNT(k.id) AS holders, "
+        "SUM(CASE WHEN k.certified_on IS NOT NULL THEN 1 ELSE 0 END) AS certified, "
+        "SUM(CASE WHEN k.id IS NOT NULL AND k.certified_on IS NULL THEN 1 ELSE 0 END) "
+        "AS missing_certification, "
+        "COALESCE(SUM(k.level), 0) * 10 / MAX(COUNT(k.id), 1) AS avg_level_x10, "
+        "COALESCE(MAX(k.level), 0) AS highest_level "
+        "FROM skill s LEFT JOIN agent_skill k ON k.skill = s.id AND k.status = 'active' "
+        "WHERE s.certification_required = 1 AND s.status = 'active' "
+        "GROUP BY s.id, s.name ORDER BY s.name"
+    ),
+    alert=("missing_certification", 0),
+)
