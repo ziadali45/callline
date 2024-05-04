@@ -295,3 +295,81 @@ report(
     ),
     alert=("missing_certification", 0),
 )
+
+report(
+    "review_rating_drift_by_agent",
+    "quality",
+    "Performance review rating drift by agent",
+    (
+        "SELECT a.name AS agent, COUNT(*) AS reviews, "
+        "(SELECT rating FROM performance_review WHERE agent = a.id "
+        "AND status != 'draft' ORDER BY period_start, id LIMIT 1) AS earliest_rating, "
+        "(SELECT rating FROM performance_review WHERE agent = a.id "
+        "AND status != 'draft' ORDER BY period_start DESC, id DESC LIMIT 1) "
+        "AS latest_rating, "
+        "(SELECT rating FROM performance_review WHERE agent = a.id "
+        "AND status != 'draft' ORDER BY period_start DESC, id DESC LIMIT 1) "
+        "- (SELECT rating FROM performance_review WHERE agent = a.id "
+        "AND status != 'draft' ORDER BY period_start, id LIMIT 1) AS drift, "
+        "SUM(r.rating) * 10 / COUNT(*) AS avg_rating_x10 "
+        "FROM performance_review r JOIN agent a ON a.id = r.agent "
+        "WHERE r.status != 'draft' GROUP BY a.id, a.name HAVING COUNT(*) >= 2 "
+        "ORDER BY drift, a.name"
+    ),
+)
+
+report(
+    "review_ratings_by_reviewer",
+    "quality",
+    "Performance review ratings by reviewer",
+    (
+        "SELECT a.name AS reviewer, COUNT(*) AS reviews, "
+        "COUNT(DISTINCT r.agent) AS agents, "
+        "SUM(r.rating) * 10 / COUNT(*) AS avg_rating_x10, "
+        "MIN(r.rating) AS min_rating, MAX(r.rating) AS max_rating, "
+        "SUM(CASE WHEN r.rating = 5 THEN 1 ELSE 0 END) AS top_ratings, "
+        "SUM(CASE WHEN r.rating <= 2 THEN 1 ELSE 0 END) AS low_ratings, "
+        "SUM(CASE WHEN r.rating = 5 THEN 1 ELSE 0 END) * 1000 / COUNT(*) "
+        "AS top_share_per_mille "
+        "FROM performance_review r JOIN agent a ON a.id = r.reviewer "
+        "WHERE r.status != 'draft' GROUP BY a.id, a.name "
+        "ORDER BY avg_rating_x10 DESC, a.name"
+    ),
+    alert=("low_ratings", 1),
+)
+
+report(
+    "survey_vs_qa_gap_by_agent",
+    "quality",
+    "Survey score against QA score by agent",
+    (
+        "SELECT a.name AS agent, q.evaluations AS qa_evaluations, "
+        "q.score_sum * 10 / q.evaluations AS qa_avg_x10, "
+        "v.responses AS surveys, v.score_sum * 200 / v.responses AS survey_pct_x10, "
+        "v.score_sum * 200 / v.responses - q.score_sum * 10 / q.evaluations AS gap_x10 "
+        "FROM (SELECT agent, COUNT(*) AS evaluations, SUM(score) AS score_sum "
+        "FROM qa_evaluation WHERE status = 'final' GROUP BY agent) q "
+        "JOIN (SELECT agent, COUNT(*) AS responses, SUM(score) AS score_sum "
+        "FROM survey_response GROUP BY agent) v ON v.agent = q.agent "
+        "JOIN agent a ON a.id = q.agent ORDER BY gap_x10 DESC, a.name"
+    ),
+    alert=("gap_x10", 100),
+)
+
+report(
+    "qa_call_coverage_by_agent",
+    "quality",
+    "QA coverage of completed calls by agent",
+    (
+        "SELECT a.name AS agent, COUNT(DISTINCT c.id) AS completed_calls, "
+        "COUNT(DISTINCT e.call) AS evaluated_calls, "
+        "COUNT(DISTINCT e.call) * 1000 / COUNT(DISTINCT c.id) AS coverage_per_mille, "
+        "COUNT(DISTINCT c.id) - COUNT(DISTINCT e.call) AS unevaluated_calls "
+        "FROM call c JOIN agent a ON a.id = c.agent "
+        "LEFT JOIN qa_evaluation e ON e.call = c.id "
+        "AND e.status IN ('calibrated','final') "
+        "WHERE c.status = 'completed' GROUP BY a.id, a.name "
+        "ORDER BY coverage_per_mille, a.name"
+    ),
+    alert=("unevaluated_calls", 2),
+)
