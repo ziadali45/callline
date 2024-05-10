@@ -55,7 +55,7 @@ PATHS = {
     ("training_course", "completed"): ("open", "running", "completed"),
     ("training_enrollment", "attending"): ("attending",),
     ("training_enrollment", "passed"): ("attending", "passed"),
-    ("training_enrollment", "failed"): ("attending", "failed"),
+    ("training_enrollment", "failed"): ("attending", "passed", "failed"),
     ("training_enrollment", "dropped"): ("dropped",),
     ("performance_review", "shared"): ("shared",),
     ("performance_review", "acknowledged"): ("shared", "acknowledged"),
@@ -483,5 +483,336 @@ def test_low_score_coaching_coverage_exact(store, seeder):
             "coaching_sessions": 1,
             "completed_coaching": 0,
             "uncovered": 0,
+        },
+    ]
+
+
+def test_training_by_skill_and_course_scores_exact(store, seeder):
+    billing = skill(store, seeder, "Billing")
+    empathy = skill(store, seeder, "Empathy")
+    billing_one = course(store, seeder, "Billing One", billing)
+    billing_two = course(store, seeder, "Billing Two", billing)
+    empathy_one = course(store, seeder, "Empathy One", empathy)
+    unbound = course(store, seeder, "Unbound Course")
+    people = [agent(seeder, f"Trainee{n}") for n in range(10)]
+    enrol(store, seeder, billing_one, people[0], "passed", score=90)
+    enrol(store, seeder, billing_one, people[1], "passed", score=70)
+    enrol(store, seeder, billing_one, people[2], "failed", score=50)
+    enrol(store, seeder, billing_one, people[3], "attending", score=65)
+    enrol(store, seeder, billing_two, people[4], "failed", score=40)
+    enrol(store, seeder, billing_two, people[5], "enrolled")
+    enrol(store, seeder, empathy_one, people[6], "passed", score=80)
+    enrol(store, seeder, empathy_one, people[7], "dropped", score=30)
+    enrol(store, seeder, empathy_one, people[8], "attending")
+    enrol(store, seeder, unbound, people[9], "passed", score=100)
+    by_skill = rows(store, "training_completion_by_skill")
+    assert by_skill["alerts"] == 1
+    assert by_skill["rows"] == [
+        {
+            "skill": "Empathy",
+            "courses": 1,
+            "enrollments": 3,
+            "passed": 1,
+            "failed": 0,
+            "dropped": 1,
+            "in_progress": 1,
+            "completion_per_mille": 1000,
+            "avg_score_x10": 550,
+        },
+        {
+            "skill": "Billing",
+            "courses": 2,
+            "enrollments": 6,
+            "passed": 2,
+            "failed": 2,
+            "dropped": 0,
+            "in_progress": 2,
+            "completion_per_mille": 500,
+            "avg_score_x10": 630,
+        },
+    ]
+    scores = rows(store, "training_scores_by_course")
+    assert scores["alerts"] == 3
+    assert scores["rows"] == [
+        {
+            "course": "Billing Two",
+            "scored_enrollments": 1,
+            "avg_score_x10": 400,
+            "min_score": 40,
+            "max_score": 40,
+            "below_60": 1,
+            "at_least_80": 0,
+            "passed": 0,
+            "failed": 1,
+        },
+        {
+            "course": "Empathy One",
+            "scored_enrollments": 2,
+            "avg_score_x10": 550,
+            "min_score": 30,
+            "max_score": 80,
+            "below_60": 1,
+            "at_least_80": 1,
+            "passed": 1,
+            "failed": 0,
+        },
+        {
+            "course": "Billing One",
+            "scored_enrollments": 4,
+            "avg_score_x10": 687,
+            "min_score": 50,
+            "max_score": 90,
+            "below_60": 1,
+            "at_least_80": 1,
+            "passed": 2,
+            "failed": 1,
+        },
+        {
+            "course": "Unbound Course",
+            "scored_enrollments": 1,
+            "avg_score_x10": 1000,
+            "min_score": 100,
+            "max_score": 100,
+            "below_60": 0,
+            "at_least_80": 1,
+            "passed": 1,
+            "failed": 0,
+        },
+    ]
+
+
+def test_certification_expiry_and_coverage_exact(store, seeder):
+    billing = skill(store, seeder, "Billing", required=True)
+    empathy = skill(store, seeder, "Empathy", required=True)
+    chat = skill(store, seeder, "Chat")
+    old = skill(store, seeder, "Old Skill", required=True, target="retired")
+    ada, ben, cid, dee, eli = (agent(seeder, n) for n in ("Ada", "Ben", "Cid", "Dee", "Eli"))
+    agent_skill(store, seeder, ada, billing, 3, "2026-01-01", "2026-06-15")
+    agent_skill(store, seeder, ben, billing, 5, "2025-01-01", "2026-03-01")
+    agent_skill(store, seeder, cid, billing, 2, None, "2025-12-31")
+    agent_skill(store, seeder, dee, billing, 4, "2026-02-01", None)
+    agent_skill(store, seeder, eli, empathy, 1, None, "2026-06-30")  # window edge
+    agent_skill(store, seeder, ada, empathy, 4, "2026-01-05", "2027-01-01")
+    agent_skill(store, seeder, ben, chat, 2, "2026-01-01", "2026-04-01")
+    agent_skill(store, seeder, cid, old, 3, "2026-01-01", "2026-05-01")
+    agent_skill(store, seeder, dee, empathy, 5, "2025-01-01", "2026-02-01", "expired")
+    expiry = rows(
+        store, "certification_expiry_risk", from_date="2026-01-01", until_date="2026-06-30"
+    )
+    assert expiry["alerts"] == 4
+    assert expiry["rows"] == [
+        {
+            "skill": "Billing",
+            "active_holders": 4,
+            "expiring": 2,
+            "already_expired": 1,
+            "no_expiry": 1,
+            "earliest_expiry": "2025-12-31",
+            "avg_level_x10": 35,
+        },
+        {
+            "skill": "Chat",
+            "active_holders": 1,
+            "expiring": 1,
+            "already_expired": 0,
+            "no_expiry": 0,
+            "earliest_expiry": "2026-04-01",
+            "avg_level_x10": 20,
+        },
+        {
+            "skill": "Old Skill",
+            "active_holders": 1,
+            "expiring": 1,
+            "already_expired": 0,
+            "no_expiry": 0,
+            "earliest_expiry": "2026-05-01",
+            "avg_level_x10": 30,
+        },
+        {
+            "skill": "Empathy",
+            "active_holders": 2,
+            "expiring": 1,
+            "already_expired": 0,
+            "no_expiry": 0,
+            "earliest_expiry": "2026-06-30",
+            "avg_level_x10": 25,
+        },
+    ]
+    coverage = rows(store, "certification_coverage_by_skill")
+    assert coverage["alerts"] == 2
+    assert coverage["rows"] == [
+        {
+            "skill": "Billing",
+            "holders": 4,
+            "certified": 3,
+            "missing_certification": 1,
+            "avg_level_x10": 35,
+            "highest_level": 5,
+        },
+        {
+            "skill": "Empathy",
+            "holders": 2,
+            "certified": 1,
+            "missing_certification": 1,
+            "avg_level_x10": 25,
+            "highest_level": 4,
+        },
+    ]
+
+
+def test_review_drift_and_reviewer_exact(store, seeder):
+    ada, ben, cid, ruth, sam = (agent(seeder, n) for n in ("Ada", "Ben", "Cid", "Ruth", "Sam"))
+    review(store, seeder, ada, ruth, 2, "2026-01-01", "shared")
+    review(store, seeder, ada, sam, 4, "2026-02-01", "acknowledged")
+    review(store, seeder, ada, ruth, 5, "2026-03-01", "closed")
+    review(store, seeder, ben, sam, 5, "2026-01-01", "shared")
+    review(store, seeder, ben, ruth, 3, "2026-02-01", "shared")
+    review(store, seeder, ben, ruth, 1, "2026-03-01", "draft")  # excluded
+    review(store, seeder, cid, ruth, 4, "2026-01-01", "shared")
+    review(store, seeder, cid, ruth, 1, "2026-02-01", "shared")
+    drift = rows(store, "review_rating_drift_by_agent")
+    assert drift["alerts"] == 0
+    assert drift["rows"] == [
+        {
+            "agent": "Cid",
+            "reviews": 2,
+            "earliest_rating": 4,
+            "latest_rating": 1,
+            "drift": -3,
+            "avg_rating_x10": 25,
+        },
+        {
+            "agent": "Ben",
+            "reviews": 2,
+            "earliest_rating": 5,
+            "latest_rating": 3,
+            "drift": -2,
+            "avg_rating_x10": 40,
+        },
+        {
+            "agent": "Ada",
+            "reviews": 3,
+            "earliest_rating": 2,
+            "latest_rating": 5,
+            "drift": 3,
+            "avg_rating_x10": 36,
+        },
+    ]
+    reviewer = rows(store, "review_ratings_by_reviewer")
+    assert reviewer["alerts"] == 1
+    assert reviewer["rows"] == [
+        {
+            "reviewer": "Sam",
+            "reviews": 2,
+            "agents": 2,
+            "avg_rating_x10": 45,
+            "min_rating": 4,
+            "max_rating": 5,
+            "top_ratings": 1,
+            "low_ratings": 0,
+            "top_share_per_mille": 500,
+        },
+        {
+            "reviewer": "Ruth",
+            "reviews": 5,
+            "agents": 3,
+            "avg_rating_x10": 30,
+            "min_rating": 1,
+            "max_rating": 5,
+            "top_ratings": 1,
+            "low_ratings": 2,
+            "top_share_per_mille": 200,
+        },
+    ]
+
+
+def test_survey_vs_qa_gap_exact(store, seeder):
+    eve = agent(seeder, "Eve")
+    ada, ben, cid, dee, eli = (agent(seeder, n) for n in ("Ada", "Ben", "Cid", "Dee", "Eli"))
+    qa(store, seeder, ada, eve, 80)
+    qa(store, seeder, ada, eve, 90)
+    qa(store, seeder, ben, eve, 50)
+    qa(store, seeder, ben, eve, 60)
+    qa(store, seeder, cid, eve, 100)  # no survey: excluded
+    qa(store, seeder, eli, eve, 70)
+    for who, score in [(ada, 5), (ada, 4), (ben, 5), (ben, 5), (ben, 4), (dee, 1), (eli, 2)]:
+        seeder.seed("survey_response", agent=who["id"], score=score)
+    result = rows(store, "survey_vs_qa_gap_by_agent")
+    assert result["alerts"] == 1
+    assert result["rows"] == [
+        {
+            "agent": "Ben",
+            "qa_evaluations": 2,
+            "qa_avg_x10": 550,
+            "surveys": 3,
+            "survey_pct_x10": 933,
+            "gap_x10": 383,
+        },
+        {
+            "agent": "Ada",
+            "qa_evaluations": 2,
+            "qa_avg_x10": 850,
+            "surveys": 2,
+            "survey_pct_x10": 900,
+            "gap_x10": 50,
+        },
+        {
+            "agent": "Eli",
+            "qa_evaluations": 1,
+            "qa_avg_x10": 700,
+            "surveys": 1,
+            "survey_pct_x10": 400,
+            "gap_x10": -300,
+        },
+    ]
+
+
+def test_qa_call_coverage_exact(store, seeder):
+    eve = agent(seeder, "Eve")
+    ada, ben, cid, dee = (agent(seeder, n) for n in ("Ada", "Ben", "Cid", "Dee"))
+
+    def completed_call(who):
+        rec = seeder.seed("call", agent=who["id"])
+        return walk(store, "call", rec, "completed")
+
+    ada_calls = [completed_call(ada) for _ in range(4)]
+    qa(store, seeder, ada, eve, 90, "final", call=ada_calls[0])
+    qa(store, seeder, ada, eve, 80, "final", call=ada_calls[1])
+    qa(store, seeder, ada, eve, 70, "calibrated", call=ada_calls[2])
+    qa(store, seeder, ada, eve, 60, "draft", call=ada_calls[3])  # not counted
+    ben_calls = [completed_call(ben) for _ in range(2)]
+    qa(store, seeder, ben, eve, 85, "final", call=ben_calls[0])
+    qa(store, seeder, ben, eve, 75, "final", call=ben_calls[0])  # same call twice
+    for _ in range(5):
+        completed_call(cid)
+    walk(
+        store,
+        "call",
+        seeder.seed("call", agent=dee["id"], talk_seconds=0, wrapup_seconds=0),
+        "abandoned",
+    )
+    result = rows(store, "qa_call_coverage_by_agent")
+    assert result["alerts"] == 1
+    assert result["rows"] == [
+        {
+            "agent": "Cid",
+            "completed_calls": 5,
+            "evaluated_calls": 0,
+            "coverage_per_mille": 0,
+            "unevaluated_calls": 5,
+        },
+        {
+            "agent": "Ben",
+            "completed_calls": 2,
+            "evaluated_calls": 1,
+            "coverage_per_mille": 500,
+            "unevaluated_calls": 1,
+        },
+        {
+            "agent": "Ada",
+            "completed_calls": 4,
+            "evaluated_calls": 3,
+            "coverage_per_mille": 750,
+            "unevaluated_calls": 1,
         },
     ]
