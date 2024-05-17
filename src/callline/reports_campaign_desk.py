@@ -249,3 +249,85 @@ report(
     ),
     alert=("stale_active", 0),
 )
+
+report(
+    "knowledge_review_backlog",
+    "campaigns",
+    "Knowledge review backlog by category",
+    (
+        "SELECT ka.category AS category, COUNT(*) AS live_articles, SUM(CASE WHEN "
+        "ka.review_due_on < :as_of THEN 1 ELSE 0 END) AS overdue, SUM(CASE WHEN "
+        "ka.review_due_on >= :as_of AND CAST(julianday(ka.review_due_on) - "
+        "julianday(:as_of) AS INTEGER) <= 30 THEN 1 ELSE 0 END) AS due_within_30, "
+        "MIN(ka.review_due_on) AS oldest_due_on, MAX(CASE WHEN ka.review_due_on < "
+        ":as_of THEN CAST(julianday(:as_of) - julianday(ka.review_due_on) AS "
+        "INTEGER) ELSE 0 END) AS max_overdue_days FROM knowledge_article ka WHERE "
+        "ka.status IN ('published','review_due') GROUP BY ka.category ORDER BY "
+        "overdue DESC, category"
+    ),
+    alert=("overdue", 0),
+)
+
+report(
+    "sale_disposition_coverage",
+    "campaigns",
+    "Sale and callback disposition coverage by category",
+    (
+        "SELECT d.category AS category, COUNT(*) AS dispositions, SUM(CASE WHEN "
+        "d.status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN d.status "
+        "= 'active' AND d.counts_as_sale = 1 THEN 1 ELSE 0 END) AS active_sales, "
+        "SUM(CASE WHEN d.status = 'active' AND d.requires_callback = 1 THEN 1 ELSE "
+        "0 END) AS active_callbacks, SUM(CASE WHEN d.status = 'retired' THEN 1 ELSE "
+        "0 END) AS retired, CASE WHEN SUM(CASE WHEN d.status = 'active' AND "
+        "d.counts_as_sale = 1 THEN 1 ELSE 0 END) = 0 THEN 1 ELSE 0 END AS "
+        "missing_sale_disposition FROM disposition d GROUP BY d.category ORDER BY "
+        "missing_sale_disposition DESC, category"
+    ),
+    alert=("missing_sale_disposition", 0),
+)
+
+report(
+    "agent_attempt_productivity",
+    "campaigns",
+    "Agent lead-attempt productivity",
+    (
+        "SELECT a.name AS agent, a.status AS agent_status, COUNT(la.id) AS "
+        "attempts, COUNT(DISTINCT la.lead) AS leads_touched, SUM(CASE WHEN "
+        "la.outcome = 'converted' THEN 1 ELSE 0 END) AS conversions, CASE WHEN "
+        "COUNT(la.id) = 0 THEN 0 ELSE SUM(CASE WHEN la.outcome = 'converted' THEN 1 "
+        "ELSE 0 END) * 10000 / COUNT(la.id) END AS conversion_bp, SUM(CASE WHEN "
+        "la.outcome = 'refused' THEN 1 ELSE 0 END) AS refused, SUM(CASE WHEN "
+        "la.outcome = 'no_answer' THEN 1 ELSE 0 END) AS no_answer FROM agent a LEFT "
+        "JOIN lead_attempt la ON la.agent = a.id GROUP BY a.name, a.status ORDER BY "
+        "attempts DESC, agent"
+    ),
+)
+
+report(
+    "agent_attempt_outcome_mix",
+    "campaigns",
+    "Agent attempt outcome mix",
+    (
+        "SELECT a.name AS agent, la.outcome AS outcome, COUNT(*) AS attempts, "
+        "COUNT(*) * 10000 / SUM(COUNT(*)) OVER (PARTITION BY a.name) AS share_bp "
+        "FROM lead_attempt la JOIN agent a ON a.id = la.agent GROUP BY a.name, "
+        "la.outcome ORDER BY agent, attempts DESC, outcome"
+    ),
+)
+
+report(
+    "client_queue_script_coverage",
+    "campaigns",
+    "Client queue and active-script coverage",
+    (
+        "SELECT cl.name AS client, COUNT(DISTINCT q.id) AS queues, COUNT(DISTINCT "
+        "CASE WHEN q.status = 'active' THEN q.id END) AS active_queues, "
+        "COUNT(DISTINCT CASE WHEN s.status = 'active' THEN q.id END) AS "
+        "queues_with_active_script, COUNT(DISTINCT CASE WHEN q.status = 'active' "
+        "THEN q.id END) - COUNT(DISTINCT CASE WHEN q.status = 'active' AND "
+        "s.status = 'active' THEN q.id END) AS uncovered_active_queues FROM client "
+        "cl LEFT JOIN queue q ON q.client = cl.id LEFT JOIN script s ON s.queue = "
+        "q.id GROUP BY cl.name ORDER BY uncovered_active_queues DESC, client"
+    ),
+    alert=("uncovered_active_queues", 0),
+)
