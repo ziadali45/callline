@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ActionSpec, ref, text
+from callline.specs import ActionSpec, money, ref, text
 
 OPEN_LEAD = ("new", "queued", "contacted")
 ATTEMPT_CAP = 6
@@ -119,4 +119,105 @@ def convert_lead_sale_disposition(ctx: ActionContext) -> dict[str, Any]:
         "attempt": attempt["code"],
         "attempts": attempts,
         "disposition": disposition["name"],
+    }
+
+
+@action(
+    ActionSpec(
+        "pause_campaign_budget_guard",
+        "campaigns",
+        "Pause an active campaign whose budget is spent",
+        "pause_campaign_budget_guard",
+        (ref("campaign", "campaign"), money("spent_cents"), text("reason")),
+    )
+)
+def pause_campaign_budget_guard(ctx: ActionContext) -> dict[str, Any]:
+    campaign = ctx.record("campaign", ctx.param("campaign"))
+    ctx.require(campaign["status"] == "active", "campaign_not_active", "campaign is not active")
+    spent = int(ctx.param("spent_cents"))
+    ctx.require(
+        spent >= campaign["budget"],
+        "campaign_budget_remaining",
+        f"spent {spent} of {campaign['budget']} budget cents",
+    )
+    converted = ctx.tally(
+        "SELECT COUNT(*) FROM lead l JOIN campaign_list cl ON cl.id = l.list "
+        "WHERE cl.campaign = ? AND l.status = 'converted'",
+        (campaign["id"],),
+    )
+    paused = ctx.move("campaign", campaign["id"], "paused", ctx.param("reason"))
+    return {
+        "campaign": paused["code"],
+        "status": paused["status"],
+        "budget_cents": campaign["budget"],
+        "spent_cents": spent,
+        "converted": converted,
+        "target_conversions": campaign["target_conversions"],
+        "cost_per_conversion_cents": spent // converted if converted else spent,
+    }
+
+
+@action(
+    ActionSpec(
+        "retire_script_superseded",
+        "campaigns",
+        "Retire an active script superseded by a newer version",
+        "retire_script_superseded",
+        (ref("script", "script"), text("reason")),
+    )
+)
+def retire_script_superseded(ctx: ActionContext) -> dict[str, Any]:
+    script = ctx.record("script", ctx.param("script"))
+    ctx.require(script["status"] == "active", "script_not_active", "script is not active")
+    newer = ctx.tally(
+        "SELECT COUNT(*) FROM script WHERE name = ? AND version > ? AND status = 'active'",
+        (script["name"], script["version"]),
+    )
+    ctx.require(newer > 0, "script_not_superseded", "no newer active version of this script")
+    retired = ctx.move("script", script["id"], "retired", ctx.param("reason"))
+    return {
+        "script": retired["code"],
+        "status": retired["status"],
+        "version": script["version"],
+        "newer_active": newer,
+    }
+
+
+@action(
+    ActionSpec(
+        "archive_knowledge_reviewed",
+        "campaigns",
+        "Archive a reviewed article replaced in its category",
+        "archive_knowledge_reviewed",
+        (ref("article", "knowledge_article"), text("reviewed_on"), text("reason")),
+    )
+)
+def archive_knowledge_reviewed(ctx: ActionContext) -> dict[str, Any]:
+    article = ctx.record("knowledge_article", ctx.param("article"))
+    ctx.require(
+        article["status"] in ("published", "review_due"),
+        "knowledge_not_live",
+        "article is not published or due for review",
+    )
+    ctx.require(
+        str(ctx.param("reviewed_on")) >= str(article["review_due_on"]),
+        "knowledge_review_not_due",
+        f"review is due {article['review_due_on']}",
+    )
+    replacements = ctx.tally(
+        "SELECT COUNT(*) FROM knowledge_article WHERE category = ? AND id != ? "
+        "AND status = 'published' AND review_due_on > ?",
+        (article["category"], article["id"], article["review_due_on"]),
+    )
+    ctx.require(
+        replacements > 0,
+        "knowledge_no_replacement",
+        "no newer published article in this category",
+    )
+    archived = ctx.move("knowledge_article", article["id"], "archived", ctx.param("reason"))
+    return {
+        "article": archived["code"],
+        "status": archived["status"],
+        "category": article["category"],
+        "replacements": replacements,
     }
