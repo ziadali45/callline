@@ -259,7 +259,8 @@ def test_attempt_timing_and_agent_productivity_exact(store, seeder):
 
     timing = rows(store, "attempt_timing_by_campaign")
     assert timing["rows"] == table(
-        "campaign attempts leads_touched agents attempts_per_lead_x100 first_attempt_at last_attempt_at",
+        "campaign attempts leads_touched "
+        "agents attempts_per_lead_x100 first_attempt_at last_attempt_at",
         ("Alpha", 4, 2, 2, 200, "2026-03-01T09:00:00+00:00", "2026-03-05T09:00:00+00:00"),
         ("Beta", 2, 2, 2, 100, "2026-03-04T09:00:00+00:00", "2026-03-06T09:00:00+00:00"),
     )
@@ -331,7 +332,8 @@ def test_cost_budget_and_pace_exact(store, seeder):
     cost = rows(store, "cost_per_conversion_by_campaign")
     assert cost["alerts"] == 2
     assert cost["rows"] == table(
-        "campaign budget_cents target_conversions converted budget_per_target_cents cost_per_conversion_cents cost_vs_plan_bp",
+        "campaign budget_cents target_conversions "
+        "converted budget_per_target_cents cost_per_conversion_cents cost_vs_plan_bp",
         ("Delta", 90000, 6, 3, 15000, 30000, 20000),
         ("Alpha", 120000, 10, 8, 12000, 15000, 12500),
         ("Beta", 50000, 4, 5, 12500, 10000, 8000),
@@ -346,7 +348,8 @@ def test_cost_budget_and_pace_exact(store, seeder):
     pace = rows(store, "campaign_pace_vs_target", as_of="2026-03-16")
     assert pace["alerts"] == 1
     assert pace["rows"] == table(
-        "campaign status window_days elapsed_days converted target_conversions pace_bp elapsed_bp shortfall_bp",
+        "campaign status window_days elapsed_days "
+        "converted target_conversions pace_bp elapsed_bp shortfall_bp",
         ("Delta", "active", 28, 28, 3, 6, 5000, 10000, 5000),
         ("Beta", "paused", 10, 10, 5, 4, 12500, 10000, -2500),
         ("Alpha", "active", 31, 16, 8, 10, 8000, 5161, -2839),
@@ -473,7 +476,278 @@ def test_knowledge_backlog_and_dispositions_exact(store, seeder):
     coverage = rows(store, "sale_disposition_coverage")
     assert coverage["alerts"] == 1
     assert coverage["rows"] == table(
-        "category dispositions active active_sales active_callbacks retired missing_sale_disposition",
+        "category dispositions active "
+        "active_sales active_callbacks retired missing_sale_disposition",
         ("support", 3, 2, 0, 1, 1, 1),
         ("sales", 3, 2, 2, 1, 1, 0),
     )
+
+
+def attempt_count(store, on_lead):
+    row = store.conn.execute(
+        "SELECT COUNT(*) FROM lead_attempt WHERE lead = ?", (on_lead["id"],)
+    ).fetchone()
+    return int(row[0])
+
+
+def test_exhaust_lead_attempts_guard(store, seeder):
+    ada = agent(store, seeder, "Ada")
+    alpha = campaign(store, seeder, "Alpha")
+    on_list = camp_list(store, seeder, alpha, "alpha-list")
+    spent = lead(store, seeder, on_list, "Spent", "contacted", attempts=6)
+    for index in range(6):
+        attempt(seeder, spent, ada, "no_answer", f"2026-03-0{index + 1}T09:00:00+00:00")
+    result = act(
+        store, "exhaust_lead_attempts_guard", lead=spent["code"], reason="six attempts used"
+    )
+    assert result == {"lead": spent["code"], "status": "exhausted", "attempts": 6}
+    assert status_of(store, "lead", spent["code"]) == "exhausted"
+
+    fresh = lead(store, seeder, on_list, "Fresh", "contacted", attempts=5)
+    for index in range(5):
+        attempt(seeder, fresh, ada, "busy", f"2026-03-0{index + 1}T10:00:00+00:00")
+    refused(
+        "lead_attempts_remaining",
+        act,
+        store,
+        "exhaust_lead_attempts_guard",
+        lead=fresh["code"],
+        reason="early",
+    )
+    assert status_of(store, "lead", fresh["code"]) == "contacted"
+    assert attempt_count(store, fresh) == 5
+
+    winner = lead(store, seeder, on_list, "Winner", "contacted", attempts=6)
+    for index in range(5):
+        attempt(seeder, winner, ada, "busy", f"2026-03-0{index + 1}T11:00:00+00:00")
+    attempt(seeder, winner, ada, "converted", "2026-03-06T11:00:00+00:00")
+    refused(
+        "lead_already_converted",
+        act,
+        store,
+        "exhaust_lead_attempts_guard",
+        lead=winner["code"],
+        reason="wrong",
+    )
+    assert status_of(store, "lead", winner["code"]) == "contacted"
+
+    quiet = lead(store, seeder, on_list, "Quiet", "do_not_call", attempts=6)
+    refused(
+        "lead_not_open",
+        act,
+        store,
+        "exhaust_lead_attempts_guard",
+        lead=quiet["code"],
+        reason="wrong",
+    )
+    assert status_of(store, "lead", quiet["code"]) == "do_not_call"
+    refused(
+        "lead_not_open",
+        act,
+        store,
+        "exhaust_lead_attempts_guard",
+        lead=spent["code"],
+        reason="again",
+    )
+
+
+def test_convert_lead_sale_disposition(store, seeder):
+    ada = agent(store, seeder, "Ada")
+    alpha = campaign(store, seeder, "Alpha")
+    on_list = camp_list(store, seeder, alpha, "alpha-list")
+    sale = disposition(store, seeder, "Sale", "sales", counts_as_sale=True)
+    info = disposition(store, seeder, "Info", "support")
+    old_sale = disposition(store, seeder, "Old sale", "sales", "retired", counts_as_sale=True)
+    buyer = lead(store, seeder, on_list, "Buyer", "queued", attempts=2)
+    consent(store, seeder, "phone-Buyer")
+    result = act(
+        store,
+        "convert_lead_sale_disposition",
+        lead=buyer["code"],
+        disposition=sale["code"],
+        agent=ada["code"],
+        attempted_at="2026-03-10T09:00:00+00:00",
+    )
+    assert result["lead"] == buyer["code"] and result["status"] == "converted"
+    assert result["attempts"] == 3 and result["disposition"] == "Sale"
+    made = records.get_record(store, "lead_attempt", result["attempt"])
+    assert made["outcome"] == "converted" and made["lead"] == buyer["id"]
+    assert records.get_record(store, "lead", buyer["code"])["attempts"] == 3
+
+    def convert(on_lead, disp):
+        return act(
+            store,
+            "convert_lead_sale_disposition",
+            lead=on_lead["code"],
+            disposition=disp["code"],
+            agent=ada["code"],
+            attempted_at="2026-03-11T09:00:00+00:00",
+        )
+
+    refused("lead_not_open", convert, buyer, sale)
+    second = lead(store, seeder, on_list, "Second", "new", attempts=0)
+    consent(store, seeder, "phone-Second")
+    refused("disposition_not_sale", convert, second, info)
+    refused("disposition_retired", convert, second, old_sale)
+    assert status_of(store, "lead", second["code"]) == "new"
+    assert attempt_count(store, second) == 0
+
+    third = lead(store, seeder, on_list, "Third", "contacted", attempts=1)
+    refused("lead_no_consent", convert, third, sale)
+    assert status_of(store, "lead", third["code"]) == "contacted"
+    assert attempt_count(store, third) == 0
+
+    capped = lead(store, seeder, on_list, "Capped", "contacted", attempts=6)
+    consent(store, seeder, "phone-Capped")
+    refused("lead_attempts_exhausted", convert, capped, sale)
+    assert status_of(store, "lead", capped["code"]) == "contacted"
+    assert attempt_count(store, capped) == 0
+
+
+def test_pause_campaign_budget_guard(store, seeder):
+    alpha = campaign(store, seeder, "Alpha", budget=100000, target_conversions=5)
+    converted_leads(store, seeder, alpha, 2, "A")
+    refused(
+        "campaign_budget_remaining",
+        act,
+        store,
+        "pause_campaign_budget_guard",
+        campaign=alpha["code"],
+        spent_cents=99999,
+        reason="early",
+    )
+    assert status_of(store, "campaign", alpha["code"]) == "active"
+    result = act(
+        store,
+        "pause_campaign_budget_guard",
+        campaign=alpha["code"],
+        spent_cents=100000,
+        reason="budget spent",
+    )
+    assert result == {
+        "campaign": alpha["code"],
+        "status": "paused",
+        "budget_cents": 100000,
+        "spent_cents": 100000,
+        "converted": 2,
+        "target_conversions": 5,
+        "cost_per_conversion_cents": 50000,
+    }
+    refused(
+        "campaign_not_active",
+        act,
+        store,
+        "pause_campaign_budget_guard",
+        campaign=alpha["code"],
+        spent_cents=100000,
+        reason="again",
+    )
+    beta = campaign(store, seeder, "Beta", budget=40000, target_conversions=3)
+    result = act(
+        store,
+        "pause_campaign_budget_guard",
+        campaign=beta["code"],
+        spent_cents=45000,
+        reason="overspent",
+    )
+    assert result["converted"] == 0 and result["cost_per_conversion_cents"] == 45000
+    gamma = campaign(store, seeder, "Gamma", target="draft", budget=1000)
+    refused(
+        "campaign_not_active",
+        act,
+        store,
+        "pause_campaign_budget_guard",
+        campaign=gamma["code"],
+        spent_cents=1000,
+        reason="draft",
+    )
+    assert status_of(store, "campaign", gamma["code"]) == "draft"
+
+
+def test_retire_script_superseded(store, seeder):
+    first = script(store, seeder, "Pitch", 1, "active")
+    script(store, seeder, "Pitch", 2, "approved")
+    refused(
+        "script_not_superseded",
+        act,
+        store,
+        "retire_script_superseded",
+        script=first["code"],
+        reason="early",
+    )
+    assert status_of(store, "script", first["code"]) == "active"
+    newer = script(store, seeder, "Pitch", 3, "active")
+    result = act(store, "retire_script_superseded", script=first["code"], reason="v3 live")
+    assert result == {
+        "script": first["code"],
+        "status": "retired",
+        "version": 1,
+        "newer_active": 1,
+    }
+    assert status_of(store, "script", newer["code"]) == "active"
+    draft = script(store, seeder, "Care", 1, "draft")
+    refused(
+        "script_not_active",
+        act,
+        store,
+        "retire_script_superseded",
+        script=draft["code"],
+        reason="draft",
+    )
+    assert status_of(store, "script", draft["code"]) == "draft"
+
+
+def test_archive_knowledge_reviewed(store, seeder):
+    old = article(store, seeder, "Billing old", "billing", "2026-03-01")
+    refused(
+        "knowledge_no_replacement",
+        act,
+        store,
+        "archive_knowledge_reviewed",
+        article=old["code"],
+        reviewed_on="2026-03-01",
+        reason="reviewed",
+    )
+    assert status_of(store, "knowledge_article", old["code"]) == "published"
+    article(store, seeder, "Billing fresh", "billing", "2026-09-01")
+    refused(
+        "knowledge_review_not_due",
+        act,
+        store,
+        "archive_knowledge_reviewed",
+        article=old["code"],
+        reviewed_on="2026-02-28",
+        reason="early",
+    )
+    assert status_of(store, "knowledge_article", old["code"]) == "published"
+    result = act(
+        store,
+        "archive_knowledge_reviewed",
+        article=old["code"],
+        reviewed_on="2026-03-01",
+        reason="replaced",
+    )
+    assert result == {
+        "article": old["code"],
+        "status": "archived",
+        "category": "billing",
+        "replacements": 1,
+    }
+    draft = article(store, seeder, "Shipping draft", "shipping", "2026-03-01", "draft")
+    refused(
+        "knowledge_not_live",
+        act,
+        store,
+        "archive_knowledge_reviewed",
+        article=draft["code"],
+        reviewed_on="2026-03-01",
+        reason="draft",
+    )
+    assert status_of(store, "knowledge_article", draft["code"]) == "draft"
+
+
+@pytest.mark.parametrize("name", DESK_REPORTS)
+def test_desk_reports_empty_quiet(store, name):
+    params = {"as_of": "2026-03-31"} if "as_of" in REPORTS[name].params else {}
+    result = rows(store, name, **params)
+    assert result["rows"] == [] and result["alerts"] == 0
