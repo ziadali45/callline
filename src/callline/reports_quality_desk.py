@@ -17,9 +17,9 @@ report(
         "('60_to_79', 60, 79), ('80_to_89', 80, 89), ('90_to_100', 90, 100)) "
         "SELECT b.band AS band, b.band_start AS band_start, COUNT(e.id) AS evaluations, "
         "COUNT(e.id) * 1000 / MAX((SELECT COUNT(*) FROM qa_evaluation "
-        "WHERE status IN (\'calibrated\',\'final\')), 1) AS share_per_mille "
+        "WHERE status IN ('calibrated','final')), 1) AS share_per_mille "
         "FROM bands b LEFT JOIN qa_evaluation e ON e.status IN "
-        "(\'calibrated\',\'final\') AND e.score BETWEEN b.band_start AND b.band_end "
+        "('calibrated','final') AND e.score BETWEEN b.band_start AND b.band_end "
         "GROUP BY b.band, b.band_start ORDER BY b.band_start"
     ),
 )
@@ -34,7 +34,7 @@ report(
         "MAX(e.score) AS max_score, MAX(e.score) - MIN(e.score) AS spread, "
         "SUM(CASE WHEN e.score < 60 THEN 1 ELSE 0 END) AS below_60 "
         "FROM qa_evaluation e JOIN agent a ON a.id = e.agent "
-        "WHERE e.status IN (\'calibrated\',\'final\') GROUP BY a.id, a.name HAVING COUNT(*) >= 2 "
+        "WHERE e.status IN ('calibrated','final') GROUP BY a.id, a.name HAVING COUNT(*) >= 2 "
         "ORDER BY spread DESC, a.name"
     ),
     alert=("spread", 30),
@@ -52,7 +52,7 @@ report(
         "SUM(CASE WHEN e.score < 60 THEN 1 ELSE 0 END) AS low_scores, "
         "SUM(CASE WHEN e.score >= 90 THEN 1 ELSE 0 END) AS high_scores "
         "FROM qa_evaluation e JOIN agent a ON a.id = e.evaluator "
-        "WHERE e.status IN (\'calibrated\',\'final\') GROUP BY a.id, a.name HAVING COUNT(*) >= 2 "
+        "WHERE e.status IN ('calibrated','final') GROUP BY a.id, a.name HAVING COUNT(*) >= 2 "
         "ORDER BY spread DESC, a.name"
     ),
     alert=("spread", 30),
@@ -66,11 +66,11 @@ report(
         "SELECT a.name AS evaluator, COUNT(*) AS evaluations, "
         "SUM(e.score) * 10 / COUNT(*) AS avg_score_x10, "
         "(SELECT SUM(score) * 10 / COUNT(*) FROM qa_evaluation "
-        "WHERE status IN (\'calibrated\',\'final\')) AS centre_avg_x10, "
+        "WHERE status IN ('calibrated','final')) AS centre_avg_x10, "
         "SUM(e.score) * 10 / COUNT(*) - (SELECT SUM(score) * 10 / COUNT(*) "
-        "FROM qa_evaluation WHERE status IN (\'calibrated\',\'final\')) AS gap_x10 "
+        "FROM qa_evaluation WHERE status IN ('calibrated','final')) AS gap_x10 "
         "FROM qa_evaluation e JOIN agent a ON a.id = e.evaluator "
-        "WHERE e.status IN (\'calibrated\',\'final\') GROUP BY a.id, a.name HAVING COUNT(*) >= 2 "
+        "WHERE e.status IN ('calibrated','final') GROUP BY a.id, a.name HAVING COUNT(*) >= 2 "
         "ORDER BY gap_x10 DESC, a.name"
     ),
     alert=("gap_x10", 100),

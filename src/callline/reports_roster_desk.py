@@ -136,8 +136,8 @@ report(
         "SELECT a.name AS first_agent, b.name AS second_agent, x.kind AS first_kind, "
         "y.kind AS second_kind, MAX(x.starts_on, y.starts_on) AS overlap_starts_on, "
         "MIN(x.ends_on, y.ends_on) AS overlap_ends_on, "
-        "CAST(julianday(MIN(x.ends_on, y.ends_on)) "
-        "- julianday(MAX(x.starts_on, y.starts_on)) + 1 AS INTEGER) AS overlap_days "
+        "((unixepoch(MIN(x.ends_on, y.ends_on)) "
+        "- unixepoch(MAX(x.starts_on, y.starts_on)) )/86400 + 1) AS overlap_days "
         "FROM leave_request x "
         "JOIN leave_request y ON y.id > x.id AND y.agent != x.agent "
         "AND x.starts_on <= y.ends_on AND y.starts_on <= x.ends_on "
@@ -154,10 +154,10 @@ report(
     "Overlapping approved leave risk by team",
     (
         "SELECT t.name AS team, COUNT(*) AS overlapping_pairs, "
-        "SUM(CAST(julianday(MIN(x.ends_on, y.ends_on)) "
-        "- julianday(MAX(x.starts_on, y.starts_on)) + 1 AS INTEGER)) AS overlap_days, "
-        "MAX(CAST(julianday(MIN(x.ends_on, y.ends_on)) "
-        "- julianday(MAX(x.starts_on, y.starts_on)) + 1 AS INTEGER)) "
+        "SUM(((unixepoch(MIN(x.ends_on, y.ends_on)) "
+        "- unixepoch(MAX(x.starts_on, y.starts_on)) )/86400 + 1)) AS overlap_days, "
+        "MAX(((unixepoch(MIN(x.ends_on, y.ends_on)) "
+        "- unixepoch(MAX(x.starts_on, y.starts_on)) )/86400 + 1)) "
         "AS longest_overlap_days "
         "FROM leave_request x "
         "JOIN leave_request y ON y.id > x.id AND y.agent != x.agent "
@@ -182,10 +182,10 @@ report(
         "SUM(b.kind = 'emergency') AS emergency, SUM(b.kind = 'other') AS other_kind, "
         "SUM(b.status IN ('verified', 'closed')) AS verified, "
         "MIN(b.absence_date) AS first_absence, MAX(b.absence_date) AS last_absence, "
-        "CAST(julianday(MAX(b.absence_date)) - julianday(MIN(b.absence_date)) + 1 "
-        "AS INTEGER) AS span_days, "
-        "COUNT(*) * 10000 / CAST(julianday(MAX(b.absence_date)) "
-        "- julianday(MIN(b.absence_date)) + 1 AS INTEGER) AS density_pct_x100 "
+        "((unixepoch(MAX(b.absence_date)) - unixepoch(MIN(b.absence_date)))"
+        "/86400 + 1) AS span_days, "
+        "COUNT(*) * 10000 / ((unixepoch(MAX(b.absence_date)) "
+        "- unixepoch(MIN(b.absence_date)) )/86400 + 1) AS density_pct_x100 "
         "FROM absence b JOIN agent a ON a.id = b.agent "
         "GROUP BY a.name ORDER BY absences DESC, a.name"
     ),
@@ -197,7 +197,7 @@ report(
     "scheduling",
     "Absences by weekday and kind",
     (
-        "SELECT CAST(strftime('%w', absence_date) AS INTEGER) AS weekday, kind, "
+        "SELECT (strftime('%w', absence_date) + 0) AS weekday, kind, "
         "COUNT(*) AS absences, "
         "COUNT(*) * 10000 / (SELECT COUNT(*) FROM absence) AS share_pct_x100 "
         "FROM absence GROUP BY weekday, kind ORDER BY weekday, kind"
