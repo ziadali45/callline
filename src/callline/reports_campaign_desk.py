@@ -11,15 +11,13 @@ report(
     "campaigns",
     "Open lead ageing by list load date",
     (
-        "SELECT CASE WHEN CAST(julianday(:as_of) - julianday(cl.loaded_on) AS INTEGER) "
-        "<= 7 THEN '0-7' WHEN CAST(julianday(:as_of) - julianday(cl.loaded_on) AS "
-        "INTEGER) <= 30 THEN '8-30' WHEN CAST(julianday(:as_of) - "
-        "julianday(cl.loaded_on) AS INTEGER) <= 60 THEN '31-60' ELSE '61+' END AS "
+        "SELECT CASE WHEN ((unixepoch(:as_of) - unixepoch(cl.loaded_on) )/86400) "
+        "<= 7 THEN '0-7' WHEN ((unixepoch(:as_of) - unixepoch(cl.loaded_on) )/86400) <= 30 THEN '8-30' WHEN ((unixepoch(:as_of) - "
+        "unixepoch(cl.loaded_on) )/86400) <= 60 THEN '31-60' ELSE '61+' END AS "
         "bucket, COUNT(*) AS leads, SUM(l.attempts) AS attempts, "
         "SUM(CASE WHEN l.attempts = 0 THEN 1 ELSE 0 END) AS untouched FROM lead l "
         "JOIN campaign_list cl ON cl.id = l.list WHERE l.status IN "
-        "('new','queued','contacted') GROUP BY bucket ORDER BY MIN(CAST("
-        "julianday(:as_of) - julianday(cl.loaded_on) AS INTEGER))"
+        "('new','queued','contacted') GROUP BY bucket ORDER BY MIN(((unixepoch(:as_of) - unixepoch(cl.loaded_on) )/86400))"
     ),
 )
 
@@ -155,20 +153,14 @@ report(
     "campaigns",
     "Campaign pace against conversion target",
     (
-        "SELECT c.name AS campaign, c.status AS status, CAST(julianday(c.ends_on) - "
-        "julianday(c.starts_on) AS INTEGER) + 1 AS window_days, MIN(MAX(CAST("
-        "julianday(:as_of) - julianday(c.starts_on) AS INTEGER) + 1, 0), CAST("
-        "julianday(c.ends_on) - julianday(c.starts_on) AS INTEGER) + 1) AS "
+        "SELECT c.name AS campaign, c.status AS status, ((unixepoch(c.ends_on) - "
+        "unixepoch(c.starts_on) )/86400) + 1 AS window_days, MIN(MAX(((unixepoch(:as_of) - unixepoch(c.starts_on) )/86400) + 1, 0), ((unixepoch(c.ends_on) - unixepoch(c.starts_on) )/86400) + 1) AS "
         "elapsed_days, COUNT(l.id) AS converted, c.target_conversions AS "
         "target_conversions, CASE WHEN c.target_conversions = 0 THEN 0 ELSE "
-        "COUNT(l.id) * 10000 / c.target_conversions END AS pace_bp, MIN(MAX(CAST("
-        "julianday(:as_of) - julianday(c.starts_on) AS INTEGER) + 1, 0), CAST("
-        "julianday(c.ends_on) - julianday(c.starts_on) AS INTEGER) + 1) * 10000 / "
-        "(CAST(julianday(c.ends_on) - julianday(c.starts_on) AS INTEGER) + 1) AS "
-        "elapsed_bp, MIN(MAX(CAST(julianday(:as_of) - julianday(c.starts_on) AS "
-        "INTEGER) + 1, 0), CAST(julianday(c.ends_on) - julianday(c.starts_on) AS "
-        "INTEGER) + 1) * 10000 / (CAST(julianday(c.ends_on) - julianday(c.starts_on) "
-        "AS INTEGER) + 1) - CASE WHEN c.target_conversions = 0 THEN 0 ELSE "
+        "COUNT(l.id) * 10000 / c.target_conversions END AS pace_bp, MIN(MAX(((unixepoch(:as_of) - unixepoch(c.starts_on) )/86400) + 1, 0), ((unixepoch(c.ends_on) - unixepoch(c.starts_on) )/86400) + 1) * 10000 / "
+        "(((unixepoch(c.ends_on) - unixepoch(c.starts_on) )/86400) + 1) AS "
+        "elapsed_bp, MIN(MAX(((unixepoch(:as_of) - unixepoch(c.starts_on) )/86400) + 1, 0), ((unixepoch(c.ends_on) - unixepoch(c.starts_on) )/86400) + 1) * 10000 / (((unixepoch(c.ends_on) - unixepoch(c.starts_on) "
+        ")/86400) + 1) - CASE WHEN c.target_conversions = 0 THEN 0 ELSE "
         "COUNT(l.id) * 10000 / c.target_conversions END AS shortfall_bp FROM "
         "campaign c LEFT JOIN campaign_list cl ON cl.campaign = c.id LEFT JOIN lead "
         "l ON l.list = cl.id AND l.status = 'converted' WHERE c.status IN "
@@ -257,11 +249,10 @@ report(
     (
         "SELECT ka.category AS category, COUNT(*) AS live_articles, SUM(CASE WHEN "
         "ka.review_due_on < :as_of THEN 1 ELSE 0 END) AS overdue, SUM(CASE WHEN "
-        "ka.review_due_on >= :as_of AND CAST(julianday(ka.review_due_on) - "
-        "julianday(:as_of) AS INTEGER) <= 30 THEN 1 ELSE 0 END) AS due_within_30, "
+        "ka.review_due_on >= :as_of AND ((unixepoch(ka.review_due_on) - "
+        "unixepoch(:as_of) )/86400) <= 30 THEN 1 ELSE 0 END) AS due_within_30, "
         "MIN(ka.review_due_on) AS oldest_due_on, MAX(CASE WHEN ka.review_due_on < "
-        ":as_of THEN CAST(julianday(:as_of) - julianday(ka.review_due_on) AS "
-        "INTEGER) ELSE 0 END) AS max_overdue_days FROM knowledge_article ka WHERE "
+        ":as_of THEN ((unixepoch(:as_of) - unixepoch(ka.review_due_on) )/86400) ELSE 0 END) AS max_overdue_days FROM knowledge_article ka WHERE "
         "ka.status IN ('published','review_due') GROUP BY ka.category ORDER BY "
         "overdue DESC, category"
     ),
