@@ -203,17 +203,15 @@ def schedule_coaching_for_low_qa(ctx: ActionContext) -> dict[str, Any]:
 )
 def close_review_acknowledged(ctx: ActionContext) -> dict[str, Any]:
     review = ctx.record("performance_review", ctx.param("review"))
-    ctx.require(
-        review["status"] == "acknowledged",
+    ctx.require_status(
+        review,
+        ("acknowledged",),
         "review_not_acknowledged",
         "only an acknowledged review can be closed",
     )
-    disputes = ctx.tally(
+    ctx.require_zero(
         "SELECT COUNT(*) FROM qa_evaluation WHERE agent = ? AND status = 'disputed'",
         (review["agent"],),
-    )
-    ctx.require(
-        disputes == 0,
         "review_blocked_by_dispute",
         "the agent has a disputed QA evaluation",
     )
