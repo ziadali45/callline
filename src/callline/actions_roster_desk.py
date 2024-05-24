@@ -148,12 +148,7 @@ def complete_swap(ctx: ActionContext) -> dict[str, Any]:
         "swap_not_open",
         "only an open shift swap can be completed",
     )
-    shift = ctx.record("shift", swap["shift"])
-    ctx.require(
-        shift["agent"] == swap["requester"],
-        "swap_stale",
-        "shift no longer belongs to the requester",
-    )
+    shift = ctx.require_swap_current(swap)
     ctx.require(
         shift["status"] == "scheduled",
         "swap_shift_not_scheduled",
@@ -162,8 +157,7 @@ def complete_swap(ctx: ActionContext) -> dict[str, Any]:
     cover = ctx.record("agent", swap["cover"])
     _require_active_cover(ctx, cover, swap["requester"])
     _require_cover_free(ctx, cover["id"], shift["starts_at"], shift["ends_at"])
-    ctx.update("shift", shift["id"], {"agent": cover["id"]})
-    done = ctx.move_through("shift_swap", swap, "approved", "completed")
+    done, shift = ctx.finish_swap(swap)
     requester = ctx.record("agent", swap["requester"])
     return {
         "swap": done["code"],

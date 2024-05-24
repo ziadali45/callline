@@ -8,10 +8,11 @@ Averages are scaled by ten and rates are per-mille integers.
 import callline.actions_quality_desk
 import callline.reports_quality_desk  # noqa: F401  (registers the reports)
 from callline import records
-from callline.actions import run_action
 from callline.actions_engine import ACTIONS
-from callline.reports_engine import REPORTS, run_report
-from harness import ACTOR, refused, status_of
+from callline.reports_engine import REPORTS
+from harness import ACTOR, act, refused, status_of
+from harness import named_agent as agent
+from harness import report_result as rows
 
 REPORT_NAMES = [
     "qa_score_bands",
@@ -78,20 +79,6 @@ def walk(store, entity, record, target):
         record = records.transition_record(store, entity, record["code"], step, ACTOR)
     assert record["status"] == target
     return record
-
-
-def act(store, name, **params):
-    return run_action(store, name, params, ACTOR)["result"]
-
-
-def rows(store, name, **params):
-    result = run_report(store, name, params)
-    assert result["report"] == name and result["row_count"] == len(result["rows"])
-    return result
-
-
-def agent(seeder, name):
-    return seeder.seed("agent", name=name, email=f"{name}@example.test", employee_no=name)
 
 
 def qa(store, seeder, who, evaluator, score, target="final", call=None):

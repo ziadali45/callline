@@ -84,9 +84,7 @@ def escalate_ticket(ctx: ActionContext) -> dict[str, Any]:
     )
 )
 def complete_callback(ctx: ActionContext) -> dict[str, Any]:
-    callback = ctx.record("callback", ctx.param("callback"))
-    ctx.update("callback", callback["id"], {"attempts": callback["attempts"] + 1})
-    done = ctx.move_through("callback", callback, "due", "completed")
+    done = ctx.increment_and_move("callback", ctx.param("callback"), "attempts", "due", "completed")
     return {"callback": done["code"], "attempts": done["attempts"]}
 
 

@@ -136,3 +136,33 @@ def status_of(store: Store, entity: str, code: object) -> str:
 def error_payload(err: str) -> dict[str, Any]:
     """Parse the JSON error object that follows the structured log line."""
     return dict(json.loads(err[err.index("\n{") + 1 :]))
+
+
+def act(store: Store, name: str, **params: Any) -> dict[str, Any]:
+    """Run an action as the test operator; return its result payload."""
+    from callline.actions import run_action
+
+    return dict(run_action(store, name, params, ACTOR)["result"])
+
+
+def report_result(store: Store, name: str, **params: Any) -> dict[str, Any]:
+    """Run a report, asserting the envelope names itself consistently."""
+    from callline.reports_engine import run_report
+
+    result = run_report(store, name, params)
+    assert result["report"] == name and result["row_count"] == len(result["rows"])
+    return result
+
+
+def move_record(store: Store, entity: str, record: dict[str, Any], target: str) -> dict[str, Any]:
+    return records.transition_record(store, entity, record["code"], target, ACTOR)
+
+
+def walk_record(store: Store, entity: str, record: dict[str, Any], *targets: str) -> dict[str, Any]:
+    for target in targets:
+        record = move_record(store, entity, record, target)
+    return record
+
+
+def named_agent(seeder: Seeder, name: str) -> dict[str, Any]:
+    return seeder.seed("agent", name=name, email=f"{name}@example.test", employee_no=name)

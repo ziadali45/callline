@@ -9,9 +9,11 @@ by its stable code with the records unchanged.
 import callline.actions_roster_desk
 import callline.reports_roster_desk  # noqa: F401  (registers the reports)
 from callline import records
-from callline.actions_engine import ACTIONS, run_action
+from callline.actions_engine import ACTIONS
 from callline.reports_engine import REPORTS, run_report
-from harness import ACTOR, refused, status_of
+from harness import ACTOR, act, refused, status_of
+from harness import move_record as move
+from harness import walk_record as walk
 
 REPORT_NAMES = (
     "queue_day_coverage",
@@ -41,20 +43,6 @@ ACTION_NAMES = (
     "mark_roster_worked",
     "reject_overtime_over_cap",
 )
-
-
-def act(store, name, **params):
-    return run_action(store, name, params, ACTOR)["result"]
-
-
-def move(store, entity, record, target):
-    return records.transition_record(store, entity, record["code"], target, ACTOR)
-
-
-def walk(store, entity, record, *targets):
-    for target in targets:
-        move(store, entity, record, target)
-    return record
 
 
 def result_of(store, name):

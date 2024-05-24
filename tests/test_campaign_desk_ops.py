@@ -5,9 +5,11 @@ from __future__ import annotations
 import pytest
 
 from callline import actions_campaign_desk, records, reports_campaign_desk
-from callline.actions_engine import ACTIONS, run_action
-from callline.reports_engine import REPORTS, run_report
-from harness import ACTOR, refused, status_of
+from callline.actions_engine import ACTIONS
+from callline.reports_engine import REPORTS
+from harness import act, refused, status_of
+from harness import report_result as rows
+from harness import walk_record as walk
 
 DESK_REPORTS = (
     "lead_ageing_buckets",
@@ -39,25 +41,9 @@ DESK_ACTIONS = (
 )
 
 
-def act(store, name, **params):
-    return run_action(store, name, params, ACTOR)["result"]
-
-
 def table(keys, *tuples):
     """Whole ordered rows from compact tuples, keys named once."""
     return [dict(zip(keys.split(), values, strict=True)) for values in tuples]
-
-
-def rows(store, name, **params):
-    result = run_report(store, name, params)
-    assert result["report"] == name and result["row_count"] == len(result["rows"])
-    return result
-
-
-def walk(store, entity, record, *steps):
-    for step in steps:
-        record = records.transition_record(store, entity, record["code"], step, ACTOR)
-    return record
 
 
 def client(store, seeder, name, target="active"):

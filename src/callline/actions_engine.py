@@ -68,6 +68,39 @@ class ActionContext:
         row = self.store.conn.execute(sql, params).fetchone()
         return int(row[0] or 0)
 
+    def require_swap_current(self, swap: Record) -> Record:
+        """The shift a swap names, refused when it changed hands since."""
+        shift = self.record("shift", swap["shift"])
+        self.require(
+            shift["agent"] == swap["requester"],
+            "swap_stale",
+            "shift no longer belongs to the requester",
+        )
+        return shift
+
+    def increment_and_move(
+        self, entity: str, key: object, field: str, via: str, target: str
+    ) -> Record:
+        """Bump a counter field, then walk the record to its target status."""
+        record = self.record(entity, key)
+        self.update(entity, record["id"], {field: int(record[field]) + 1})
+        return self.move_through(entity, record, via, target)
+
+    def finish_swap(self, swap: Record) -> tuple[Record, Record]:
+        """Reassign the swapped shift to its cover and complete the swap."""
+        shift = self.require_swap_current(swap)
+        self.update("shift", shift["id"], {"agent": swap["cover"]})
+        done = self.move_through("shift_swap", swap, "approved", "completed")
+        return done, shift
+
+    def require_status(
+        self, record: Record, allowed: tuple[str, ...], code: str, message: str
+    ) -> None:
+        self.require(record["status"] in allowed, code, message)
+
+    def require_zero(self, sql: str, params: tuple[object, ...], code: str, message: str) -> None:
+        self.require(self.tally(sql, params) == 0, code, message)
+
     def refuse(self, code: str, message: str) -> None:
         raise conflict(code, message)
 

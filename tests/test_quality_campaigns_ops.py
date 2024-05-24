@@ -4,15 +4,14 @@ Each scenario names its own records and asserts the precise rows,
 counts, averages, statuses, and refusal codes those records produce.
 """
 
-
 import pytest
 
 from callline import records
-from callline.actions import run_action
 from callline.registry import ENTITIES
-from callline.reports_engine import run_report
 from callline.store import Store
-from harness import ACTOR, Seeder, error_payload, refused, run_json, status_of
+from harness import ACTOR, Seeder, act, error_payload, refused, run_json, status_of
+from harness import named_agent as agent
+from harness import report_result as rows
 
 LIFECYCLE_CASES = (
     "qa_evaluation:draft:calibrated qa_evaluation:draft:final qa_evaluation:submitted:final "
@@ -37,26 +36,12 @@ RANGE_CASES = (
 )
 
 
-def act(store, name, **params):
-    return run_action(store, name, params, ACTOR)["result"]
-
-
 def walk(store, entity, record, target):
     chain = list(ENTITIES[entity].statuses)
     for step in chain[1 : chain.index(target) + 1]:
         record = records.transition_record(store, entity, record["code"], step, ACTOR)
     assert record["status"] == target
     return record
-
-
-def rows(store, name, **params):
-    result = run_report(store, name, params)
-    assert result["report"] == name and result["row_count"] == len(result["rows"])
-    return result
-
-
-def agent(seeder, name):
-    return seeder.seed("agent", name=name, email=f"{name}@example.test", employee_no=name)
 
 
 def qa(store, seeder, who, evaluator, score, target="final", at=None):
