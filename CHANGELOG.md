@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Second-order desk reports and guarded actions for interactions,
+  scheduling, quality, and campaigns (ageing bands, breach risk,
+  overlap and exhaustion guards), with exact-figure scenario tests.
+- Typed boundary errors: status in update values refused, database
+  permission and sqlite failures surface as typed environment errors.
+
 ## 0.1.0
 
 - Contact centre operations CLI: 72 entities across clients, queues,
