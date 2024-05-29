@@ -312,3 +312,188 @@ def test_ivr_live_coverage_by_queue(store, seeder):
         ("Support", 4, 2, 1, 1, 1, 5000, 0),
     ]
     assert alerts(store, "ivr_live_coverage_by_queue") == 2
+
+
+def test_recording_consent_coverage(store, seeder):
+    support = seeder.seed("queue", name="Support")
+    sales = seeder.seed("queue", name="Sales")
+    recording_at(store, seeder, support, 100, "stored", consent=True)
+    recording_at(store, seeder, support, 200, "reviewed", consent=True)
+    recording_at(store, seeder, support, 50, "stored", consent=False)
+    recording_at(store, seeder, sales, 300, "legal_hold", consent=False)
+    recording_at(store, seeder, sales, 60, "stored", consent=True)
+    assert rows(store, "recording_consent_coverage_by_queue") == [
+        ("Sales", 2, 1, 1, 5000, 360, 300),
+        ("Support", 3, 2, 1, 6666, 350, 50),
+    ]
+    assert alerts(store, "recording_consent_coverage_by_queue") == 2
+    assert rows(store, "recording_consent_by_status") == [
+        ("legal_hold", 1, 0, 1, 0, 2000, 300),
+        ("reviewed", 1, 1, 0, 10000, 2000, 200),
+        ("stored", 3, 2, 1, 6666, 6000, 210),
+    ]
+    assert alerts(store, "recording_consent_by_status") == 2
+
+
+def test_retention_expiry_pipeline(store, seeder):
+    support = seeder.seed("queue", name="Support")
+    sales = seeder.seed("queue", name="Sales")
+    recording_at(store, seeder, support, 10, "stored", retention_until="2026-04-09")
+    recording_at(store, seeder, support, 10, "reviewed", retention_until="2026-04-10")
+    recording_at(store, seeder, support, 10, "stored", retention_until="2026-05-10")
+    recording_at(store, seeder, support, 10, "stored", retention_until="2026-05-11")
+    recording_at(store, seeder, support, 10, "reviewed", retention_until="2026-07-09")
+    recording_at(store, seeder, support, 10, "stored", retention_until="2026-07-10")
+    recording_at(
+        store,
+        seeder,
+        support,
+        10,
+        "legal_hold",
+        recorded_at="2025-12-01T10:00:00+00:00",
+        retention_until="2026-01-01",
+    )
+    recording_at(store, seeder, sales, 10, "stored", retention_until="2027-01-01")
+    # Bands from 2026-04-10: -1d overdue, 0/30d due soon, 31/90d next, 91d later.
+    assert rows(store, "retention_expiry_pipeline_by_queue", as_of=AS_OF) == [
+        ("Support", 7, 1, 2, 2, 1, 1),
+        ("Sales", 1, 0, 0, 0, 1, 0),
+    ]
+    assert alerts(store, "retention_expiry_pipeline_by_queue", as_of=AS_OF) == 1
+
+
+def test_retention_policy_coverage(store, seeder):
+    policy_at(store, seeder, "voice-a", "voice", 365, "contract", "active")
+    policy_at(store, seeder, "voice-b", "voice", 180, "contract", "active")
+    policy_at(store, seeder, "voice-c", "voice", 90, "policy", "draft")
+    policy_at(store, seeder, "voice-d", "voice", 30, "contract", "superseded")
+    policy_at(store, seeder, "chat-a", "chat", 30, "consent", "active")
+    # Voice averages (365+180+90+30)/4 = 166 days, half its policies active.
+    assert rows(store, "retention_policy_coverage") == [
+        ("voice", 4, 2, 1, 1, 30, 365, 166, 2, 5000),
+        ("chat", 1, 1, 0, 0, 30, 30, 30, 1, 10000),
+    ]
+    assert alerts(store, "retention_policy_coverage") == 1
+
+
+def test_legal_hold_load_by_queue(store, seeder):
+    support = seeder.seed("queue", name="Support")
+    sales = seeder.seed("queue", name="Sales")
+    billing = seeder.seed("queue", name="Billing")
+    recording_at(store, seeder, support, 100, "legal_hold", recorded_at="2026-03-11T00:00:00+00:00")
+    recording_at(store, seeder, support, 200, "legal_hold", recorded_at="2026-04-01T00:00:00+00:00")
+    recording_at(store, seeder, support, 30, "legal_hold", recorded_at="2026-04-05T00:00:00+00:00")
+    recording_at(store, seeder, support, 50, "stored")
+    recording_at(store, seeder, support, 60, "reviewed")
+    recording_at(store, seeder, sales, 10, "legal_hold", recorded_at="2026-04-09T00:00:00+00:00")
+    for _ in range(3):
+        recording_at(store, seeder, sales, 20, "stored")
+    recording_at(store, seeder, billing, 20, "stored")
+    # Support holds 3 of 5 recordings (6000bp), the oldest for 30 days.
+    assert rows(store, "legal_hold_load_by_queue", as_of=AS_OF) == [
+        ("Support", 5, 3, 330, 6000, 30),
+        ("Sales", 4, 1, 10, 2500, 1),
+        ("Billing", 1, 0, 0, 0, 0),
+    ]
+    assert alerts(store, "legal_hold_load_by_queue", as_of=AS_OF) == 1
+
+
+def test_recording_duration_bands(store, seeder):
+    support = seeder.seed("queue", name="Support")
+    sales = seeder.seed("queue", name="Sales")
+    for seconds in (30, 60, 299, 300, 899, 900, 1800):
+        recording_at(store, seeder, support, seconds, "stored")
+    recording_at(store, seeder, sales, 45, "stored")
+    recording_at(store, seeder, sales, 120, "stored")
+    # Support totals 4288s over 7 recordings (avg 612s, long share 2857bp).
+    assert rows(store, "recording_duration_bands_by_queue") == [
+        ("Support", 7, 1, 2, 2, 2, 4288, 612, 2857),
+        ("Sales", 2, 1, 1, 0, 0, 165, 82, 0),
+    ]
+    assert alerts(store, "recording_duration_bands_by_queue") == 0
+
+
+def test_recording_age_bands_by_status(store, seeder):
+    support = seeder.seed("queue", name="Support")
+    for recorded in (
+        "2026-03-12T00:00:00+00:00",  # 29d
+        "2026-03-11T00:00:00+00:00",  # 30d
+        "2026-01-10T00:00:00+00:00",  # 90d
+        "2026-01-09T00:00:00+00:00",  # 91d
+        "2025-04-10T00:00:00+00:00",  # 365d
+        "2025-04-09T00:00:00+00:00",  # 366d
+    ):
+        recording_at(store, seeder, support, 10, "stored", recorded_at=recorded)
+    recording_at(store, seeder, support, 10, "reviewed", recorded_at="2026-04-09T00:00:00+00:00")
+    assert rows(store, "recording_age_bands_by_status", as_of=AS_OF) == [
+        ("reviewed", 1, 1, 0, 0, 0, 1),
+        ("stored", 6, 1, 2, 2, 1, 366),
+    ]
+    assert alerts(store, "recording_age_bands_by_status", as_of=AS_OF) == 1
+
+
+def test_retention_window_by_queue(store, seeder):
+    support = seeder.seed("queue", name="Support")
+    sales = seeder.seed("queue", name="Sales")
+    recording_at(
+        store,
+        seeder,
+        support,
+        10,
+        "stored",
+        recorded_at="2026-01-10T00:00:00+00:00",
+        retention_until="2026-04-09",
+    )
+    recording_at(
+        store,
+        seeder,
+        support,
+        10,
+        "stored",
+        recorded_at="2026-04-01T00:00:00+00:00",
+        retention_until="2026-07-01",
+    )
+    recording_at(
+        store,
+        seeder,
+        support,
+        10,
+        "legal_hold",
+        recorded_at="2026-03-01T00:00:00+00:00",
+        retention_until="2026-05-01",
+    )
+    recording_at(
+        store,
+        seeder,
+        sales,
+        10,
+        "stored",
+        recorded_at="2026-04-01T00:00:00+00:00",
+        retention_until="2027-04-01",
+    )
+    # Support windows are 89/91/61 days (avg 80); one already overdue.
+    assert rows(store, "retention_window_by_queue", as_of=AS_OF) == [
+        ("Support", 3, -1, 82, 80, 1, 1),
+        ("Sales", 1, 356, 356, 365, 0, 0),
+    ]
+    assert alerts(store, "retention_window_by_queue", as_of=AS_OF) == 1
+
+
+def test_call_recording_coverage_by_queue(store, seeder):
+    support = seeder.seed("queue", name="Support")
+    sales = seeder.seed("queue", name="Sales")
+    both = seeder.seed("call", queue=support["id"])
+    rec_on_call(store, seeder, both, 100, "stored")
+    rec_on_call(store, seeder, both, 100, "reviewed")
+    seeder.seed("call", queue=support["id"])  # never recorded
+    seeder.seed("call", queue=support["id"])  # never recorded either
+    recorded = seeder.seed("call", queue=support["id"])
+    rec_on_call(store, seeder, recorded, 100, "reviewed")
+    sales_call = seeder.seed("call", queue=sales["id"])
+    rec_on_call(store, seeder, sales_call, 100, "stored")
+    # One call carries two recordings; two calls carry none: 2 of 4 covered.
+    assert rows(store, "call_recording_coverage_by_queue") == [
+        ("Support", 4, 2, 3, 2, 5000),
+        ("Sales", 1, 1, 1, 0, 10000),
+    ]
+    assert alerts(store, "call_recording_coverage_by_queue") == 1
