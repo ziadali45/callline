@@ -497,3 +497,208 @@ def test_call_recording_coverage_by_queue(store, seeder):
         ("Sales", 1, 1, 1, 0, 10000),
     ]
     assert alerts(store, "call_recording_coverage_by_queue") == 1
+
+
+def test_decommission_trunk_guard(store, seeder):
+    north = site(seeder, "North")
+    trunk = trunk_at(store, seeder, "n1", "Alpha", 10, 10000, north["id"], "suspended")
+    extension = extension_at(store, seeder, "1001", "assigned", site=north["id"])
+    refused(
+        "trunk_site_extensions_assigned",
+        act,
+        store,
+        "decommission_trunk_guard",
+        trunk=trunk["code"],
+        reason="end of life",
+    )
+    assert status_of(store, "trunk", trunk["code"]) == "suspended"
+    move_record(store, "extension", extension, "available")
+    assert act(store, "decommission_trunk_guard", trunk=trunk["code"], reason="end of life") == {
+        "trunk": trunk["code"],
+        "status": "decommissioned",
+        "provider": "Alpha",
+        "channels": 10,
+        "site": north["code"],
+    }
+    refused(
+        "trunk_not_suspended",
+        act,
+        store,
+        "decommission_trunk_guard",
+        trunk=trunk["code"],
+        reason="again",
+    )
+    active = trunk_at(store, seeder, "n2", "Beta", 5, 5000, north["id"], "active")
+    refused(
+        "trunk_not_suspended",
+        act,
+        store,
+        "decommission_trunk_guard",
+        trunk=active["code"],
+        reason="early",
+    )
+    assert status_of(store, "trunk", active["code"]) == "active"
+    siteless = trunk_at(store, seeder, "x1", "Beta", 5, 5000, None, "suspended")
+    assert (
+        act(store, "decommission_trunk_guard", trunk=siteless["code"], reason="retire")["site"]
+        is None
+    )
+
+
+def test_assign_extension_site_check(store, seeder):
+    north, south = site(seeder, "North"), site(seeder, "South")
+    queue = seeder.seed("queue", name="Support")
+    amy = active_agent(store, seeder, "amy", north["id"])
+    ben = active_agent(store, seeder, "ben", north["id"])
+    cid = named_agent(seeder, "cid")  # applicant, no site
+    dee = active_agent(store, seeder, "dee")  # active, no site
+    extension = extension_at(
+        store, seeder, "1001", "available", site=north["id"], queue=queue["id"]
+    )
+    assert act(
+        store, "assign_extension_site_check", extension=extension["code"], agent=amy["code"]
+    ) == {
+        "extension": extension["code"],
+        "number": "1001",
+        "agent": amy["code"],
+        "site": north["code"],
+        "status": "assigned",
+    }
+    held = records.get_record(store, "extension", extension["code"])
+    assert held["agent"] == amy["id"] and held["queue"] is None
+    # Reassignment to another active agent at the same site stays assigned.
+    assert (
+        act(store, "assign_extension_site_check", extension=extension["code"], agent=ben["code"])[
+            "status"
+        ]
+        == "assigned"
+    )
+    # A siteless extension adopts the agent's site.
+    loose = extension_at(store, seeder, "1002", "available", agent=None)
+    assert (
+        act(store, "assign_extension_site_check", extension=loose["code"], agent=amy["code"])[
+            "site"
+        ]
+        == north["code"]
+    )
+    south_ext = extension_at(store, seeder, "2001", "available", site=south["id"])
+    refused(
+        "extension_site_mismatch",
+        act,
+        store,
+        "assign_extension_site_check",
+        extension=south_ext["code"],
+        agent=amy["code"],
+    )
+    assert status_of(store, "extension", south_ext["code"]) == "available"
+    refused(
+        "agent_not_active",
+        act,
+        store,
+        "assign_extension_site_check",
+        extension=south_ext["code"],
+        agent=cid["code"],
+    )
+    refused(
+        "agent_without_site",
+        act,
+        store,
+        "assign_extension_site_check",
+        extension=south_ext["code"],
+        agent=dee["code"],
+    )
+    disabled = extension_at(store, seeder, "1003", "disabled", site=north["id"])
+    refused(
+        "extension_disabled",
+        act,
+        store,
+        "assign_extension_site_check",
+        extension=disabled["code"],
+        agent=amy["code"],
+    )
+    assert status_of(store, "extension", disabled["code"]) == "disabled"
+    unchanged = records.get_record(store, "extension", south_ext["code"])
+    assert unchanged["site"] == south["id"] and unchanged["status"] == "available"
+
+
+def test_retire_ivr_flow_live_guard(store, seeder):
+    support = seeder.seed("queue", name="Support")
+    first = flow_at(store, seeder, "main", support, 1, "100", "live")
+    second = flow_at(store, seeder, "main", support, 2, "100", "live")
+    draft = flow_at(store, seeder, "next", support, 1, "102", "draft")
+    refused(
+        "ivr_flow_not_live",
+        act,
+        store,
+        "retire_ivr_flow_live_guard",
+        flow=draft["code"],
+        reason="early",
+    )
+    assert status_of(store, "ivr_flow", draft["code"]) == "draft"
+    assert act(store, "retire_ivr_flow_live_guard", flow=first["code"], reason="superseded") == {
+        "flow": first["code"],
+        "status": "retired",
+        "queue": support["code"],
+        "remaining_live_flows": 1,
+    }
+    refused(
+        "queue_left_without_live_flow",
+        act,
+        store,
+        "retire_ivr_flow_live_guard",
+        flow=second["code"],
+        reason="last one",
+    )
+    assert status_of(store, "ivr_flow", second["code"]) == "live"
+
+
+def test_recording_legal_hold_place_and_release(store, seeder):
+    support = seeder.seed("queue", name="Support")
+    stored = recording_at(store, seeder, support, 100, "stored")
+    assert act(store, "place_recording_legal_hold", recording=stored["code"], reason="case 7") == {
+        "recording": stored["code"],
+        "status": "legal_hold",
+        "previous_status": "stored",
+        "retention_until": "2026-07-01",
+    }
+    refused(
+        "recording_not_holdable",
+        act,
+        store,
+        "place_recording_legal_hold",
+        recording=stored["code"],
+        reason="again",
+    )
+    assert status_of(store, "recording", stored["code"]) == "legal_hold"
+    assert act(store, "release_recording_hold", recording=stored["code"], reason="case closed") == {
+        "recording": stored["code"],
+        "status": "reviewed",
+        "previous_status": "legal_hold",
+        "retention_until": "2026-07-01",
+    }
+    refused(
+        "recording_not_on_hold",
+        act,
+        store,
+        "release_recording_hold",
+        recording=stored["code"],
+        reason="again",
+    )
+    assert status_of(store, "recording", stored["code"]) == "reviewed"
+    # A reviewed recording can go straight back on hold.
+    assert (
+        act(store, "place_recording_legal_hold", recording=stored["code"], reason="case 8")[
+            "previous_status"
+        ]
+        == "reviewed"
+    )
+    fresh = recording_at(store, seeder, support, 100, "stored")
+    refused(
+        "recording_not_on_hold",
+        act,
+        store,
+        "release_recording_hold",
+        recording=fresh["code"],
+        reason="not held",
+    )
+    assert status_of(store, "recording", fresh["code"]) == "stored"
