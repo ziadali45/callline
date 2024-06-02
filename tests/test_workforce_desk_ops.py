@@ -1,0 +1,219 @@
+"""Seeded exact-figure scenarios for workforce desk reports and actions.
+
+Every report is asserted as a whole ordered list of row dicts with
+hand-computed figures (basis points included), every action by its
+exact payload plus the records it leaves behind, and every refusal by
+its stable code with the records unchanged.
+"""
+
+import pytest
+
+import callline.actions_workforce_desk  # noqa: F401  (registers the actions)
+import callline.reports_workforce_desk  # noqa: F401  (registers the reports)
+import callline.reports_workforce_service  # noqa: F401  (registers the reports)
+from callline import records
+from callline.actions_engine import ACTIONS
+from callline.reports_engine import REPORTS
+from harness import act, move_record, named_agent, refused, report_result, status_of
+from harness import walk_record as walk
+
+DESK_REPORTS = (
+    "forecast_snapshot_variance_by_queue",
+    "forecast_aht_load_by_queue",
+    "staffing_gap_bands",
+    "staffing_coverage_by_queue",
+    "shrinkage_exposure_by_queue",
+    "adherence_kind_mix_by_agent",
+    "adherence_excused_share_by_kind",
+    "aux_paid_share_by_category",
+    "break_overrun_by_agent",
+    "break_open_age_by_agent",
+)
+SERVICE_REPORTS = (
+    "service_level_bands_by_queue",
+    "abandon_risk_queues",
+    "service_snapshot_review_backlog",
+    "forecast_peak_interval_share",
+    "staffing_plan_status_mix_by_queue",
+    "roster_staffing_alignment_by_queue_day",
+    "shift_break_allowance_by_queue",
+    "adherence_shift_linkage_by_kind",
+    "aux_code_headroom_by_code",
+)
+ACTION_NAMES = (
+    "approve_staffing_plan_gap_guard",
+    "excuse_adherence_event",
+    "flag_break_overrun",
+    "publish_forecast_supersede",
+    "close_break_entry",
+)
+AS_OF = {"as_of": "2026-04-10T00:00:00+00:00"}
+
+
+def rows(store, name, **params):
+    return report_result(store, name, **params)["rows"]
+
+
+def queue(seeder, name):
+    return seeder.seed("queue", name=name)
+
+
+def active_agent(seeder, store, name):
+    who = named_agent(seeder, name)
+    return walk(store, "agent", who, "training", "active")
+
+
+def forecast(seeder, store, where, contacts, aht, date="2026-04-01", start="09:00", path=()):
+    record = seeder.seed(
+        "forecast",
+        queue=where["id"],
+        forecast_date=date,
+        interval_start=start,
+        expected_contacts=contacts,
+        expected_aht_seconds=aht,
+    )
+    return walk(store, "forecast", record, *path) if path else record
+
+
+def published(seeder, store, where, contacts, aht, **kwargs):
+    return forecast(seeder, store, where, contacts, aht, path=("published",), **kwargs)
+
+
+def plan(seeder, store, where, required, planned, shrinkage, date="2026-04-01", path=()):
+    record = seeder.seed(
+        "staffing_plan",
+        queue=where["id"],
+        plan_date=date,
+        required_agents=required,
+        planned_agents=planned,
+        shrinkage_pct=shrinkage,
+    )
+    return walk(store, "staffing_plan", record, *path) if path else record
+
+
+def snapshot(seeder, store, where, offered, answered, abandoned, wait, at, path=()):
+    record = seeder.seed(
+        "service_snapshot",
+        queue=where["id"],
+        captured_at=at,
+        offered=offered,
+        answered=answered,
+        abandoned=abandoned,
+        avg_wait_seconds=wait,
+    )
+    return walk(store, "service_snapshot", record, *path) if path else record
+
+
+def aux(seeder, name, category, paid, maximum):
+    return seeder.seed(
+        "aux_code", name=name, category=category, paid=paid, max_minutes=maximum
+    )
+
+
+def break_entry(seeder, store, who, code, minutes, started="2026-04-01T08:00:00+00:00", path=()):
+    record = seeder.seed(
+        "break_entry",
+        agent=who["id"],
+        aux_code=code["id"],
+        started_at=started,
+        minutes=minutes,
+    )
+    return walk(store, "break_entry", record, *path) if path else record
+
+
+def adherence(seeder, store, who, kind, minutes, path=(), shift=None):
+    values = {"agent": who["id"], "kind": kind, "minutes": minutes}
+    if shift is not None:
+        values["shift"] = shift["id"]
+    record = seeder.seed("adherence_event", **values)
+    return walk(store, "adherence_event", record, *path) if path else record
+
+
+def test_registry_groups_and_alerts():
+    for name in DESK_REPORTS + SERVICE_REPORTS:
+        assert REPORTS[name].group == "workforce"
+        assert "CAST(" not in REPORTS[name].sql
+    for name in ACTION_NAMES:
+        assert ACTIONS[name].group == "workforce"
+    assert len(DESK_REPORTS) + len(SERVICE_REPORTS) == 19
+
+
+@pytest.mark.parametrize("name", DESK_REPORTS + SERVICE_REPORTS)
+def test_every_report_empty(store, name):
+    params = AS_OF if name in (
+        "break_open_age_by_agent",
+        "service_snapshot_review_backlog",
+    ) else {}
+    result = report_result(store, name, **params)
+    assert result["rows"] == [] and result["alerts"] == 0
+
+
+def seed_forecast_service(seeder, store):
+    alpha, beta = queue(seeder, "Alpha"), queue(seeder, "Beta")
+    published(seeder, store, alpha, 600, 300, start="09:00")
+    published(seeder, store, alpha, 400, 360, start="10:00")
+    forecast(seeder, store, alpha, 999, 999, start="11:00")  # draft excluded
+    published(seeder, store, beta, 500, 240, start="09:00")
+    published(seeder, store, beta, 500, 240, date="2026-04-02", start="09:00")
+    snapshot(seeder, store, alpha, 700, 630, 35, 20, "2026-04-01T09:30:00+00:00")
+    snapshot(
+        seeder, store, alpha, 500, 400, 50, 40,
+        "2026-04-01T10:30:00+00:00", path=("reviewed",),
+    )
+    snapshot(seeder, store, beta, 800, 760, 16, 10, "2026-04-09T09:00:00+00:00")
+    return alpha, beta
+
+
+def test_forecast_variance_and_load_reports(store, seeder):
+    seed_forecast_service(seeder, store)
+    result = report_result(store, "forecast_snapshot_variance_by_queue")
+    assert result["alerts"] == 2
+    assert result["rows"] == [
+        {"queue": "Alpha", "intervals": 2, "expected": 1000, "snapshots": 2,
+         "offered": 1200, "variance": 200, "variance_bp": 2000, "abs_variance_bp": 2000},
+        {"queue": "Beta", "intervals": 2, "expected": 1000, "snapshots": 1,
+         "offered": 800, "variance": -200, "variance_bp": -2000, "abs_variance_bp": 2000},
+    ]
+    assert rows(store, "forecast_aht_load_by_queue") == [
+        {"queue": "Alpha", "intervals": 2, "expected": 1000, "workload_seconds": 324000,
+         "avg_aht_x100": 32400, "peak_interval_contacts": 600, "peak_aht_seconds": 360},
+        {"queue": "Beta", "intervals": 2, "expected": 1000, "workload_seconds": 240000,
+         "avg_aht_x100": 24000, "peak_interval_contacts": 500, "peak_aht_seconds": 240},
+    ]
+    peak = report_result(store, "forecast_peak_interval_share")
+    assert peak["alerts"] == 1
+    assert peak["rows"] == [
+        {"queue": "Alpha", "intervals": 2, "expected": 1000, "peak_contacts": 600,
+         "peak_share_bp": 6000, "forecast_days": 1,
+         "first_date": "2026-04-01", "last_date": "2026-04-01"},
+        {"queue": "Beta", "intervals": 2, "expected": 1000, "peak_contacts": 500,
+         "peak_share_bp": 5000, "forecast_days": 2,
+         "first_date": "2026-04-01", "last_date": "2026-04-02"},
+    ]
+
+
+def test_service_level_and_abandon_reports(store, seeder):
+    seed_forecast_service(seeder, store)
+    bands = report_result(store, "service_level_bands_by_queue")
+    assert bands["alerts"] == 1
+    assert bands["rows"] == [
+        {"queue": "Alpha", "snapshots": 2, "offered": 1200, "answered": 1030,
+         "abandoned": 85, "unaccounted": 85, "answer_bp": 8583, "abandon_bp": 708,
+         "avg_wait_x100": 2833, "worst_wait_seconds": 40},
+        {"queue": "Beta", "snapshots": 1, "offered": 800, "answered": 760,
+         "abandoned": 16, "unaccounted": 24, "answer_bp": 9500, "abandon_bp": 200,
+         "avg_wait_x100": 1000, "worst_wait_seconds": 10},
+    ]
+    assert rows(store, "abandon_risk_queues") == [
+        {"queue": "Alpha", "snapshots": 2, "offered": 1200, "abandoned": 85,
+         "abandon_bp": 708, "worst_snapshot_bp": 1000, "severe_snapshots": 1,
+         "worst_wait_seconds": 40},
+    ]
+    backlog = report_result(store, "service_snapshot_review_backlog", **AS_OF)
+    assert backlog["alerts"] == 1
+    assert backlog["rows"] == [
+        {"queue": "Alpha", "snapshots": 2, "captured": 1, "reviewed": 1,
+         "stale_over_7d": 1, "oldest_captured_days": 8},
+        {"queue": "Beta", "snapshots": 1, "captured": 1, "reviewed": 0,
+         "stale_over_7d": 0, "oldest_captured_days": 0},
+    ]
