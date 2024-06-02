@@ -217,3 +217,127 @@ def test_service_level_and_abandon_reports(store, seeder):
         {"queue": "Beta", "snapshots": 1, "captured": 1, "reviewed": 0,
          "stale_over_7d": 0, "oldest_captured_days": 0},
     ]
+
+
+def seed_staffing(seeder, store):
+    alpha, beta, gamma = queue(seeder, "Alpha"), queue(seeder, "Beta"), queue(seeder, "Gamma")
+    plan(seeder, store, alpha, 10, 12, 10, path=("approved",))
+    plan(seeder, store, alpha, 8, 8, 0, date="2026-04-02", path=("approved", "executed"))
+    plan(seeder, store, alpha, 5, 6, 10, date="2026-04-03")  # draft
+    plan(seeder, store, beta, 10, 15, 20, path=("approved",))
+    plan(seeder, store, beta, 5, 8, 25, date="2026-04-02", path=("approved",))
+    plan(
+        seeder, store, gamma, 4, 5, 0,
+        path=("approved", "executed", "superseded"),
+    )
+    return alpha, beta, gamma
+
+
+def test_staffing_gap_coverage_and_shrinkage_reports(store, seeder):
+    seed_staffing(seeder, store)
+    assert rows(store, "staffing_gap_bands") == [
+        {"band": "exact", "plans": 1, "required": 8, "planned": 8, "gap": 0, "worst_gap": 0},
+        {"band": "lean", "plans": 1, "required": 10, "planned": 12, "gap": 2, "worst_gap": 2},
+        {"band": "padded", "plans": 2, "required": 15, "planned": 23, "gap": 8, "worst_gap": 3},
+    ]
+    assert rows(store, "staffing_coverage_by_queue") == [
+        {"queue": "Alpha", "plans": 2, "required": 18, "planned": 20, "effective": 18,
+         "shortfall": 0, "coverage_bp": 10000, "worst_gap": 0},
+        {"queue": "Beta", "plans": 2, "required": 15, "planned": 23, "effective": 18,
+         "shortfall": -3, "coverage_bp": 12000, "worst_gap": 3},
+    ]
+    exposure = report_result(store, "shrinkage_exposure_by_queue")
+    assert exposure["alerts"] == 1
+    assert exposure["rows"] == [
+        {"queue": "Beta", "plans": 2, "planned": 23, "exposed_agents_x100": 500,
+         "avg_shrinkage_x100": 2250, "max_shrinkage_pct": 25, "high_shrinkage_plans": 1},
+        {"queue": "Alpha", "plans": 2, "planned": 20, "exposed_agents_x100": 120,
+         "avg_shrinkage_x100": 500, "max_shrinkage_pct": 10, "high_shrinkage_plans": 0},
+    ]
+
+
+def test_staffing_plan_status_mix_report(store, seeder):
+    seed_staffing(seeder, store)
+    mix = report_result(store, "staffing_plan_status_mix_by_queue")
+    assert mix["alerts"] == 1
+    assert mix["rows"] == [
+        {"queue": "Alpha", "plans": 3, "draft": 1, "approved": 1, "executed": 1,
+         "superseded": 0, "live_bp": 6666, "latest_plan_date": "2026-04-03"},
+        {"queue": "Beta", "plans": 2, "draft": 0, "approved": 2, "executed": 0,
+         "superseded": 0, "live_bp": 10000, "latest_plan_date": "2026-04-02"},
+        {"queue": "Gamma", "plans": 1, "draft": 0, "approved": 0, "executed": 0,
+         "superseded": 1, "live_bp": 0, "latest_plan_date": "2026-04-01"},
+    ]
+
+
+def test_roster_staffing_alignment_report(store, seeder):
+    alpha, beta = queue(seeder, "Alpha"), queue(seeder, "Beta")
+    plan(seeder, store, alpha, 10, 12, 10, path=("approved",))
+    plan(seeder, store, beta, 10, 15, 20, path=("approved",))
+    pattern = seeder.seed("shift_pattern", name="Early")
+    for index in range(9):
+        who = named_agent(seeder, f"alpha{index}")
+        entry = seeder.seed(
+            "roster_entry", agent=who["id"], pattern=pattern["id"],
+            work_date="2026-04-01", queue=alpha["id"],
+        )
+        move_record(store, "roster_entry", entry, "published")
+    for index in range(12):
+        who = named_agent(seeder, f"beta{index}")
+        entry = seeder.seed(
+            "roster_entry", agent=who["id"], pattern=pattern["id"],
+            work_date="2026-04-01", queue=beta["id"],
+        )
+        path = ("published", "worked") if index < 2 else ("published",)
+        walk(store, "roster_entry", entry, *path)
+    draft = named_agent(seeder, "drafty")
+    seeder.seed(
+        "roster_entry", agent=draft["id"], pattern=pattern["id"],
+        work_date="2026-04-01", queue=alpha["id"],
+    )  # planned roster excluded
+    result = report_result(store, "roster_staffing_alignment_by_queue_day")
+    assert result["alerts"] == 1
+    assert result["rows"] == [
+        {"queue": "Alpha", "work_date": "2026-04-01", "rostered": 9, "worked": 0,
+         "required": 10, "planned": 12, "roster_gap": -3, "roster_bp": 7500,
+         "required_shortfall": 1},
+        {"queue": "Beta", "work_date": "2026-04-01", "rostered": 12, "worked": 2,
+         "required": 10, "planned": 15, "roster_gap": -3, "roster_bp": 8000,
+         "required_shortfall": -2},
+    ]
+
+
+def shift(seeder, store, who, where, starts, ends, breaks, path=()):
+    record = seeder.seed(
+        "shift", agent=who["id"], queue=where["id"], starts_at=starts,
+        ends_at=ends, planned_break_minutes=breaks,
+    )
+    return walk(store, "shift", record, *path) if path else record
+
+
+def test_shift_break_allowance_report(store, seeder):
+    alpha, beta = queue(seeder, "Alpha"), queue(seeder, "Beta")
+    ada = active_agent(seeder, store, "ada")
+    ben = active_agent(seeder, store, "ben")
+    cy = active_agent(seeder, store, "cy")
+    dee = active_agent(seeder, store, "dee")
+    day = "2026-04-01T"
+    shift(seeder, store, ada, alpha, day + "08:00:00+00:00", day + "16:00:00+00:00", 60)
+    shift(seeder, store, ben, alpha, day + "08:00:00+00:00", day + "12:00:00+00:00", 30)
+    shift(
+        seeder, store, cy, beta, day + "09:00:00+00:00", day + "17:00:00+00:00", 45,
+        path=("in_progress", "completed"),
+    )
+    shift(seeder, store, dee, beta, day + "09:00:00+00:00", day + "13:00:00+00:00", 15)
+    shift(
+        seeder, store, cy, beta, day + "08:00:00+00:00", day + "20:00:00+00:00", 99,
+        path=("cancelled",),
+    )
+    result = report_result(store, "shift_break_allowance_by_queue")
+    assert result["alerts"] == 2
+    assert result["rows"] == [
+        {"queue": "Alpha", "shifts": 2, "agents": 2, "break_minutes": 90,
+         "shift_minutes": 720, "break_bp": 1250, "long_shifts": 1, "avg_break_x100": 4500},
+        {"queue": "Beta", "shifts": 2, "agents": 2, "break_minutes": 60,
+         "shift_minutes": 720, "break_bp": 833, "long_shifts": 1, "avg_break_x100": 3000},
+    ]
