@@ -321,6 +321,7 @@ def test_shift_break_allowance_report(store, seeder):
     ben = active_agent(seeder, store, "ben")
     cy = active_agent(seeder, store, "cy")
     dee = active_agent(seeder, store, "dee")
+    eli = active_agent(seeder, store, "eli")
     day = "2026-04-01T"
     shift(seeder, store, ada, alpha, day + "08:00:00+00:00", day + "16:00:00+00:00", 60)
     shift(seeder, store, ben, alpha, day + "08:00:00+00:00", day + "12:00:00+00:00", 30)
@@ -330,7 +331,7 @@ def test_shift_break_allowance_report(store, seeder):
     )
     shift(seeder, store, dee, beta, day + "09:00:00+00:00", day + "13:00:00+00:00", 15)
     shift(
-        seeder, store, cy, beta, day + "08:00:00+00:00", day + "20:00:00+00:00", 99,
+        seeder, store, eli, beta, day + "08:00:00+00:00", day + "20:00:00+00:00", 99,
         path=("cancelled",),
     )
     result = report_result(store, "shift_break_allowance_by_queue")
