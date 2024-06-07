@@ -8,8 +8,8 @@ its stable code with the records unchanged.
 
 import pytest
 
-import callline.actions_workforce_desk  # noqa: F401  (registers the actions)
-import callline.reports_workforce_desk  # noqa: F401  (registers the reports)
+import callline.actions_workforce_desk  # registers the actions
+import callline.reports_workforce_desk  # registers the reports
 import callline.reports_workforce_service  # noqa: F401  (registers the reports)
 from callline import records
 from callline.actions_engine import ACTIONS
