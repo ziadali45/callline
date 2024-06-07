@@ -121,9 +121,7 @@ def excuse_adherence_event(ctx: ActionContext) -> dict[str, Any]:
 )
 def flag_break_overrun(ctx: ActionContext) -> dict[str, Any]:
     entry = ctx.record("break_entry", ctx.param("entry"))
-    ctx.require_status(
-        entry, ("closed",), "break_not_closed", "only a closed break can be flagged"
-    )
+    ctx.require_status(entry, ("closed",), "break_not_closed", "only a closed break can be flagged")
     aux = ctx.record("aux_code", entry["aux_code"])
     minutes = int(entry["minutes"])
     limit = int(aux["max_minutes"])
@@ -203,9 +201,7 @@ def close_break_entry(ctx: ActionContext) -> dict[str, Any]:
     )
     aux = ctx.record("aux_code", entry["aux_code"])
     limit = int(aux["max_minutes"])
-    ctx.require(
-        minutes <= limit, "break_limit", "break exceeds the aux limit for its code"
-    )
+    ctx.require(minutes <= limit, "break_limit", "break exceeds the aux limit for its code")
     ctx.update("break_entry", entry["id"], {"ended_at": ended_at, "minutes": minutes})
     closed = ctx.move("break_entry", entry["id"], "closed")
     agent = ctx.record("agent", entry["agent"])
