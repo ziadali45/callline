@@ -342,3 +342,134 @@ def test_shift_break_allowance_report(store, seeder):
         {"queue": "Beta", "shifts": 2, "agents": 2, "break_minutes": 60,
          "shift_minutes": 720, "break_bp": 833, "long_shifts": 1, "avg_break_x100": 3000},
     ]
+
+
+def seed_adherence(seeder, store):
+    ada = active_agent(seeder, store, "ada")
+    ben = active_agent(seeder, store, "ben")
+    where = queue(seeder, "Alpha")
+    ada_shift = shift(
+        seeder, store, ada, where,
+        "2026-04-01T08:00:00+00:00", "2026-04-01T16:00:00+00:00", 60,
+    )
+    ben_shift = shift(
+        seeder, store, ben, where,
+        "2026-04-01T08:00:00+00:00", "2026-04-01T16:00:00+00:00", 60,
+    )
+    confirmed = ("excused", "confirmed")
+    adherence(seeder, store, ada, "late_login", 30, path=confirmed, shift=ada_shift)
+    adherence(seeder, store, ada, "late_login", 10, path=confirmed)
+    adherence(seeder, store, ada, "long_break", 20, path=confirmed)
+    adherence(seeder, store, ben, "late_login", 50, path=confirmed, shift=ben_shift)
+    adherence(seeder, store, ben, "aux_overrun", 15)
+    adherence(seeder, store, ben, "early_logout", 25, path=("excused",))
+    adherence(seeder, store, ada, "aux_overrun", 5)
+    return ada, ben
+
+
+def test_adherence_mix_and_excused_share_reports(store, seeder):
+    seed_adherence(seeder, store)
+    assert rows(store, "adherence_kind_mix_by_agent") == [
+        {"agent": "ben", "kind": "late_login", "events": 1, "minutes": 50,
+         "worst_minutes": 50, "share_bp": 10000},
+        {"agent": "ada", "kind": "late_login", "events": 2, "minutes": 40,
+         "worst_minutes": 30, "share_bp": 6666},
+        {"agent": "ada", "kind": "long_break", "events": 1, "minutes": 20,
+         "worst_minutes": 20, "share_bp": 3333},
+    ]
+    share = report_result(store, "adherence_excused_share_by_kind")
+    assert share["alerts"] == 1
+    assert share["rows"] == [
+        {"kind": "late_login", "events": 3, "recorded": 0, "excused": 0, "confirmed": 3,
+         "confirmed_minutes": 90, "excused_bp": 0},
+        {"kind": "long_break", "events": 1, "recorded": 0, "excused": 0, "confirmed": 1,
+         "confirmed_minutes": 20, "excused_bp": 0},
+        {"kind": "aux_overrun", "events": 2, "recorded": 2, "excused": 0, "confirmed": 0,
+         "confirmed_minutes": 0, "excused_bp": 0},
+        {"kind": "early_logout", "events": 1, "recorded": 0, "excused": 1, "confirmed": 0,
+         "confirmed_minutes": 0, "excused_bp": 10000},
+    ]
+
+
+def test_adherence_shift_linkage_report(store, seeder):
+    seed_adherence(seeder, store)
+    result = report_result(store, "adherence_shift_linkage_by_kind")
+    assert result["alerts"] == 4
+    assert result["rows"] == [
+        {"kind": "early_logout", "events": 1, "linked": 0, "unlinked": 1,
+         "linked_bp": 0, "minutes": 25, "unlinked_minutes": 25},
+        {"kind": "aux_overrun", "events": 2, "linked": 0, "unlinked": 2,
+         "linked_bp": 0, "minutes": 20, "unlinked_minutes": 20},
+        {"kind": "long_break", "events": 1, "linked": 0, "unlinked": 1,
+         "linked_bp": 0, "minutes": 20, "unlinked_minutes": 20},
+        {"kind": "late_login", "events": 3, "linked": 2, "unlinked": 1,
+         "linked_bp": 6666, "minutes": 90, "unlinked_minutes": 10},
+    ]
+
+
+def seed_breaks(seeder, store):
+    ada = active_agent(seeder, store, "ada")
+    ben = active_agent(seeder, store, "ben")
+    meal = aux(seeder, "Meal", "rest", True, 30)
+    personal = aux(seeder, "Personal", "rest", False, 20)
+    training = aux(seeder, "Training", "work", True, 60)
+    aux(seeder, "Unused", "work", False, 15)
+    break_entry(seeder, store, ada, meal, 30, path=("closed",))
+    break_entry(seeder, store, ada, personal, 16, path=("closed",))
+    break_entry(seeder, store, ben, meal, 15, path=("closed",))
+    break_entry(seeder, store, ben, training, 60, path=("closed", "flagged"))
+    break_entry(seeder, store, ben, personal, 10, path=("closed",))
+    return ada, ben, meal, personal
+
+
+def test_aux_paid_share_and_headroom_reports(store, seeder):
+    seed_breaks(seeder, store)
+    assert rows(store, "aux_paid_share_by_category") == [
+        {"category": "rest", "codes": 2, "breaks": 4, "minutes": 71,
+         "paid_minutes": 45, "unpaid_minutes": 26, "paid_bp": 6338},
+        {"category": "work", "codes": 2, "breaks": 1, "minutes": 60,
+         "paid_minutes": 60, "unpaid_minutes": 0, "paid_bp": 10000},
+    ]
+    headroom = report_result(store, "aux_code_headroom_by_code")
+    assert headroom["alerts"] == 2
+    assert headroom["rows"] == [
+        {"aux_code": "Training", "category": "work", "paid": 1, "max_minutes": 60,
+         "breaks": 1, "minutes": 60, "avg_minutes_x100": 6000,
+         "utilisation_bp": 10000, "at_limit": 1},
+        {"aux_code": "Meal", "category": "rest", "paid": 1, "max_minutes": 30,
+         "breaks": 2, "minutes": 45, "avg_minutes_x100": 2250,
+         "utilisation_bp": 7500, "at_limit": 1},
+        {"aux_code": "Personal", "category": "rest", "paid": 0, "max_minutes": 20,
+         "breaks": 2, "minutes": 26, "avg_minutes_x100": 1300,
+         "utilisation_bp": 6500, "at_limit": 0},
+        {"aux_code": "Unused", "category": "work", "paid": 0, "max_minutes": 15,
+         "breaks": 0, "minutes": 0, "avg_minutes_x100": None,
+         "utilisation_bp": None, "at_limit": 0},
+    ]
+
+
+def test_break_overrun_and_open_age_reports(store, seeder):
+    ada, ben, meal, personal = seed_breaks(seeder, store)
+    overrun = report_result(store, "break_overrun_by_agent")
+    assert overrun["alerts"] == 2
+    assert overrun["rows"] == [
+        {"agent": "ada", "breaks": 2, "minutes": 46, "limit_minutes": 50,
+         "headroom_minutes": 4, "near_limit": 2, "at_limit": 1, "flagged": 0,
+         "utilisation_bp": 9200},
+        {"agent": "ben", "breaks": 3, "minutes": 85, "limit_minutes": 110,
+         "headroom_minutes": 25, "near_limit": 1, "at_limit": 1, "flagged": 1,
+         "utilisation_bp": 7727},
+    ]
+    break_entry(seeder, store, ada, meal, 30, started="2026-04-01T08:00:00+00:00")
+    break_entry(seeder, store, ada, personal, 15, started="2026-04-01T11:00:00+00:00")
+    break_entry(seeder, store, ben, meal, 20, started="2026-04-01T10:30:00+00:00")
+    age = report_result(
+        store, "break_open_age_by_agent", as_of="2026-04-01T12:00:00+00:00"
+    )
+    assert age["alerts"] == 1
+    assert age["rows"] == [
+        {"agent": "ada", "open_breaks": 2, "planned_minutes": 45, "stale_over_2h": 1,
+         "aged_1_to_2h": 1, "oldest_age_hours": 4},
+        {"agent": "ben", "open_breaks": 1, "planned_minutes": 20, "stale_over_2h": 0,
+         "aged_1_to_2h": 1, "oldest_age_hours": 1},
+    ]
