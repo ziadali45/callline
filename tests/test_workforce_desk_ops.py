@@ -473,3 +473,189 @@ def test_break_overrun_and_open_age_reports(store, seeder):
         {"agent": "ben", "open_breaks": 1, "planned_minutes": 20, "stale_over_2h": 0,
          "aged_1_to_2h": 1, "oldest_age_hours": 1},
     ]
+
+
+def test_approve_staffing_plan_gap_guard(store, seeder):
+    alpha = queue(seeder, "Alpha")
+    published(seeder, store, alpha, 600, 300)
+    draft = plan(seeder, store, alpha, 10, 12, 10)
+    refused(
+        "staffing_gap_too_wide", act, store, "approve_staffing_plan_gap_guard",
+        plan=draft["code"], max_gap=1,
+    )
+    assert status_of(store, "staffing_plan", draft["code"]) == "draft"
+    assert act(
+        store, "approve_staffing_plan_gap_guard", plan=draft["code"], max_gap=2
+    ) == {
+        "plan": draft["code"], "queue": alpha["code"], "plan_date": "2026-04-01",
+        "required": 10, "planned": 12, "effective": 10, "gap": 2,
+    }
+    assert status_of(store, "staffing_plan", draft["code"]) == "approved"
+    refused(
+        "plan_not_draft", act, store, "approve_staffing_plan_gap_guard",
+        plan=draft["code"], max_gap=2,
+    )
+    assert status_of(store, "staffing_plan", draft["code"]) == "approved"
+
+
+def test_approve_staffing_plan_gap_guard_refusals(store, seeder):
+    alpha, beta = queue(seeder, "Alpha"), queue(seeder, "Beta")
+    short = plan(seeder, store, alpha, 10, 10, 20)
+    refused(
+        "staffing_gap", act, store, "approve_staffing_plan_gap_guard",
+        plan=short["code"], max_gap=5,
+    )
+    assert status_of(store, "staffing_plan", short["code"]) == "draft"
+    uncovered = plan(seeder, store, beta, 5, 6, 10)
+    refused(
+        "forecast_not_published", act, store, "approve_staffing_plan_gap_guard",
+        plan=uncovered["code"], max_gap=5,
+    )
+    assert status_of(store, "staffing_plan", uncovered["code"]) == "draft"
+    refused(
+        "not_found", act, store, "approve_staffing_plan_gap_guard",
+        plan="STF-9999", max_gap=5,
+    )
+
+
+def test_excuse_adherence_event(store, seeder):
+    ada = active_agent(seeder, store, "ada")
+    event = adherence(seeder, store, ada, "late_login", 20)
+    refused(
+        "adherence_over_excuse_cap", act, store, "excuse_adherence_event",
+        event=event["code"], max_minutes=15, reason="traffic",
+    )
+    assert status_of(store, "adherence_event", event["code"]) == "recorded"
+    assert act(
+        store, "excuse_adherence_event",
+        event=event["code"], max_minutes=20, reason="traffic",
+    ) == {
+        "event": event["code"], "agent": ada["code"], "kind": "late_login",
+        "minutes": 20, "max_minutes": 20,
+    }
+    assert status_of(store, "adherence_event", event["code"]) == "excused"
+    refused(
+        "adherence_not_recorded", act, store, "excuse_adherence_event",
+        event=event["code"], max_minutes=20, reason="again",
+    )
+    assert status_of(store, "adherence_event", event["code"]) == "excused"
+
+
+def test_excuse_adherence_event_inactive_agent(store, seeder):
+    rookie = named_agent(seeder, "rookie")  # still an applicant
+    event = adherence(seeder, store, rookie, "early_logout", 10)
+    refused(
+        "agent_not_active", act, store, "excuse_adherence_event",
+        event=event["code"], max_minutes=30, reason="family",
+    )
+    assert status_of(store, "adherence_event", event["code"]) == "recorded"
+    confirmed = adherence(
+        seeder, store, rookie, "late_login", 10, path=("excused", "confirmed")
+    )
+    refused(
+        "adherence_not_recorded", act, store, "excuse_adherence_event",
+        event=confirmed["code"], max_minutes=30, reason="late",
+    )
+    assert status_of(store, "adherence_event", confirmed["code"]) == "confirmed"
+
+
+def test_flag_break_overrun(store, seeder):
+    ada = active_agent(seeder, store, "ada")
+    meal = aux(seeder, "Meal", "rest", True, 30)
+    near = break_entry(seeder, store, ada, meal, 24, path=("closed",))
+    assert act(store, "flag_break_overrun", entry=near["code"], reason="review") == {
+        "entry": near["code"], "agent": ada["code"], "aux_code": meal["code"],
+        "minutes": 24, "max_minutes": 30, "utilisation_bp": 8000,
+    }
+    assert status_of(store, "break_entry", near["code"]) == "flagged"
+    refused(
+        "break_not_closed", act, store, "flag_break_overrun",
+        entry=near["code"], reason="again",
+    )
+    assert status_of(store, "break_entry", near["code"]) == "flagged"
+
+
+def test_flag_break_overrun_refusals(store, seeder):
+    ada = active_agent(seeder, store, "ada")
+    meal = aux(seeder, "Meal", "rest", True, 30)
+    within = break_entry(seeder, store, ada, meal, 15, path=("closed",))
+    refused(
+        "break_within_limit", act, store, "flag_break_overrun",
+        entry=within["code"], reason="review",
+    )
+    assert status_of(store, "break_entry", within["code"]) == "closed"
+    still_open = break_entry(seeder, store, ada, meal, 30)
+    refused(
+        "break_not_closed", act, store, "flag_break_overrun",
+        entry=still_open["code"], reason="review",
+    )
+    assert status_of(store, "break_entry", still_open["code"]) == "open"
+
+
+def test_publish_forecast_supersede(store, seeder):
+    alpha = queue(seeder, "Alpha")
+    oldest = published(seeder, store, alpha, 400, 300, date="2026-03-31")
+    older = published(seeder, store, alpha, 500, 300, date="2026-04-01")
+    other = published(seeder, store, alpha, 700, 300, start="10:00")
+    future = published(seeder, store, alpha, 800, 300, date="2026-04-03")
+    draft = forecast(seeder, store, alpha, 600, 320, date="2026-04-02")
+    assert act(store, "publish_forecast_supersede", forecast=draft["code"]) == {
+        "forecast": draft["code"], "queue": alpha["code"],
+        "forecast_date": "2026-04-02", "interval_start": "09:00",
+        "expected_contacts": 600, "superseded": [oldest["code"], older["code"]],
+    }
+    assert status_of(store, "forecast", draft["code"]) == "published"
+    assert status_of(store, "forecast", oldest["code"]) == "superseded"
+    assert status_of(store, "forecast", older["code"]) == "superseded"
+    assert status_of(store, "forecast", other["code"]) == "published"
+    assert status_of(store, "forecast", future["code"]) == "published"
+    refused(
+        "forecast_not_draft", act, store, "publish_forecast_supersede",
+        forecast=draft["code"],
+    )
+    assert status_of(store, "forecast", draft["code"]) == "published"
+
+
+def test_publish_forecast_supersede_empty_refusal(store, seeder):
+    alpha = queue(seeder, "Alpha")
+    empty = forecast(seeder, store, alpha, 0, 300)
+    refused(
+        "forecast_empty", act, store, "publish_forecast_supersede",
+        forecast=empty["code"],
+    )
+    assert status_of(store, "forecast", empty["code"]) == "draft"
+    refused(
+        "not_found", act, store, "publish_forecast_supersede", forecast="FOR-9999"
+    )
+
+
+def test_close_break_entry(store, seeder):
+    ada = active_agent(seeder, store, "ada")
+    meal = aux(seeder, "Meal", "rest", True, 30)
+    entry = break_entry(seeder, store, ada, meal, 0)
+    refused(
+        "break_limit", act, store, "close_break_entry", entry=entry["code"],
+        ended_at="2026-04-01T08:31:00+00:00", minutes=31,
+    )
+    unchanged = records.get_record(store, "break_entry", entry["code"])
+    assert unchanged["status"] == "open" and unchanged["minutes"] == 0
+    assert unchanged["ended_at"] is None
+    refused(
+        "break_ends_before_start", act, store, "close_break_entry",
+        entry=entry["code"], ended_at="2026-04-01T07:59:00+00:00", minutes=10,
+    )
+    assert status_of(store, "break_entry", entry["code"]) == "open"
+    assert act(
+        store, "close_break_entry", entry=entry["code"],
+        ended_at="2026-04-01T08:25:00+00:00", minutes=25,
+    ) == {
+        "entry": entry["code"], "agent": ada["code"], "aux_code": meal["code"],
+        "minutes": 25, "max_minutes": 30, "ended_at": "2026-04-01T08:25:00+00:00",
+    }
+    closed = records.get_record(store, "break_entry", entry["code"])
+    assert closed["status"] == "closed" and closed["minutes"] == 25
+    refused(
+        "break_not_open", act, store, "close_break_entry", entry=entry["code"],
+        ended_at="2026-04-01T08:26:00+00:00", minutes=26,
+    )
+    assert records.get_record(store, "break_entry", entry["code"])["minutes"] == 25
