@@ -8,8 +8,8 @@ facilities, and the money that ties client contracts to invoices.
 Callline keeps one SQLite database per operation. Every mutation is
 audited with the acting operator, every record carries a stable sequence
 code, and every report is a declared query over live data — no cached
-totals to drift. The catalogue declares 72 entities, 193 reports,
-56 actions, and 691 CLI leaves.
+totals to drift. The catalogue declares 72 entities, 231 reports,
+66 actions, and 739 CLI leaves.
 
 ## Installation
 

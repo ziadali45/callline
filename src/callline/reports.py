@@ -22,7 +22,11 @@ from callline import (
     reports_service_desk,
     reports_service_load,
     reports_telephony,
+    reports_telephony_desk,
+    reports_telephony_retention,
     reports_workforce,
+    reports_workforce_desk,
+    reports_workforce_service,
 )
 from callline.reports_engine import REPORTS, report_or_fail, run_report
 from callline.specs import ReportSpec
@@ -36,6 +40,8 @@ _MODULES = (
     reports_quality,
     reports_campaigns,
     reports_telephony,
+    reports_telephony_retention,
+    reports_telephony_desk,
     reports_workforce,
     reports_compliance,
     reports_facilities,
@@ -48,6 +54,8 @@ _MODULES = (
     reports_quality_training,
     reports_campaign_desk,
     reports_campaign_yield,
+    reports_workforce_desk,
+    reports_workforce_service,
 )
 
 __all__ = ["REPORTS", "ReportSpec", "report_or_fail", "run_report"]
