@@ -1,8 +1,4 @@
-"""Compliance-desk actions with cross-record guards.
-
-Refusals carry a stable code and happen before any write, so a refused
-call leaves every record untouched inside the action transaction.
-"""
+"""Compliance-desk actions: stable-code refusals before any write."""
 
 from __future__ import annotations
 
