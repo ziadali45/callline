@@ -15,8 +15,9 @@ report(
     (
         "WITH bands(band, lo, hi) AS (VALUES ('0-14', -100000, 14), ('15-30', 15, 30), "
         "('31-90', 31, 90), ('91+', 91, 100000)) SELECT b.band AS band, COUNT(f.id) AS "
-        "findings, SUM(f.severity IN ('high','critical')) AS high_or_critical, SUM(f.due_on < "
-        ":as_of) AS overdue, COUNT(f.id) * 10000 / MAX((SELECT COUNT(*) FROM audit_finding "
+        "findings, COALESCE(SUM(f.severity IN ('high','critical')), 0) AS "
+        "high_or_critical, COALESCE(SUM(f.due_on < :as_of), 0) AS overdue, "
+        "COUNT(f.id) * 10000 / MAX((SELECT COUNT(*) FROM audit_finding "
         "WHERE status IN ('open','in_progress')), 1) AS share_bp FROM bands b LEFT JOIN "
         "audit_finding f ON f.status IN ('open','in_progress') AND (unixepoch(:as_of) - "
         "unixepoch(f.found_on)) / 86400 BETWEEN b.lo AND b.hi GROUP BY b.band, b.lo ORDER BY "
