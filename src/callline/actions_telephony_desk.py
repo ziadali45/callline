@@ -121,38 +121,38 @@ def retire_ivr_flow_live_guard(ctx: ActionContext) -> dict[str, Any]:
     "place_recording_legal_hold", "telephony", "Place a recording on legal hold",
     "place_recording_legal_hold", (ref("recording", "recording"), text("reason"))))
 def place_recording_legal_hold(ctx: ActionContext) -> dict[str, Any]:
-    recording = ctx.record("recording", ctx.param("recording"))
-    ctx.require_status(
-        recording,
+    done, previous = ctx.guarded_move(
+        "recording",
+        ctx.param("recording"),
         ("stored", "reviewed"),
         "recording_not_holdable",
         "only a stored or reviewed recording can go on legal hold",
+        "legal_hold",
+        str(ctx.param("reason")),
     )
-    previous = recording["status"]
-    done = ctx.move("recording", recording["id"], "legal_hold", str(ctx.param("reason")))
-    return {
-        "recording": done["code"],
-        "status": done["status"],
-        "previous_status": previous,
-        "retention_until": done["retention_until"],
-    }
+    return _hold_result(done, previous)
 
 
 @action(ActionSpec(
     "release_recording_hold", "telephony", "Release a recording from legal hold",
     "release_recording_hold", (ref("recording", "recording"), text("reason"))))
 def release_recording_hold(ctx: ActionContext) -> dict[str, Any]:
-    recording = ctx.record("recording", ctx.param("recording"))
-    ctx.require_status(
-        recording,
+    done, previous = ctx.guarded_move(
+        "recording",
+        ctx.param("recording"),
         ("legal_hold",),
         "recording_not_on_hold",
         "only a recording on legal hold can be released",
+        "reviewed",
+        str(ctx.param("reason")),
     )
-    done = ctx.move("recording", recording["id"], "reviewed", str(ctx.param("reason")))
+    return _hold_result(done, previous)
+
+
+def _hold_result(done: dict[str, Any], previous: str) -> dict[str, Any]:
     return {
         "recording": done["code"],
         "status": done["status"],
-        "previous_status": "legal_hold",
+        "previous_status": previous,
         "retention_until": done["retention_until"],
     }
