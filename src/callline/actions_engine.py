@@ -93,6 +93,22 @@ class ActionContext:
         done = self.move_through("shift_swap", swap, "approved", "completed")
         return done, shift
 
+    def guarded_move(
+        self,
+        entity: str,
+        key: object,
+        allowed: tuple[str, ...],
+        code: str,
+        message: str,
+        target: str,
+        reason: str = "",
+    ) -> tuple[Record, str]:
+        """Move a record only from an allowed status; return it and its prior status."""
+        record = self.record(entity, key)
+        self.require_status(record, allowed, code, message)
+        previous = str(record["status"])
+        return self.move(entity, record["id"], target, reason), previous
+
     def require_status(
         self, record: Record, allowed: tuple[str, ...], code: str, message: str
     ) -> None:
