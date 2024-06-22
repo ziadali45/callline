@@ -21,6 +21,7 @@ from harness import (
     act,
     move_record,
     named_agent,
+    named_queue,
     refused,
     report_result,
     status_of,
@@ -31,26 +32,39 @@ REGISTERED = (actions_telephony_desk, reports_telephony_desk, reports_telephony_
 AS_OF = "2026-04-10"
 
 DESK_REPORTS = (
-    "trunk_headroom_by_site", "trunk_status_mix_by_provider",
-    "provider_cost_per_channel", "trunk_channel_concentration_by_site",
-    "extension_assignment_coverage_by_site", "extension_owner_mix",
-    "agent_extension_load", "ivr_flow_node_shape",
-    "ivr_kind_mix_by_flow_status", "ivr_live_coverage_by_queue",
+    "trunk_headroom_by_site",
+    "trunk_status_mix_by_provider",
+    "provider_cost_per_channel",
+    "trunk_channel_concentration_by_site",
+    "extension_assignment_coverage_by_site",
+    "extension_owner_mix",
+    "agent_extension_load",
+    "ivr_flow_node_shape",
+    "ivr_kind_mix_by_flow_status",
+    "ivr_live_coverage_by_queue",
 )
 RETENTION_REPORTS = (
-    "recording_consent_coverage_by_queue", "recording_consent_by_status",
-    "retention_expiry_pipeline_by_queue", "retention_policy_coverage",
-    "legal_hold_load_by_queue", "recording_duration_bands_by_queue",
-    "recording_age_bands_by_status", "retention_window_by_queue",
+    "recording_consent_coverage_by_queue",
+    "recording_consent_by_status",
+    "retention_expiry_pipeline_by_queue",
+    "retention_policy_coverage",
+    "legal_hold_load_by_queue",
+    "recording_duration_bands_by_queue",
+    "recording_age_bands_by_status",
+    "retention_window_by_queue",
     "call_recording_coverage_by_queue",
 )
 DATED = {
-    "retention_expiry_pipeline_by_queue", "legal_hold_load_by_queue",
-    "recording_age_bands_by_status", "retention_window_by_queue",
+    "retention_expiry_pipeline_by_queue",
+    "legal_hold_load_by_queue",
+    "recording_age_bands_by_status",
+    "retention_window_by_queue",
 }
 DESK_ACTIONS = (
-    "decommission_trunk_guard", "assign_extension_site_check",
-    "retire_ivr_flow_live_guard", "place_recording_legal_hold",
+    "decommission_trunk_guard",
+    "assign_extension_site_check",
+    "retire_ivr_flow_live_guard",
+    "place_recording_legal_hold",
     "release_recording_hold",
 )
 
@@ -71,9 +85,12 @@ def trunk_at(store, seeder, name, provider, channels, cost, site_id, status="act
     trunk = seeder.seed(
         "trunk", name=name, provider=provider, channels=channels, monthly_cost=cost, site=site_id
     )
-    paths = {"provisioning": (), "active": ("active",),
-             "suspended": ("active", "suspended"),
-             "decommissioned": ("active", "suspended", "decommissioned")}
+    paths = {
+        "provisioning": (),
+        "active": ("active",),
+        "suspended": ("active", "suspended"),
+        "decommissioned": ("active", "suspended", "decommissioned"),
+    }
     return walk_record(store, "trunk", trunk, *paths[status])
 
 
@@ -97,8 +114,12 @@ def flow_at(store, seeder, name, queue, version, entry, status="live"):
     flow = seeder.seed(
         "ivr_flow", name=name, queue=queue["id"], version=version, entry_number=entry
     )
-    paths = {"draft": (), "testing": ("testing",), "live": ("testing", "live"),
-             "retired": ("testing", "live", "retired")}
+    paths = {
+        "draft": (),
+        "testing": ("testing",),
+        "live": ("testing", "live"),
+        "retired": ("testing", "live", "retired"),
+    }
     return walk_record(store, "ivr_flow", flow, *paths[status])
 
 
@@ -203,7 +224,7 @@ def test_trunk_channel_concentration_by_site(store, seeder):
 
 def test_extension_coverage_and_owner_mix(store, seeder):
     north, south = site(seeder, "North"), site(seeder, "South")
-    queue = seeder.seed("queue", name="Support")
+    queue = named_queue(seeder, "Support")
     extension_at(store, seeder, "1001", "assigned", site=north["id"])
     extension_at(store, seeder, "1002", "available", site=north["id"])
     extension_at(store, seeder, "1003", "assigned", site=north["id"], queue=queue["id"])
@@ -243,8 +264,8 @@ def test_agent_extension_load(store, seeder):
 
 
 def test_ivr_flow_node_shape(store, seeder):
-    support = seeder.seed("queue", name="Support")
-    sales = seeder.seed("queue", name="Sales")
+    support = named_queue(seeder, "Support")
+    sales = named_queue(seeder, "Sales")
     main = flow_at(store, seeder, "main", support, 2, "100", "live")
     for name, kind in (
         ("greet", "menu"),
@@ -272,8 +293,8 @@ def test_ivr_flow_node_shape(store, seeder):
 
 
 def test_ivr_kind_mix_by_flow_status(store, seeder):
-    support = seeder.seed("queue", name="Support")
-    sales = seeder.seed("queue", name="Sales")
+    support = named_queue(seeder, "Support")
+    sales = named_queue(seeder, "Sales")
     live = flow_at(store, seeder, "main", support, 1, "100", "live")
     node_at(store, seeder, live, "menu-a", "menu")
     node_at(store, seeder, live, "menu-b", "menu")
@@ -297,8 +318,8 @@ def test_ivr_kind_mix_by_flow_status(store, seeder):
 
 
 def test_ivr_live_coverage_by_queue(store, seeder):
-    support = seeder.seed("queue", name="Support")
-    sales = seeder.seed("queue", name="Sales")
+    support = named_queue(seeder, "Support")
+    sales = named_queue(seeder, "Sales")
     seeder.seed("queue", name="Billing")  # no flows at all
     flow_at(store, seeder, "main", support, 1, "100", "live")
     flow_at(store, seeder, "main", support, 2, "100", "live")
@@ -315,8 +336,8 @@ def test_ivr_live_coverage_by_queue(store, seeder):
 
 
 def test_recording_consent_coverage(store, seeder):
-    support = seeder.seed("queue", name="Support")
-    sales = seeder.seed("queue", name="Sales")
+    support = named_queue(seeder, "Support")
+    sales = named_queue(seeder, "Sales")
     recording_at(store, seeder, support, 100, "stored", consent=True)
     recording_at(store, seeder, support, 200, "reviewed", consent=True)
     recording_at(store, seeder, support, 50, "stored", consent=False)
@@ -336,8 +357,8 @@ def test_recording_consent_coverage(store, seeder):
 
 
 def test_retention_expiry_pipeline(store, seeder):
-    support = seeder.seed("queue", name="Support")
-    sales = seeder.seed("queue", name="Sales")
+    support = named_queue(seeder, "Support")
+    sales = named_queue(seeder, "Sales")
     recording_at(store, seeder, support, 10, "stored", retention_until="2026-04-09")
     recording_at(store, seeder, support, 10, "reviewed", retention_until="2026-04-10")
     recording_at(store, seeder, support, 10, "stored", retention_until="2026-05-10")
@@ -377,8 +398,8 @@ def test_retention_policy_coverage(store, seeder):
 
 
 def test_legal_hold_load_by_queue(store, seeder):
-    support = seeder.seed("queue", name="Support")
-    sales = seeder.seed("queue", name="Sales")
+    support = named_queue(seeder, "Support")
+    sales = named_queue(seeder, "Sales")
     billing = seeder.seed("queue", name="Billing")
     recording_at(store, seeder, support, 100, "legal_hold", recorded_at="2026-03-11T00:00:00+00:00")
     recording_at(store, seeder, support, 200, "legal_hold", recorded_at="2026-04-01T00:00:00+00:00")
@@ -399,8 +420,8 @@ def test_legal_hold_load_by_queue(store, seeder):
 
 
 def test_recording_duration_bands(store, seeder):
-    support = seeder.seed("queue", name="Support")
-    sales = seeder.seed("queue", name="Sales")
+    support = named_queue(seeder, "Support")
+    sales = named_queue(seeder, "Sales")
     for seconds in (30, 60, 299, 300, 899, 900, 1800):
         recording_at(store, seeder, support, seconds, "stored")
     recording_at(store, seeder, sales, 45, "stored")
@@ -414,7 +435,7 @@ def test_recording_duration_bands(store, seeder):
 
 
 def test_recording_age_bands_by_status(store, seeder):
-    support = seeder.seed("queue", name="Support")
+    support = named_queue(seeder, "Support")
     for recorded in (
         "2026-03-12T00:00:00+00:00",  # 29d
         "2026-03-11T00:00:00+00:00",  # 30d
@@ -433,8 +454,8 @@ def test_recording_age_bands_by_status(store, seeder):
 
 
 def test_retention_window_by_queue(store, seeder):
-    support = seeder.seed("queue", name="Support")
-    sales = seeder.seed("queue", name="Sales")
+    support = named_queue(seeder, "Support")
+    sales = named_queue(seeder, "Sales")
     recording_at(
         store,
         seeder,
@@ -480,8 +501,8 @@ def test_retention_window_by_queue(store, seeder):
 
 
 def test_call_recording_coverage_by_queue(store, seeder):
-    support = seeder.seed("queue", name="Support")
-    sales = seeder.seed("queue", name="Sales")
+    support = named_queue(seeder, "Support")
+    sales = named_queue(seeder, "Sales")
     both = seeder.seed("call", queue=support["id"])
     rec_on_call(store, seeder, both, 100, "stored")
     rec_on_call(store, seeder, both, 100, "reviewed")
@@ -547,7 +568,7 @@ def test_decommission_trunk_guard(store, seeder):
 
 def test_assign_extension_site_check(store, seeder):
     north, south = site(seeder, "North"), site(seeder, "South")
-    queue = seeder.seed("queue", name="Support")
+    queue = named_queue(seeder, "Support")
     amy = active_agent(store, seeder, "amy", north["id"])
     ben = active_agent(store, seeder, "ben", north["id"])
     cid = named_agent(seeder, "cid")  # applicant, no site
@@ -622,7 +643,7 @@ def test_assign_extension_site_check(store, seeder):
 
 
 def test_retire_ivr_flow_live_guard(store, seeder):
-    support = seeder.seed("queue", name="Support")
+    support = named_queue(seeder, "Support")
     first = flow_at(store, seeder, "main", support, 1, "100", "live")
     second = flow_at(store, seeder, "main", support, 2, "100", "live")
     draft = flow_at(store, seeder, "next", support, 1, "102", "draft")
@@ -653,7 +674,7 @@ def test_retire_ivr_flow_live_guard(store, seeder):
 
 
 def test_recording_legal_hold_place_and_release(store, seeder):
-    support = seeder.seed("queue", name="Support")
+    support = named_queue(seeder, "Support")
     stored = recording_at(store, seeder, support, 100, "stored")
     assert act(store, "place_recording_legal_hold", recording=stored["code"], reason="case 7") == {
         "recording": stored["code"],

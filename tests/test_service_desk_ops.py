@@ -51,23 +51,23 @@ def count(store, entity):
     return store.conn.execute(f"SELECT COUNT(*) FROM {entity}").fetchone()[0]
 
 
-def agent(s, name):
+def agent(seeder, name):
     slug = name.lower().replace(" ", ".")
-    return s.seed("agent", name=name, email=f"{slug}@desk.test", employee_no=f"E-{slug}")
+    return seeder.seed("agent", name=name, email=f"{slug}@desk.test", employee_no=f"E-{slug}")
 
 
-def active_agent(store, s, name):
-    who = agent(s, name)
+def active_agent(store, seeder, name):
+    who = agent(seeder, name)
     move(store, "agent", who["code"], "training")
     move(store, "agent", who["code"], "active")
     return who
 
 
-def queue(s, name):
-    return s.seed("queue", name=name)
+def queue(seeder, name):
+    return seeder.seed("queue", name=name)
 
 
-def ticket(s, where, opened, due, priority="normal", who=None, subject="help", customer="C-1"):
+def ticket(seeder, where, opened, due, priority="normal", who=None, subject="help", customer="C-1"):
     values = {
         "queue": where["id"],
         "opened_at": opened,
@@ -78,18 +78,20 @@ def ticket(s, where, opened, due, priority="normal", who=None, subject="help", c
     }
     if who is not None:
         values["agent"] = who["id"]
-    return s.seed("ticket", **values)
+    return seeder.seed("ticket", **values)
 
 
-def ticket_at(store, s, where, status, opened, due, **kwargs):
-    made = ticket(s, where, opened, due, **kwargs)
+def ticket_at(store, seeder, where, status, opened, due, **kwargs):
+    made = ticket(seeder, where, opened, due, **kwargs)
     for target in TICKET_PATH.get(status, ()):
         move(store, "ticket", made["code"], target)
     return made
 
 
-def escalation(store, s, on, who, level, raised, status="raised"):
-    made = s.seed("escalation", ticket=on["id"], raised_by=who["id"], level=level, raised_at=raised)
+def escalation(store, seeder, on, who, level, raised, status="raised"):
+    made = seeder.seed(
+        "escalation", ticket=on["id"], raised_by=who["id"], level=level, raised_at=raised
+    )
     if status in ("acknowledged", "resolved"):
         move(store, "escalation", made["code"], "acknowledged")
     if status == "resolved":
@@ -97,8 +99,10 @@ def escalation(store, s, on, who, level, raised, status="raised"):
     return made
 
 
-def callback_at(store, s, where, due, attempts=0, status="scheduled", phone="0100"):
-    made = s.seed("callback", queue=where["id"], due_at=due, attempts=attempts, phone_number=phone)
+def callback_at(store, seeder, where, due, attempts=0, status="scheduled", phone="0100"):
+    made = seeder.seed(
+        "callback", queue=where["id"], due_at=due, attempts=attempts, phone_number=phone
+    )
     if status == "cancelled":
         move(store, "callback", made["code"], "cancelled")
         return made
@@ -109,29 +113,29 @@ def callback_at(store, s, where, due, attempts=0, status="scheduled", phone="010
     return made
 
 
-def call(s, where, talk=100, who=None, disposition=None, phone="0100"):
+def call(seeder, where, talk=100, who=None, disposition=None, phone="0100"):
     values = {"queue": where["id"], "talk_seconds": talk, "caller_number": phone}
     if who is not None:
         values["agent"] = who["id"]
     if disposition is not None:
         values["disposition"] = disposition["id"]
-    return s.seed("call", **values)
+    return seeder.seed("call", **values)
 
 
-def completed_call(store, s, where, **kwargs):
-    made = call(s, where, **kwargs)
+def completed_call(store, seeder, where, **kwargs):
+    made = call(seeder, where, **kwargs)
     for target in ("ringing", "answered", "completed"):
         move(store, "call", made["code"], target)
     return made
 
 
-def survey(store, s, who, score, received, status="received", on_call=None, comment=None):
+def survey(store, seeder, who, score, received, status="received", on_call=None, comment=None):
     values = {"agent": who["id"], "score": score, "received_at": received}
     if on_call is not None:
         values["call"] = on_call["id"]
     if comment is not None:
         values["comment"] = comment
-    made = s.seed("survey_response", **values)
+    made = seeder.seed("survey_response", **values)
     if status in ("reviewed", "actioned"):
         move(store, "survey_response", made["code"], "reviewed")
     if status == "actioned":
@@ -139,11 +143,11 @@ def survey(store, s, who, score, received, status="received", on_call=None, comm
     return made
 
 
-def interaction(store, s, where, channel, first=None, status="open", resolved=False):
+def interaction(store, seeder, where, channel, first=None, status="open", resolved=False):
     values = {"queue": where["id"], "channel": channel, "resolved": resolved}
     if first is not None:
         values["first_response_seconds"] = first
-    made = s.seed("interaction", **values)
+    made = seeder.seed("interaction", **values)
     if status in ("pending", "resolved", "closed"):
         move(store, "interaction", made["code"], "pending")
     if status in ("resolved", "closed"):
@@ -170,13 +174,12 @@ def test_service_desk_registration(store):
 
 
 def test_ticket_ageing_sla_and_priority_reports(store, seeder):
-    s = seeder
-    alpha, beta = queue(s, "Alpha Age"), queue(s, "Beta Age")
-    ada, ben = agent(s, "Ada Age"), agent(s, "Ben Age")
-    ticket(s, alpha, "2026-04-10T11:00:00+00:00", "2026-04-10T13:00:00+00:00")
+    alpha, beta = queue(seeder, "Alpha Age"), queue(seeder, "Beta Age")
+    ada, ben = agent(seeder, "Ada Age"), agent(seeder, "Ben Age")
+    ticket(seeder, alpha, "2026-04-10T11:00:00+00:00", "2026-04-10T13:00:00+00:00")
     ticket_at(
         store,
-        s,
+        seeder,
         alpha,
         "assigned",
         "2026-04-09T12:00:00+00:00",
@@ -186,7 +189,7 @@ def test_ticket_ageing_sla_and_priority_reports(store, seeder):
     )
     ticket_at(
         store,
-        s,
+        seeder,
         alpha,
         "waiting",
         "2026-04-07T12:00:00+00:00",
@@ -195,7 +198,7 @@ def test_ticket_ageing_sla_and_priority_reports(store, seeder):
     )
     ticket_at(
         store,
-        s,
+        seeder,
         alpha,
         "in_progress",
         "2026-04-03T12:00:00+00:00",
@@ -205,7 +208,7 @@ def test_ticket_ageing_sla_and_priority_reports(store, seeder):
     )
     finished = ticket_at(
         store,
-        s,
+        seeder,
         alpha,
         "resolved",
         "2026-04-01T12:00:00+00:00",
@@ -214,7 +217,7 @@ def test_ticket_ageing_sla_and_priority_reports(store, seeder):
     )
     ticket_at(
         store,
-        s,
+        seeder,
         alpha,
         "closed",
         "2026-04-02T12:00:00+00:00",
@@ -223,17 +226,17 @@ def test_ticket_ageing_sla_and_priority_reports(store, seeder):
     )
     ticket_at(
         store,
-        s,
+        seeder,
         beta,
         "assigned",
         "2026-04-08T12:00:00+00:00",
         "2026-04-10T08:00:00+00:00",
         who=ben,
     )
-    ticket(s, beta, "2026-04-10T00:00:00+00:00", "2026-04-10T20:00:00+00:00", priority="low")
+    ticket(seeder, beta, "2026-04-10T00:00:00+00:00", "2026-04-10T20:00:00+00:00", priority="low")
     risky = ticket_at(
         store,
-        s,
+        seeder,
         beta,
         "resolved",
         "2026-04-05T12:00:00+00:00",
@@ -241,8 +244,8 @@ def test_ticket_ageing_sla_and_priority_reports(store, seeder):
         priority="urgent",
         who=ben,
     )
-    escalation(store, s, finished, ada, 1, "2026-04-02T00:00:00+00:00", "resolved")
-    escalation(store, s, risky, ben, 2, "2026-04-06T00:00:00+00:00")
+    escalation(store, seeder, finished, ada, 1, "2026-04-02T00:00:00+00:00", "resolved")
+    escalation(store, seeder, risky, ben, 2, "2026-04-06T00:00:00+00:00")
     ageing = report(store, "ticket_ageing_bands", as_of=AS_OF)
     assert tuples(ageing) == [("Alpha Age", 4, 1, 1, 1, 1), ("Beta Age", 2, 1, 1, 0, 0)]
     assert ageing["alerts"] == 1
@@ -276,19 +279,18 @@ def test_ticket_ageing_sla_and_priority_reports(store, seeder):
 
 
 def test_escalation_load_ageing_and_density_reports(store, seeder):
-    s = seeder
-    alpha, beta = queue(s, "Alpha Esc"), queue(s, "Beta Esc")
-    ada, ben = agent(s, "Ada Esc"), agent(s, "Ben Esc")
+    alpha, beta = queue(seeder, "Alpha Esc"), queue(seeder, "Beta Esc")
+    ada, ben = agent(seeder, "Ada Esc"), agent(seeder, "Ben Esc")
     opened, due = "2026-04-01T09:00:00+00:00", "2026-04-20T09:00:00+00:00"
-    a1, a2, a3, a4 = (ticket(s, alpha, opened, due) for _ in range(4))
-    b1, _b2 = (ticket(s, beta, opened, due) for _ in range(2))
-    escalation(store, s, a1, ada, 3, "2026-04-10T11:00:00+00:00")
-    escalation(store, s, a1, ada, 1, "2026-04-09T12:00:00+00:00", "acknowledged")
-    escalation(store, s, a2, ada, 2, "2026-04-06T12:00:00+00:00")
-    escalation(store, s, a3, ada, 1, "2026-04-05T12:00:00+00:00", "resolved")
-    escalation(store, s, b1, ben, 3, "2026-04-07T12:00:00+00:00")
-    escalation(store, s, b1, ben, 2, "2026-04-10T00:00:00+00:00", "resolved")
-    escalation(store, s, a4, ben, 2, "2026-04-08T12:00:00+00:00", "acknowledged")
+    a1, a2, a3, a4 = (ticket(seeder, alpha, opened, due) for _ in range(4))
+    b1, _b2 = (ticket(seeder, beta, opened, due) for _ in range(2))
+    escalation(store, seeder, a1, ada, 3, "2026-04-10T11:00:00+00:00")
+    escalation(store, seeder, a1, ada, 1, "2026-04-09T12:00:00+00:00", "acknowledged")
+    escalation(store, seeder, a2, ada, 2, "2026-04-06T12:00:00+00:00")
+    escalation(store, seeder, a3, ada, 1, "2026-04-05T12:00:00+00:00", "resolved")
+    escalation(store, seeder, b1, ben, 3, "2026-04-07T12:00:00+00:00")
+    escalation(store, seeder, b1, ben, 2, "2026-04-10T00:00:00+00:00", "resolved")
+    escalation(store, seeder, a4, ben, 2, "2026-04-08T12:00:00+00:00", "acknowledged")
     load = report(store, "escalation_load_by_agent")
     assert tuples(load) == [("Ada Esc", 4, 3, 1, 1), ("Ben Esc", 3, 2, 1, 1)]
     assert load["alerts"] == 2
@@ -301,16 +303,15 @@ def test_escalation_load_ageing_and_density_reports(store, seeder):
 
 
 def test_callback_backlog_and_attempt_debt_reports(store, seeder):
-    s = seeder
-    alpha, beta = queue(s, "Alpha Cb"), queue(s, "Beta Cb")
-    callback_at(store, s, alpha, "2026-04-09T12:00:00+00:00", attempts=0)
-    callback_at(store, s, alpha, "2026-04-10T11:00:00+00:00", attempts=4, status="due")
-    callback_at(store, s, alpha, AS_OF, attempts=2)
-    callback_at(store, s, alpha, "2026-04-12T12:00:00+00:00", attempts=5)
-    callback_at(store, s, alpha, "2026-04-01T12:00:00+00:00", attempts=3, status="completed")
-    callback_at(store, s, alpha, "2026-04-01T12:00:00+00:00", attempts=1, status="cancelled")
-    callback_at(store, s, beta, "2026-04-08T12:00:00+00:00", attempts=4, status="due")
-    callback_at(store, s, beta, "2026-04-11T12:00:00+00:00", attempts=1)
+    alpha, beta = queue(seeder, "Alpha Cb"), queue(seeder, "Beta Cb")
+    callback_at(store, seeder, alpha, "2026-04-09T12:00:00+00:00", attempts=0)
+    callback_at(store, seeder, alpha, "2026-04-10T11:00:00+00:00", attempts=4, status="due")
+    callback_at(store, seeder, alpha, AS_OF, attempts=2)
+    callback_at(store, seeder, alpha, "2026-04-12T12:00:00+00:00", attempts=5)
+    callback_at(store, seeder, alpha, "2026-04-01T12:00:00+00:00", attempts=3, status="completed")
+    callback_at(store, seeder, alpha, "2026-04-01T12:00:00+00:00", attempts=1, status="cancelled")
+    callback_at(store, seeder, beta, "2026-04-08T12:00:00+00:00", attempts=4, status="due")
+    callback_at(store, seeder, beta, "2026-04-11T12:00:00+00:00", attempts=1)
     backlog = report(store, "callback_backlog_age", as_of=AS_OF)
     assert tuples(backlog) == [("Alpha Cb", 4, 1, 1, 1, 1), ("Beta Cb", 2, 1, 0, 0, 1)]
     assert backlog["alerts"] == 2
@@ -320,19 +321,18 @@ def test_callback_backlog_and_attempt_debt_reports(store, seeder):
 
 
 def test_survey_promoter_bands_and_unactioned_reports(store, seeder):
-    s = seeder
-    ada, ben, cy = agent(s, "Ada Sur"), agent(s, "Ben Sur"), agent(s, "Cy Sur")
-    survey(store, s, ada, 5, "2026-04-01T12:00:00+00:00", "actioned")
-    survey(store, s, ada, 5, "2026-04-03T12:00:00+00:00")
-    survey(store, s, ada, 4, "2026-04-09T12:00:00+00:00", "reviewed")
-    survey(store, s, ada, 3, "2026-04-10T00:00:00+00:00")
-    survey(store, s, ada, 1, "2026-04-02T12:00:00+00:00", "actioned")
-    survey(store, s, ben, 5, "2026-04-02T12:00:00+00:00", "reviewed")
-    survey(store, s, ben, 2, "2026-04-09T12:00:00+00:00")
-    survey(store, s, ben, 2, "2026-04-08T12:00:00+00:00", "actioned")
-    survey(store, s, ben, 4, "2026-04-10T11:00:00+00:00")
+    ada, ben, cy = agent(seeder, "Ada Sur"), agent(seeder, "Ben Sur"), agent(seeder, "Cy Sur")
+    survey(store, seeder, ada, 5, "2026-04-01T12:00:00+00:00", "actioned")
+    survey(store, seeder, ada, 5, "2026-04-03T12:00:00+00:00")
+    survey(store, seeder, ada, 4, "2026-04-09T12:00:00+00:00", "reviewed")
+    survey(store, seeder, ada, 3, "2026-04-10T00:00:00+00:00")
+    survey(store, seeder, ada, 1, "2026-04-02T12:00:00+00:00", "actioned")
+    survey(store, seeder, ben, 5, "2026-04-02T12:00:00+00:00", "reviewed")
+    survey(store, seeder, ben, 2, "2026-04-09T12:00:00+00:00")
+    survey(store, seeder, ben, 2, "2026-04-08T12:00:00+00:00", "actioned")
+    survey(store, seeder, ben, 4, "2026-04-10T11:00:00+00:00")
     for score in (1, 1, 1, 5):
-        survey(store, s, cy, score, "2026-04-01T12:00:00+00:00", "actioned")
+        survey(store, seeder, cy, score, "2026-04-01T12:00:00+00:00", "actioned")
     balance = report(store, "survey_promoter_detractor_by_agent")
     assert tuples(balance) == [
         ("Ada Sur", 5, 2, 1, 2, 0),
@@ -354,15 +354,14 @@ def test_survey_promoter_bands_and_unactioned_reports(store, seeder):
 
 
 def test_first_response_and_interaction_resolution_reports(store, seeder):
-    s = seeder
-    alpha, beta = queue(s, "Alpha Fr"), queue(s, "Beta Fr")
-    interaction(store, s, alpha, "chat", 30, "resolved", resolved=True)
-    interaction(store, s, alpha, "chat", 90)
-    interaction(store, s, beta, "chat", 400, "pending")
-    interaction(store, s, alpha, "email", 60, "closed", resolved=True)
-    interaction(store, s, beta, "email")
-    interaction(store, s, beta, "sms", 301, "resolved")
-    interaction(store, s, alpha, "social", None, "pending")
+    alpha, beta = queue(seeder, "Alpha Fr"), queue(seeder, "Beta Fr")
+    interaction(store, seeder, alpha, "chat", 30, "resolved", resolved=True)
+    interaction(store, seeder, alpha, "chat", 90)
+    interaction(store, seeder, beta, "chat", 400, "pending")
+    interaction(store, seeder, alpha, "email", 60, "closed", resolved=True)
+    interaction(store, seeder, beta, "email")
+    interaction(store, seeder, beta, "sms", 301, "resolved")
+    interaction(store, seeder, alpha, "social", None, "pending")
     bands = report(store, "first_response_bands_by_channel")
     assert tuples(bands) == [
         ("email", 2, 1, 1, 0, 0, 1, 5000),
@@ -386,26 +385,25 @@ def test_first_response_and_interaction_resolution_reports(store, seeder):
 
 
 def test_agent_ticket_call_load_report(store, seeder):
-    s = seeder
-    where = queue(s, "Load Q")
-    ada, ben, cy, dan = (agent(s, n) for n in ("Ada Load", "Ben Load", "Cy Load", "Dan Load"))
-    agent(s, "Eve Load")
+    where = queue(seeder, "Load Q")
+    ada, ben, cy, dan = (agent(seeder, n) for n in ("Ada Load", "Ben Load", "Cy Load", "Dan Load"))
+    agent(seeder, "Eve Load")
     opened, due = "2026-04-09T09:00:00+00:00", "2026-04-20T09:00:00+00:00"
-    ticket(s, where, opened, due, priority="urgent", who=ada)
-    ticket(s, where, opened, due, who=ada)
-    ticket(s, where, opened, due, who=ada)
-    ticket_at(store, s, where, "resolved", opened, due, who=ada)
-    ticket(s, where, opened, due, priority="urgent", who=ben)
-    ticket(s, where, opened, due, who=cy)
-    ticket(s, where, opened, due, who=cy)
-    completed_call(store, s, where, talk=100, who=ada)
-    completed_call(store, s, where, talk=200, who=ada)
-    call(s, where, talk=999, who=ada)
+    ticket(seeder, where, opened, due, priority="urgent", who=ada)
+    ticket(seeder, where, opened, due, who=ada)
+    ticket(seeder, where, opened, due, who=ada)
+    ticket_at(store, seeder, where, "resolved", opened, due, who=ada)
+    ticket(seeder, where, opened, due, priority="urgent", who=ben)
+    ticket(seeder, where, opened, due, who=cy)
+    ticket(seeder, where, opened, due, who=cy)
+    completed_call(store, seeder, where, talk=100, who=ada)
+    completed_call(store, seeder, where, talk=200, who=ada)
+    call(seeder, where, talk=999, who=ada)
     for _ in range(4):
-        completed_call(store, s, where, talk=50, who=ben)
-    dropped = call(s, where, talk=0, who=cy)
+        completed_call(store, seeder, where, talk=50, who=ben)
+    dropped = call(seeder, where, talk=0, who=cy)
     move(store, "call", dropped["code"], "abandoned")
-    completed_call(store, s, where, talk=70, who=dan)
+    completed_call(store, seeder, where, talk=70, who=dan)
     load = report(store, "agent_ticket_call_load")
     assert tuples(load) == [
         ("Ada Load", 3, 1, 2, 300, 1500),
@@ -417,26 +415,29 @@ def test_agent_ticket_call_load_report(store, seeder):
 
 
 def test_disposition_callback_debt_report(store, seeder):
-    s = seeder
-    alpha, beta, gamma = queue(s, "Alpha Debt"), queue(s, "Beta Debt"), queue(s, "Gamma Debt")
-    queue(s, "Delta Debt")
-    owing = s.seed("disposition", name="Owing Debt", requires_callback=True)
-    sale = s.seed("disposition", name="Sale Debt", counts_as_sale=True)
-    plain = s.seed("disposition", name="Plain Debt")
+    alpha, beta, gamma = (
+        queue(seeder, "Alpha Debt"),
+        queue(seeder, "Beta Debt"),
+        queue(seeder, "Gamma Debt"),
+    )
+    queue(seeder, "Delta Debt")
+    owing = seeder.seed("disposition", name="Owing Debt", requires_callback=True)
+    sale = seeder.seed("disposition", name="Sale Debt", counts_as_sale=True)
+    plain = seeder.seed("disposition", name="Plain Debt")
     for _ in range(3):
-        completed_call(store, s, alpha, disposition=owing)
-    completed_call(store, s, alpha, disposition=sale)
-    completed_call(store, s, alpha, disposition=plain)
-    call(s, alpha, disposition=owing)
-    callback_at(store, s, alpha, "2026-04-11T09:00:00+00:00")
-    callback_at(store, s, alpha, "2026-04-01T09:00:00+00:00", status="completed")
-    completed_call(store, s, beta, disposition=owing)
-    completed_call(store, s, beta, disposition=sale)
-    completed_call(store, s, beta, disposition=sale)
+        completed_call(store, seeder, alpha, disposition=owing)
+    completed_call(store, seeder, alpha, disposition=sale)
+    completed_call(store, seeder, alpha, disposition=plain)
+    call(seeder, alpha, disposition=owing)
+    callback_at(store, seeder, alpha, "2026-04-11T09:00:00+00:00")
+    callback_at(store, seeder, alpha, "2026-04-01T09:00:00+00:00", status="completed")
+    completed_call(store, seeder, beta, disposition=owing)
+    completed_call(store, seeder, beta, disposition=sale)
+    completed_call(store, seeder, beta, disposition=sale)
     for _ in range(3):
-        callback_at(store, s, beta, "2026-04-11T09:00:00+00:00")
+        callback_at(store, seeder, beta, "2026-04-11T09:00:00+00:00")
     for _ in range(2):
-        callback_at(store, s, gamma, "2026-04-11T09:00:00+00:00")
+        callback_at(store, seeder, gamma, "2026-04-11T09:00:00+00:00")
     debt = report(store, "disposition_callback_debt_by_queue")
     assert tuples(debt) == [
         ("Alpha Debt", 3, 1, 1, 2),
@@ -481,10 +482,9 @@ def test_service_desk_reports_empty_quiet(store):
 
 
 def test_reopen_ticket_action_and_refusals(store, seeder):
-    s = seeder
-    where = queue(s, "Reopen Q")
-    ada = agent(s, "Ada Reopen")
-    live = ticket(s, where, "2026-04-01T09:00:00+00:00", "2026-04-02T09:00:00+00:00")
+    where = queue(seeder, "Reopen Q")
+    ada = agent(seeder, "Ada Reopen")
+    live = ticket(seeder, where, "2026-04-01T09:00:00+00:00", "2026-04-02T09:00:00+00:00")
     refused(
         "ticket_not_finished",
         act,
@@ -498,7 +498,7 @@ def test_reopen_ticket_action_and_refusals(store, seeder):
     assert count(store, "ticket") == 1
     done = ticket_at(
         store,
-        s,
+        seeder,
         where,
         "resolved",
         "2026-04-01T09:00:00+00:00",
@@ -554,10 +554,9 @@ def test_reopen_ticket_action_and_refusals(store, seeder):
 
 
 def test_escalate_overdue_ticket_action_and_refusals(store, seeder):
-    s = seeder
-    where = queue(s, "Overdue Q")
-    ada = agent(s, "Ada Overdue")
-    early = ticket(s, where, "2026-04-09T09:00:00+00:00", "2026-04-12T09:00:00+00:00")
+    where = queue(seeder, "Overdue Q")
+    ada = agent(seeder, "Ada Overdue")
+    early = ticket(seeder, where, "2026-04-09T09:00:00+00:00", "2026-04-12T09:00:00+00:00")
     refused(
         "ticket_not_overdue",
         act,
@@ -569,7 +568,7 @@ def test_escalate_overdue_ticket_action_and_refusals(store, seeder):
         reason="late",
         raised_at="2026-04-10T09:00:00+00:00",
     )
-    late = ticket(s, where, "2026-04-08T09:00:00+00:00", "2026-04-09T09:00:00+00:00")
+    late = ticket(seeder, where, "2026-04-08T09:00:00+00:00", "2026-04-09T09:00:00+00:00")
     result = act(
         store,
         "escalate_overdue_ticket",
@@ -610,7 +609,7 @@ def test_escalate_overdue_ticket_action_and_refusals(store, seeder):
     assert (higher["level"], higher["status"]) == (3, "raised")
     finished = ticket_at(
         store,
-        s,
+        seeder,
         where,
         "closed",
         "2026-04-01T09:00:00+00:00",
@@ -631,9 +630,8 @@ def test_escalate_overdue_ticket_action_and_refusals(store, seeder):
 
 
 def test_complete_callback_with_outcome_action_and_refusals(store, seeder):
-    s = seeder
-    where = queue(s, "Outcome Q")
-    first = callback_at(store, s, where, "2026-04-10T09:00:00+00:00", attempts=2)
+    where = queue(seeder, "Outcome Q")
+    first = callback_at(store, seeder, where, "2026-04-10T09:00:00+00:00", attempts=2)
     result = act(
         store,
         "complete_callback_with_outcome",
@@ -656,7 +654,9 @@ def test_complete_callback_with_outcome_action_and_refusals(store, seeder):
         outcome="failed",
         reason="again",
     )
-    second = callback_at(store, s, where, "2026-04-10T09:00:00+00:00", attempts=4, status="due")
+    second = callback_at(
+        store, seeder, where, "2026-04-10T09:00:00+00:00", attempts=4, status="due"
+    )
     result = act(
         store,
         "complete_callback_with_outcome",
@@ -670,7 +670,7 @@ def test_complete_callback_with_outcome_action_and_refusals(store, seeder):
         "attempts": 5,
         "outcome": "failed",
     }
-    spent = callback_at(store, s, where, "2026-04-10T09:00:00+00:00", attempts=5)
+    spent = callback_at(store, seeder, where, "2026-04-10T09:00:00+00:00", attempts=5)
     refused(
         "callback_attempts_exhausted",
         act,
@@ -682,7 +682,7 @@ def test_complete_callback_with_outcome_action_and_refusals(store, seeder):
     )
     left = records.get_record(store, "callback", spent["code"])
     assert (left["status"], left["attempts"]) == ("scheduled", 5)
-    cancelled = callback_at(store, s, where, "2026-04-10T09:00:00+00:00", status="cancelled")
+    cancelled = callback_at(store, seeder, where, "2026-04-10T09:00:00+00:00", status="cancelled")
     refused(
         "callback_closed",
         act,
@@ -696,22 +696,21 @@ def test_complete_callback_with_outcome_action_and_refusals(store, seeder):
 
 
 def test_assign_ticket_to_agent_skill_guard(store, seeder):
-    s = seeder
-    where = queue(s, "Skill Q")
-    ada = active_agent(store, s, "Ada Skill")
-    rookie = agent(s, "Ben Skill")
-    billing = s.seed("skill", name="Billing Skill")
-    tech = s.seed("skill", name="Tech Skill")
-    legacy = s.seed("skill", name="Legacy Skill")
-    s.seed("queue_skill", queue=where["id"], skill=billing["id"], minimum_level=3, weight=50)
-    s.seed("queue_skill", queue=where["id"], skill=tech["id"], minimum_level=2, weight=50)
-    retired = s.seed(
+    where = queue(seeder, "Skill Q")
+    ada = active_agent(store, seeder, "Ada Skill")
+    rookie = agent(seeder, "Ben Skill")
+    billing = seeder.seed("skill", name="Billing Skill")
+    tech = seeder.seed("skill", name="Tech Skill")
+    legacy = seeder.seed("skill", name="Legacy Skill")
+    seeder.seed("queue_skill", queue=where["id"], skill=billing["id"], minimum_level=3, weight=50)
+    seeder.seed("queue_skill", queue=where["id"], skill=tech["id"], minimum_level=2, weight=50)
+    retired = seeder.seed(
         "queue_skill", queue=where["id"], skill=legacy["id"], minimum_level=5, weight=10
     )
     move(store, "queue_skill", retired["code"], "retired")
-    s.seed("agent_skill", agent=ada["id"], skill=billing["id"], level=3)
-    weak = s.seed("agent_skill", agent=ada["id"], skill=tech["id"], level=1)
-    made = ticket(s, where, "2026-04-09T09:00:00+00:00", "2026-04-12T09:00:00+00:00")
+    seeder.seed("agent_skill", agent=ada["id"], skill=billing["id"], level=3)
+    weak = seeder.seed("agent_skill", agent=ada["id"], skill=tech["id"], level=1)
+    made = ticket(seeder, where, "2026-04-09T09:00:00+00:00", "2026-04-12T09:00:00+00:00")
     refused(
         "agent_skill_gap",
         act,
@@ -740,7 +739,7 @@ def test_assign_ticket_to_agent_skill_guard(store, seeder):
     }
     finished = ticket_at(
         store,
-        s,
+        seeder,
         where,
         "closed",
         "2026-04-01T09:00:00+00:00",
@@ -758,10 +757,9 @@ def test_assign_ticket_to_agent_skill_guard(store, seeder):
 
 
 def test_close_survey_actioned_detractor_followup(store, seeder):
-    s = seeder
-    where = queue(s, "Survey Q")
-    ada = agent(s, "Ada Survey")
-    happy = survey(store, s, ada, 5, "2026-04-09T09:00:00+00:00")
+    where = queue(seeder, "Survey Q")
+    ada = agent(seeder, "Ada Survey")
+    happy = survey(store, seeder, ada, 5, "2026-04-09T09:00:00+00:00")
     result = act(
         store,
         "close_survey_actioned",
@@ -783,7 +781,7 @@ def test_close_survey_actioned_detractor_followup(store, seeder):
         survey=happy["code"],
         followup_due="2026-04-12T09:00:00+00:00",
     )
-    silent = survey(store, s, ada, 1, "2026-04-09T09:00:00+00:00")
+    silent = survey(store, seeder, ada, 1, "2026-04-09T09:00:00+00:00")
     refused(
         "detractor_comment_missing",
         act,
@@ -792,7 +790,7 @@ def test_close_survey_actioned_detractor_followup(store, seeder):
         survey=silent["code"],
         followup_due="2026-04-12T09:00:00+00:00",
     )
-    orphan = survey(store, s, ada, 2, "2026-04-09T09:00:00+00:00", comment="poor")
+    orphan = survey(store, seeder, ada, 2, "2026-04-09T09:00:00+00:00", comment="poor")
     refused(
         "survey_call_missing",
         act,
@@ -803,10 +801,10 @@ def test_close_survey_actioned_detractor_followup(store, seeder):
     )
     assert count(store, "callback") == 0
     assert status_of(store, "survey_response", orphan["code"]) == "received"
-    on_call = completed_call(store, s, where, who=ada, phone="0777")
+    on_call = completed_call(store, seeder, where, who=ada, phone="0777")
     angry = survey(
         store,
-        s,
+        seeder,
         ada,
         2,
         "2026-04-09T10:00:00+00:00",

@@ -59,9 +59,9 @@ def table(result, keys):
     return [tuple(row[key] for key in keys) for row in result["rows"]]
 
 
-def agent(s, store, name, stage="active"):
+def agent(seeder, store, name, stage="active"):
     slug = name.lower().replace(" ", ".")
-    who = s.seed("agent", name=name, email=f"{slug}@desk.test", employee_no=f"D-{slug}")
+    who = seeder.seed("agent", name=name, email=f"{slug}@desk.test", employee_no=f"D-{slug}")
     if stage in ("training", "active"):
         move(store, "agent", who, "training")
     if stage == "active":
@@ -69,12 +69,12 @@ def agent(s, store, name, stage="active"):
     return who
 
 
-def queue(s, name):
-    return s.seed("queue", name=name)
+def queue(seeder, name):
+    return seeder.seed("queue", name=name)
 
 
-def shift(s, store, who, where, day, start, end, breaks=30, path=()):
-    record = s.seed(
+def shift(seeder, store, who, where, day, start, end, breaks=30, path=()):
+    record = seeder.seed(
         "shift",
         agent=who["id"],
         queue=where["id"],
@@ -85,8 +85,8 @@ def shift(s, store, who, where, day, start, end, breaks=30, path=()):
     return walk(store, "shift", record, *path)
 
 
-def leave(s, store, who, kind, starts, ends, days, path=()):
-    record = s.seed(
+def leave(seeder, store, who, kind, starts, ends, days, path=()):
+    record = seeder.seed(
         "leave_request",
         agent=who["id"],
         kind=kind,
@@ -97,8 +97,8 @@ def leave(s, store, who, kind, starts, ends, days, path=()):
     return walk(store, "leave_request", record, *path)
 
 
-def overtime(s, store, who, day, hours, rate=50, path=()):
-    record = s.seed(
+def overtime(seeder, store, who, day, hours, rate=50, path=()):
+    record = seeder.seed(
         "overtime_request",
         agent=who["id"],
         work_date=day,
@@ -109,8 +109,8 @@ def overtime(s, store, who, day, hours, rate=50, path=()):
     return walk(store, "overtime_request", record, *path)
 
 
-def pattern(s, store, name, breaks, stage="active"):
-    record = s.seed(
+def pattern(seeder, store, name, breaks, stage="active"):
+    record = seeder.seed(
         "shift_pattern",
         name=name,
         start_time="08:00",
@@ -125,23 +125,23 @@ def pattern(s, store, name, breaks, stage="active"):
     return record
 
 
-def roster(s, store, who, pat, day, where=None, path=()):
+def roster(seeder, store, who, pat, day, where=None, path=()):
     fields = {"agent": who["id"], "pattern": pat["id"], "work_date": day}
     if where is not None:
         fields["queue"] = where["id"]
-    return walk(store, "roster_entry", s.seed("roster_entry", **fields), *path)
+    return walk(store, "roster_entry", seeder.seed("roster_entry", **fields), *path)
 
 
-def absence(s, store, who, day, kind, notified=None, path=()):
+def absence(seeder, store, who, day, kind, notified=None, path=()):
     fields = {"agent": who["id"], "absence_date": day, "kind": kind}
     if notified is not None:
         fields["notified_at"] = f"{notified}T07:30:00+00:00"
-    return walk(store, "absence", s.seed("absence", **fields), *path)
+    return walk(store, "absence", seeder.seed("absence", **fields), *path)
 
 
-def join_team(s, who, team_name):
-    team = s.seed("team", name=team_name, max_size=10)
-    s.seed("team_member", team=team["id"], agent=who["id"])
+def join_team(seeder, who, team_name):
+    team = seeder.seed("team", name=team_name, max_size=10)
+    seeder.seed("team_member", team=team["id"], agent=who["id"])
     return team
 
 
@@ -166,29 +166,34 @@ def test_roster_desk_registration_and_empty_reports(store):
 
 
 def test_coverage_missed_break_and_balance_reports(store, seeder):
-    s = seeder
-    alpha, beta = queue(s, "Alpha Rd"), queue(s, "Beta Rd")
-    ada = agent(s, store, "Ada Rd")
-    ben = agent(s, store, "Ben Rd")
-    cy = agent(s, store, "Cy Rd", stage="training")
-    agent(s, store, "Dee Rd", stage="applicant")  # excluded from the balance
-    shift(s, store, ada, alpha, "2026-04-06", "08:00", "16:00", breaks=30)
-    shift(s, store, ben, alpha, "2026-04-06", "08:00", "12:00", 15, ("in_progress",))
-    shift(s, store, cy, alpha, "2026-04-06", "12:00", "16:00", 60, ("in_progress", "completed"))
-    shift(s, store, ada, beta, "2026-04-06", "17:00", "21:00", breaks=30)
-    shift(s, store, ben, alpha, "2026-04-07", "08:00", "16:00", 45, ("in_progress", "completed"))
-    shift(s, store, ada, alpha, "2026-04-07", "08:00", "10:00", 10, ("missed",))
-    shift(s, store, cy, alpha, "2026-04-07", "08:00", "09:00", 5, ("cancelled",))
-    shift(s, store, ada, beta, "2026-04-07", "08:00", "12:00", 20, ("in_progress", "completed"))
-    shift(s, store, ben, beta, "2026-04-07", "17:00", "21:00", 20, ("missed",))
-    shift(s, store, cy, beta, "2026-04-07", "08:00", "12:00", 90, ("missed",))
-    early = pattern(s, store, "Early Rd", 30)
-    roster(s, store, ada, early, "2026-04-06", alpha, ("published",))
-    roster(s, store, ben, early, "2026-04-06", alpha, ("published", "worked"))
-    roster(s, store, cy, early, "2026-04-06", alpha)  # planned: not rostered cover
-    roster(s, store, ada, early, "2026-04-07", beta, ("published",))
-    roster(s, store, ben, early, "2026-04-08", alpha, ("published",))
-    roster(s, store, cy, early, "2026-04-08", None, ("published",))  # no queue: ignored
+    alpha, beta = queue(seeder, "Alpha Rd"), queue(seeder, "Beta Rd")
+    ada = agent(seeder, store, "Ada Rd")
+    ben = agent(seeder, store, "Ben Rd")
+    cy = agent(seeder, store, "Cy Rd", stage="training")
+    agent(seeder, store, "Dee Rd", stage="applicant")  # excluded from the balance
+    shift(seeder, store, ada, alpha, "2026-04-06", "08:00", "16:00", breaks=30)
+    shift(seeder, store, ben, alpha, "2026-04-06", "08:00", "12:00", 15, ("in_progress",))
+    shift(
+        seeder, store, cy, alpha, "2026-04-06", "12:00", "16:00", 60, ("in_progress", "completed")
+    )
+    shift(seeder, store, ada, beta, "2026-04-06", "17:00", "21:00", breaks=30)
+    shift(
+        seeder, store, ben, alpha, "2026-04-07", "08:00", "16:00", 45, ("in_progress", "completed")
+    )
+    shift(seeder, store, ada, alpha, "2026-04-07", "08:00", "10:00", 10, ("missed",))
+    shift(seeder, store, cy, alpha, "2026-04-07", "08:00", "09:00", 5, ("cancelled",))
+    shift(
+        seeder, store, ada, beta, "2026-04-07", "08:00", "12:00", 20, ("in_progress", "completed")
+    )
+    shift(seeder, store, ben, beta, "2026-04-07", "17:00", "21:00", 20, ("missed",))
+    shift(seeder, store, cy, beta, "2026-04-07", "08:00", "12:00", 90, ("missed",))
+    early = pattern(seeder, store, "Early Rd", 30)
+    roster(seeder, store, ada, early, "2026-04-06", alpha, ("published",))
+    roster(seeder, store, ben, early, "2026-04-06", alpha, ("published", "worked"))
+    roster(seeder, store, cy, early, "2026-04-06", alpha)  # planned: not rostered cover
+    roster(seeder, store, ada, early, "2026-04-07", beta, ("published",))
+    roster(seeder, store, ben, early, "2026-04-08", alpha, ("published",))
+    roster(seeder, store, cy, early, "2026-04-08", None, ("published",))  # no queue: ignored
 
     coverage = result_of(store, "queue_day_coverage")
     assert coverage["alerts"] == 0
@@ -229,14 +234,23 @@ def test_coverage_missed_break_and_balance_reports(store, seeder):
         ("Ben Rd", 2, 720, 60, 660, 833, 3000),
     ]
 
-    overtime(s, store, ada, "2026-04-06", 4, path=("approved",))
-    overtime(s, store, ben, "2026-04-07", 2, path=("approved", "rejected", "worked"))
-    overtime(s, store, cy, "2026-04-07", 9)  # requested: excluded
-    leave(s, store, ada, "annual", "2026-05-04", "2026-05-05", 2, ("approved",))
-    leave(s, store, ben, "annual", "2026-05-04", "2026-05-04", 1, ("approved", "rejected", "taken"))
-    absence(s, store, ada, "2026-03-02", "sick")
-    absence(s, store, cy, "2026-03-02", "sick")
-    absence(s, store, cy, "2026-03-09", "emergency")
+    overtime(seeder, store, ada, "2026-04-06", 4, path=("approved",))
+    overtime(seeder, store, ben, "2026-04-07", 2, path=("approved", "rejected", "worked"))
+    overtime(seeder, store, cy, "2026-04-07", 9)  # requested: excluded
+    leave(seeder, store, ada, "annual", "2026-05-04", "2026-05-05", 2, ("approved",))
+    leave(
+        seeder,
+        store,
+        ben,
+        "annual",
+        "2026-05-04",
+        "2026-05-04",
+        1,
+        ("approved", "rejected", "taken"),
+    )
+    absence(seeder, store, ada, "2026-03-02", "sick")
+    absence(seeder, store, cy, "2026-03-02", "sick")
+    absence(seeder, store, cy, "2026-03-09", "emergency")
     balance = result_of(store, "agent_hours_balance")
     assert balance["alerts"] == 0
     keys = (
@@ -254,19 +268,18 @@ def test_coverage_missed_break_and_balance_reports(store, seeder):
 
 
 def test_overtime_concentration_and_premium_reports(store, seeder):
-    s = seeder
-    ada, ben, cy, dee = (agent(s, store, n) for n in ("Ada Ot", "Ben Ot", "Cy Ot", "Dee Ot"))
-    north = join_team(s, ada, "North Ot")
-    s.seed("team_member", team=north["id"], agent=ben["id"])
-    join_team(s, cy, "South Ot")  # Dee has no team: outside the team denominator
-    overtime(s, store, ada, "2026-03-02", 10, rate=100, path=("approved",))
-    overtime(s, store, ada, "2026-03-03", 6, rate=100, path=("approved",))
-    overtime(s, store, ada, "2026-03-04", 16)  # requested: excluded
-    overtime(s, store, ada, "2026-03-05", 4, path=("rejected",))  # excluded
-    overtime(s, store, ben, "2026-03-02", 8, rate=25, path=("approved", "rejected", "worked"))
-    overtime(s, store, ben, "2026-03-03", 2, rate=50, path=("approved",))
-    overtime(s, store, cy, "2026-03-02", 4, rate=75, path=("approved",))
-    overtime(s, store, dee, "2026-03-02", 2, rate=10, path=("approved",))
+    ada, ben, cy, dee = (agent(seeder, store, n) for n in ("Ada Ot", "Ben Ot", "Cy Ot", "Dee Ot"))
+    north = join_team(seeder, ada, "North Ot")
+    seeder.seed("team_member", team=north["id"], agent=ben["id"])
+    join_team(seeder, cy, "South Ot")  # Dee has no team: outside the team denominator
+    overtime(seeder, store, ada, "2026-03-02", 10, rate=100, path=("approved",))
+    overtime(seeder, store, ada, "2026-03-03", 6, rate=100, path=("approved",))
+    overtime(seeder, store, ada, "2026-03-04", 16)  # requested: excluded
+    overtime(seeder, store, ada, "2026-03-05", 4, path=("rejected",))  # excluded
+    overtime(seeder, store, ben, "2026-03-02", 8, rate=25, path=("approved", "rejected", "worked"))
+    overtime(seeder, store, ben, "2026-03-03", 2, rate=50, path=("approved",))
+    overtime(seeder, store, cy, "2026-03-02", 4, rate=75, path=("approved",))
+    overtime(seeder, store, dee, "2026-03-02", 2, rate=10, path=("approved",))
 
     by_agent = result_of(store, "overtime_concentration_by_agent")
     assert by_agent["alerts"] == 2  # Ada 50% and Ben 31.25% exceed a quarter
@@ -297,20 +310,19 @@ def test_overtime_concentration_and_premium_reports(store, seeder):
 
 
 def test_leave_overlap_reports(store, seeder):
-    s = seeder
     ada, ben, cy, dee, eve = (
-        agent(s, store, n) for n in ("Ada Lo", "Ben Lo", "Cy Lo", "Dee Lo", "Eve Lo")
+        agent(seeder, store, n) for n in ("Ada Lo", "Ben Lo", "Cy Lo", "Dee Lo", "Eve Lo")
     )
-    north = join_team(s, ada, "North Lo")
+    north = join_team(seeder, ada, "North Lo")
     for who in (ben, cy):
-        s.seed("team_member", team=north["id"], agent=who["id"])
-    join_team(s, dee, "South Lo")
-    leave(s, store, ada, "annual", "2026-05-04", "2026-05-08", 5, ("approved",))
-    leave(s, store, ben, "sick", "2026-05-06", "2026-05-10", 5, ("approved",))
-    leave(s, store, cy, "annual", "2026-05-08", "2026-05-12", 5, ("approved",))
-    leave(s, store, dee, "annual", "2026-05-07", "2026-05-09", 3, ("approved",))
-    leave(s, store, eve, "annual", "2026-05-04", "2026-05-12", 9)  # requested: excluded
-    leave(s, store, ada, "parental", "2026-05-04", "2026-05-12", 9, ("rejected",))
+        seeder.seed("team_member", team=north["id"], agent=who["id"])
+    join_team(seeder, dee, "South Lo")
+    leave(seeder, store, ada, "annual", "2026-05-04", "2026-05-08", 5, ("approved",))
+    leave(seeder, store, ben, "sick", "2026-05-06", "2026-05-10", 5, ("approved",))
+    leave(seeder, store, cy, "annual", "2026-05-08", "2026-05-12", 5, ("approved",))
+    leave(seeder, store, dee, "annual", "2026-05-07", "2026-05-09", 3, ("approved",))
+    leave(seeder, store, eve, "annual", "2026-05-04", "2026-05-12", 9)  # requested: excluded
+    leave(seeder, store, ada, "parental", "2026-05-04", "2026-05-12", 9, ("rejected",))
 
     pairs = result_of(store, "leave_overlap_pairs")
     assert pairs["alerts"] == 3  # the three 3-day overlaps exceed two days
@@ -336,14 +348,13 @@ def test_leave_overlap_reports(store, seeder):
 
 
 def test_absence_pattern_reports(store, seeder):
-    s = seeder
-    ada, ben = agent(s, store, "Ada Ab"), agent(s, store, "Ben Ab")
-    absence(s, store, ada, "2026-04-06", "sick", "2026-04-07", ("verified",))
-    absence(s, store, ada, "2026-04-13", "sick", "2026-04-13")
-    absence(s, store, ada, "2026-04-20", "emergency", "2026-04-19", ("verified", "closed"))
-    absence(s, store, ada, "2026-04-21", "unauthorised", None, ("verified",))
-    absence(s, store, ben, "2026-04-06", "sick", "2026-04-06", ("verified",))
-    absence(s, store, ben, "2026-04-08", "other", "2026-04-10")
+    ada, ben = agent(seeder, store, "Ada Ab"), agent(seeder, store, "Ben Ab")
+    absence(seeder, store, ada, "2026-04-06", "sick", "2026-04-07", ("verified",))
+    absence(seeder, store, ada, "2026-04-13", "sick", "2026-04-13")
+    absence(seeder, store, ada, "2026-04-20", "emergency", "2026-04-19", ("verified", "closed"))
+    absence(seeder, store, ada, "2026-04-21", "unauthorised", None, ("verified",))
+    absence(seeder, store, ben, "2026-04-06", "sick", "2026-04-06", ("verified",))
+    absence(seeder, store, ben, "2026-04-08", "other", "2026-04-10")
 
     pattern_rows = result_of(store, "absence_pattern_by_agent")
     assert pattern_rows["alerts"] == 1
@@ -371,23 +382,22 @@ def test_absence_pattern_reports(store, seeder):
 
 
 def test_roster_backlog_and_outcome_reports(store, seeder):
-    s = seeder
-    alpha, beta = queue(s, "Alpha Ro"), queue(s, "Beta Ro")
-    ada, ben, cy, dee = (agent(s, store, n) for n in ("Ada Ro", "Ben Ro", "Cy Ro", "Dee Ro"))
-    early = pattern(s, store, "Early Ro", 30)
-    late = pattern(s, store, "Late Ro", 45)
-    old = pattern(s, store, "Old Ro", 15, stage="retired")
-    pattern(s, store, "Unused Ro", 20, stage="draft")
-    roster(s, store, ada, early, "2026-04-06", alpha, ("published", "worked"))
-    roster(s, store, ben, early, "2026-04-07", alpha, ("published", "worked", "absent"))
-    roster(s, store, cy, early, "2026-04-08", alpha, ("published",))
-    roster(s, store, dee, early, "2026-04-09", beta)
-    roster(s, store, ada, late, "2026-04-07", beta, ("published", "worked"))
-    roster(s, store, ben, late, "2026-04-08", beta, ("published", "worked"))
-    roster(s, store, cy, late, "2026-04-09", alpha, ("cancelled",))
-    roster(s, store, dee, late, "2026-04-10", alpha)
-    roster(s, store, ada, old, "2026-04-08", None, ("published", "worked", "absent"))
-    roster(s, store, ben, old, "2026-04-09", None, ("published", "worked", "absent"))
+    alpha, beta = queue(seeder, "Alpha Ro"), queue(seeder, "Beta Ro")
+    ada, ben, cy, dee = (agent(seeder, store, n) for n in ("Ada Ro", "Ben Ro", "Cy Ro", "Dee Ro"))
+    early = pattern(seeder, store, "Early Ro", 30)
+    late = pattern(seeder, store, "Late Ro", 45)
+    old = pattern(seeder, store, "Old Ro", 15, stage="retired")
+    pattern(seeder, store, "Unused Ro", 20, stage="draft")
+    roster(seeder, store, ada, early, "2026-04-06", alpha, ("published", "worked"))
+    roster(seeder, store, ben, early, "2026-04-07", alpha, ("published", "worked", "absent"))
+    roster(seeder, store, cy, early, "2026-04-08", alpha, ("published",))
+    roster(seeder, store, dee, early, "2026-04-09", beta)
+    roster(seeder, store, ada, late, "2026-04-07", beta, ("published", "worked"))
+    roster(seeder, store, ben, late, "2026-04-08", beta, ("published", "worked"))
+    roster(seeder, store, cy, late, "2026-04-09", alpha, ("cancelled",))
+    roster(seeder, store, dee, late, "2026-04-10", alpha)
+    roster(seeder, store, ada, old, "2026-04-08", None, ("published", "worked", "absent"))
+    roster(seeder, store, ben, old, "2026-04-09", None, ("published", "worked", "absent"))
 
     backlog = result_of(store, "roster_publication_backlog_by_queue")
     assert backlog["alerts"] == 2
@@ -412,36 +422,44 @@ def test_roster_backlog_and_outcome_reports(store, seeder):
 # --- Swaps and holiday staffing ----------------------------------------------
 
 
-def swap(s, store, record, requester, cover, path=()):
-    seeded = s.seed("shift_swap", shift=record["id"], requester=requester["id"], cover=cover["id"])
+def swap(seeder, store, record, requester, cover, path=()):
+    seeded = seeder.seed(
+        "shift_swap", shift=record["id"], requester=requester["id"], cover=cover["id"]
+    )
     return walk(store, "shift_swap", seeded, *path)
 
 
 def test_swap_and_holiday_staffing_reports(store, seeder):
-    s = seeder
-    where = queue(s, "Alpha Sw")
-    ada, ben, cy = (agent(s, store, n) for n in ("Ada Sw", "Ben Sw", "Cy Sw"))
+    where = queue(seeder, "Alpha Sw")
+    ada, ben, cy = (agent(seeder, store, n) for n in ("Ada Sw", "Ben Sw", "Cy Sw"))
     done = ("approved", "completed")
     for day, path in (("2026-04-06", done), ("2026-04-07", done), ("2026-04-08", ())):
-        swap(s, store, shift(s, store, ada, where, day, "08:00", "16:00"), ada, ben, path)
-    swap(s, store, shift(s, store, ada, where, "2026-04-09", "08:00", "16:00"), ada, cy)
+        swap(seeder, store, shift(seeder, store, ada, where, day, "08:00", "16:00"), ada, ben, path)
+    swap(seeder, store, shift(seeder, store, ada, where, "2026-04-09", "08:00", "16:00"), ada, cy)
     swap(
-        s,
+        seeder,
         store,
-        shift(s, store, ada, where, "2026-04-12", "08:00", "16:00"),
+        shift(seeder, store, ada, where, "2026-04-12", "08:00", "16:00"),
         ada,
         cy,
         ("approved",),
     )
     swap(
-        s,
+        seeder,
         store,
-        shift(s, store, ben, where, "2026-04-10", "08:00", "16:00"),
+        shift(seeder, store, ben, where, "2026-04-10", "08:00", "16:00"),
         ben,
         cy,
         ("approved",),
     )
-    swap(s, store, shift(s, store, cy, where, "2026-04-11", "08:00", "16:00"), cy, ben, done)
+    swap(
+        seeder,
+        store,
+        shift(seeder, store, cy, where, "2026-04-11", "08:00", "16:00"),
+        cy,
+        ben,
+        done,
+    )
 
     by_requester = result_of(store, "swap_completion_by_requester")
     assert by_requester["alerts"] == 1  # Ada has three open swaps
@@ -456,18 +474,20 @@ def test_swap_and_holiday_staffing_reports(store, seeder):
     keys = "cover covers completed rejected open_covers requesters"
     assert table(cover_load, keys) == [("Ben Sw", 4, 3, 0, 1, 2), ("Cy Sw", 3, 0, 0, 3, 2)]
 
-    early = pattern(s, store, "Early Sw", 30)
-    roster(s, store, ada, early, "2026-04-06", where, ("published",))
-    roster(s, store, ben, early, "2026-04-06", where, ("published", "worked"))
-    roster(s, store, cy, early, "2026-04-20", where, ("published",))
-    shift(s, store, ben, where, "2026-04-06", "08:00", "12:00")
-    shift(s, store, cy, where, "2026-04-06", "12:00", "16:00", 30, ("cancelled",))
-    shift(s, store, ada, where, "2026-04-20", "08:00", "16:00", 30, ("in_progress", "completed"))
-    shift(s, store, ben, where, "2026-04-20", "08:00", "12:00", 30, ("missed",))
-    founders = s.seed("holiday", name="Founders Sw", holiday_date="2026-04-06", paid=True)
+    early = pattern(seeder, store, "Early Sw", 30)
+    roster(seeder, store, ada, early, "2026-04-06", where, ("published",))
+    roster(seeder, store, ben, early, "2026-04-06", where, ("published", "worked"))
+    roster(seeder, store, cy, early, "2026-04-20", where, ("published",))
+    shift(seeder, store, ben, where, "2026-04-06", "08:00", "12:00")
+    shift(seeder, store, cy, where, "2026-04-06", "12:00", "16:00", 30, ("cancelled",))
+    shift(
+        seeder, store, ada, where, "2026-04-20", "08:00", "16:00", 30, ("in_progress", "completed")
+    )
+    shift(seeder, store, ben, where, "2026-04-20", "08:00", "12:00", 30, ("missed",))
+    founders = seeder.seed("holiday", name="Founders Sw", holiday_date="2026-04-06", paid=True)
     move(store, "holiday", founders, "observed")
-    s.seed("holiday", name="Quiet Sw", holiday_date="2026-04-13", paid=False)
-    s.seed("holiday", name="Busy Sw", holiday_date="2026-04-20", paid=True)
+    seeder.seed("holiday", name="Quiet Sw", holiday_date="2026-04-13", paid=False)
+    seeder.seed("holiday", name="Busy Sw", holiday_date="2026-04-20", paid=True)
 
     staffing = result_of(store, "holiday_staffing")
     assert staffing["alerts"] == 1
@@ -484,13 +504,12 @@ def test_swap_and_holiday_staffing_reports(store, seeder):
 
 
 def test_cancel_shift_with_cover_action_and_refusals(store, seeder):
-    s = seeder
-    where = queue(s, "Cover Q")
+    where = queue(seeder, "Cover Q")
     ada, ben, dee, eve, fay = (
-        agent(s, store, n) for n in ("Ada Cv", "Ben Cv", "Dee Cv", "Eve Cv", "Fay Cv")
+        agent(seeder, store, n) for n in ("Ada Cv", "Ben Cv", "Dee Cv", "Eve Cv", "Fay Cv")
     )
-    cy = agent(s, store, "Cy Cv", stage="applicant")
-    main = shift(s, store, ada, where, "2026-06-01", "08:00", "16:00", breaks=45)
+    cy = agent(seeder, store, "Cy Cv", stage="applicant")
+    main = shift(seeder, store, ada, where, "2026-06-01", "08:00", "16:00", breaks=45)
     result = act(
         store,
         "cancel_shift_with_cover",
@@ -514,14 +533,14 @@ def test_cancel_shift_with_cover_action_and_refusals(store, seeder):
     cancelled = records.get_record(store, "shift", main["code"])
     assert cancelled["status"] == "cancelled" and "family emergency" in cancelled["notes"]
 
-    plain = shift(s, store, ada, where, "2026-06-02", "08:00", "16:00")
-    shift(s, store, dee, where, "2026-06-03", "08:00", "16:00")
-    clash = shift(s, store, ada, where, "2026-06-03", "08:00", "16:00")
-    leave(s, store, eve, "annual", "2026-06-04", "2026-06-05", 2, ("approved",))
-    on_leave = shift(s, store, ada, where, "2026-06-04", "08:00", "16:00")
-    absence(s, store, fay, "2026-06-05", "sick")
-    absent = shift(s, store, ada, where, "2026-06-05", "08:00", "16:00")
-    gone = shift(s, store, ada, where, "2026-06-06", "08:00", "16:00", 30, ("cancelled",))
+    plain = shift(seeder, store, ada, where, "2026-06-02", "08:00", "16:00")
+    shift(seeder, store, dee, where, "2026-06-03", "08:00", "16:00")
+    clash = shift(seeder, store, ada, where, "2026-06-03", "08:00", "16:00")
+    leave(seeder, store, eve, "annual", "2026-06-04", "2026-06-05", 2, ("approved",))
+    on_leave = shift(seeder, store, ada, where, "2026-06-04", "08:00", "16:00")
+    absence(seeder, store, fay, "2026-06-05", "sick")
+    absent = shift(seeder, store, ada, where, "2026-06-05", "08:00", "16:00")
+    gone = shift(seeder, store, ada, where, "2026-06-06", "08:00", "16:00", 30, ("cancelled",))
     before = count_rows(store, "shift")
     cases = [
         ("cover_is_owner", plain, ada),
@@ -547,14 +566,13 @@ def test_cancel_shift_with_cover_action_and_refusals(store, seeder):
 
 
 def test_approve_leave_with_balance_action_and_refusals(store, seeder):
-    s = seeder
-    where = queue(s, "Balance Q")
-    ada = agent(s, store, "Ada Ba")
-    leave(s, store, ada, "annual", "2026-05-04", "2026-05-13", 10, ("approved",))
-    leave(s, store, ada, "sick", "2026-05-18", "2026-05-20", 3, ("approved",))
-    wanted = leave(s, store, ada, "annual", "2026-06-01", "2026-06-05", 5)
+    where = queue(seeder, "Balance Q")
+    ada = agent(seeder, store, "Ada Ba")
+    leave(seeder, store, ada, "annual", "2026-05-04", "2026-05-13", 10, ("approved",))
+    leave(seeder, store, ada, "sick", "2026-05-18", "2026-05-20", 3, ("approved",))
+    wanted = leave(seeder, store, ada, "annual", "2026-06-01", "2026-06-05", 5)
     for day in ("2026-06-01", "2026-06-03", "2026-06-08"):
-        shift(s, store, ada, where, day, "08:00", "16:00")
+        shift(seeder, store, ada, where, day, "08:00", "16:00")
     refused(
         "leave_allowance_exceeded",
         act,
@@ -564,7 +582,7 @@ def test_approve_leave_with_balance_action_and_refusals(store, seeder):
         allowance_days=14,
     )  # 10 used + 5 wanted > 14
     assert status_of(store, "leave_request", wanted["code"]) == "requested"
-    overlap = leave(s, store, ada, "unpaid", "2026-05-12", "2026-05-14", 3)
+    overlap = leave(seeder, store, ada, "unpaid", "2026-05-12", "2026-05-14", 3)
     refused(
         "leave_overlap",
         act,
@@ -603,14 +621,13 @@ def test_approve_leave_with_balance_action_and_refusals(store, seeder):
 
 
 def test_complete_swap_action_and_refusals(store, seeder):
-    s = seeder
-    where = queue(s, "Complete Swap Q")
+    where = queue(seeder, "Complete Swap Q")
     ada, ben, cy, eve, fay = (
-        agent(s, store, n) for n in ("Ada Cs", "Ben Cs", "Cy Cs", "Eve Cs", "Fay Cs")
+        agent(seeder, store, n) for n in ("Ada Cs", "Ben Cs", "Cy Cs", "Eve Cs", "Fay Cs")
     )
-    dee = agent(s, store, "Dee Cs", stage="applicant")
-    main_shift = shift(s, store, ada, where, "2026-06-01", "08:00", "16:00")
-    main = swap(s, store, main_shift, ada, ben)
+    dee = agent(seeder, store, "Dee Cs", stage="applicant")
+    main_shift = shift(seeder, store, ada, where, "2026-06-01", "08:00", "16:00")
+    main = swap(seeder, store, main_shift, ada, ben)
     result = act(store, "complete_swap", swap=main["code"])
     assert result == {
         "swap": main["code"],
@@ -621,27 +638,29 @@ def test_complete_swap_action_and_refusals(store, seeder):
     assert records.get_record(store, "shift", main_shift["code"])["agent"] == ben["id"]
     assert status_of(store, "shift_swap", main["code"]) == "completed"
     refused("swap_not_open", act, store, "complete_swap", swap=main["code"])
-    approved_shift = shift(s, store, ada, where, "2026-06-02", "08:00", "16:00")
-    approved = swap(s, store, approved_shift, ada, ben, ("approved",))
+    approved_shift = shift(seeder, store, ada, where, "2026-06-02", "08:00", "16:00")
+    approved = swap(seeder, store, approved_shift, ada, ben, ("approved",))
     assert act(store, "complete_swap", swap=approved["code"])["cover"] == ben["code"]
     assert status_of(store, "shift_swap", approved["code"]) == "completed"
 
-    stale_shift = shift(s, store, ada, where, "2026-06-03", "08:00", "16:00")
-    stale = swap(s, store, stale_shift, ada, ben)
+    stale_shift = shift(seeder, store, ada, where, "2026-06-03", "08:00", "16:00")
+    stale = swap(seeder, store, stale_shift, ada, ben)
     records.update_record(store, "shift", stale_shift["code"], {"agent": cy["id"]}, ACTOR)
-    gone_shift = shift(s, store, ada, where, "2026-06-04", "08:00", "16:00", 30, ("cancelled",))
-    gone = swap(s, store, gone_shift, ada, ben)
-    inactive_shift = shift(s, store, ada, where, "2026-06-05", "08:00", "16:00")
-    inactive = swap(s, store, inactive_shift, ada, dee)
-    shift(s, store, ben, where, "2026-06-06", "08:00", "16:00")
-    clash_shift = shift(s, store, ada, where, "2026-06-06", "08:00", "16:00")
-    clash = swap(s, store, clash_shift, ada, ben)
-    leave(s, store, eve, "annual", "2026-06-07", "2026-06-07", 1, ("approved",))
-    leave_shift = shift(s, store, ada, where, "2026-06-07", "08:00", "16:00")
-    on_leave = swap(s, store, leave_shift, ada, eve)
-    absence(s, store, fay, "2026-06-08", "emergency")
-    absent_shift = shift(s, store, ada, where, "2026-06-08", "08:00", "16:00")
-    absent = swap(s, store, absent_shift, ada, fay)
+    gone_shift = shift(
+        seeder, store, ada, where, "2026-06-04", "08:00", "16:00", 30, ("cancelled",)
+    )
+    gone = swap(seeder, store, gone_shift, ada, ben)
+    inactive_shift = shift(seeder, store, ada, where, "2026-06-05", "08:00", "16:00")
+    inactive = swap(seeder, store, inactive_shift, ada, dee)
+    shift(seeder, store, ben, where, "2026-06-06", "08:00", "16:00")
+    clash_shift = shift(seeder, store, ada, where, "2026-06-06", "08:00", "16:00")
+    clash = swap(seeder, store, clash_shift, ada, ben)
+    leave(seeder, store, eve, "annual", "2026-06-07", "2026-06-07", 1, ("approved",))
+    leave_shift = shift(seeder, store, ada, where, "2026-06-07", "08:00", "16:00")
+    on_leave = swap(seeder, store, leave_shift, ada, eve)
+    absence(seeder, store, fay, "2026-06-08", "emergency")
+    absent_shift = shift(seeder, store, ada, where, "2026-06-08", "08:00", "16:00")
+    absent = swap(seeder, store, absent_shift, ada, fay)
     cases = [
         ("swap_stale", stale, stale_shift, cy["id"]),
         ("swap_shift_not_scheduled", gone, gone_shift, ada["id"]),
@@ -657,15 +676,14 @@ def test_complete_swap_action_and_refusals(store, seeder):
 
 
 def test_mark_roster_worked_action_and_refusals(store, seeder):
-    s = seeder
-    where, other = queue(s, "Worked Q"), queue(s, "Other Worked Q")
-    ada, ben, cy, dee = (agent(s, store, n) for n in ("Ada Wk", "Ben Wk", "Cy Wk", "Dee Wk"))
-    early = pattern(s, store, "Early Wk", 30)
-    draft = pattern(s, store, "Draft Wk", 30, stage="draft")
-    first = roster(s, store, ada, early, "2026-06-01", where, ("published",))
-    second = roster(s, store, ben, early, "2026-06-01", where, ("published",))
-    elsewhere = roster(s, store, cy, early, "2026-06-01", other)
-    tomorrow = roster(s, store, dee, early, "2026-06-02", where, ("published",))
+    where, other = queue(seeder, "Worked Q"), queue(seeder, "Other Worked Q")
+    ada, ben, cy, dee = (agent(seeder, store, n) for n in ("Ada Wk", "Ben Wk", "Cy Wk", "Dee Wk"))
+    early = pattern(seeder, store, "Early Wk", 30)
+    draft = pattern(seeder, store, "Draft Wk", 30, stage="draft")
+    first = roster(seeder, store, ada, early, "2026-06-01", where, ("published",))
+    second = roster(seeder, store, ben, early, "2026-06-01", where, ("published",))
+    elsewhere = roster(seeder, store, cy, early, "2026-06-01", other)
+    tomorrow = roster(seeder, store, dee, early, "2026-06-02", where, ("published",))
     result = act(store, "mark_roster_worked", work_date="2026-06-01", queue=where["code"])
     assert result == {
         "work_date": "2026-06-01",
@@ -686,8 +704,8 @@ def test_mark_roster_worked_action_and_refusals(store, seeder):
         queue=where["code"],
     )
 
-    published = roster(s, store, ada, early, "2026-06-03", where, ("published",))
-    roster(s, store, ben, early, "2026-06-03", where)
+    published = roster(seeder, store, ada, early, "2026-06-03", where, ("published",))
+    roster(seeder, store, ben, early, "2026-06-03", where)
     refused(
         "roster_unpublished_entries",
         act,
@@ -705,8 +723,8 @@ def test_mark_roster_worked_action_and_refusals(store, seeder):
         work_date="2026-06-04",
         queue=where["code"],
     )
-    absence(s, store, cy, "2026-06-05", "sick")
-    absent = roster(s, store, cy, early, "2026-06-05", where, ("published",))
+    absence(seeder, store, cy, "2026-06-05", "sick")
+    absent = roster(seeder, store, cy, early, "2026-06-05", where, ("published",))
     refused(
         "roster_agent_absent",
         act,
@@ -716,7 +734,7 @@ def test_mark_roster_worked_action_and_refusals(store, seeder):
         queue=where["code"],
     )
     assert status_of(store, "roster_entry", absent["code"]) == "published"
-    drafted = roster(s, store, dee, draft, "2026-06-06", where, ("published",))
+    drafted = roster(seeder, store, dee, draft, "2026-06-06", where, ("published",))
     refused(
         "roster_pattern_not_active",
         act,
@@ -729,13 +747,12 @@ def test_mark_roster_worked_action_and_refusals(store, seeder):
 
 
 def test_reject_overtime_over_cap_action_and_refusals(store, seeder):
-    s = seeder
-    ada = agent(s, store, "Ada Cap")
-    overtime(s, store, ada, "2026-06-01", 10, path=("approved",))
-    overtime(s, store, ada, "2026-06-02", 6, path=("approved",))
-    overtime(s, store, ada, "2026-06-03", 4, path=("approved", "rejected", "worked"))
-    overtime(s, store, ada, "2026-07-01", 16, path=("approved",))  # other month
-    wanted = overtime(s, store, ada, "2026-06-10", 5)
+    ada = agent(seeder, store, "Ada Cap")
+    overtime(seeder, store, ada, "2026-06-01", 10, path=("approved",))
+    overtime(seeder, store, ada, "2026-06-02", 6, path=("approved",))
+    overtime(seeder, store, ada, "2026-06-03", 4, path=("approved", "rejected", "worked"))
+    overtime(seeder, store, ada, "2026-07-01", 16, path=("approved",))  # other month
+    wanted = overtime(seeder, store, ada, "2026-06-10", 5)
     result = act(
         store,
         "reject_overtime_over_cap",
@@ -752,7 +769,7 @@ def test_reject_overtime_over_cap_action_and_refusals(store, seeder):
     }
     rejected = records.get_record(store, "overtime_request", wanted["code"])
     assert rejected["status"] == "rejected" and "monthly cap reached" in rejected["notes"]
-    fits = overtime(s, store, ada, "2026-06-11", 4)  # 20 + 4 reaches, not breaches, 24
+    fits = overtime(seeder, store, ada, "2026-06-11", 4)  # 20 + 4 reaches, not breaches, 24
     refused(
         "overtime_within_cap",
         act,
