@@ -166,3 +166,7 @@ def walk_record(store: Store, entity: str, record: dict[str, Any], *targets: str
 
 def named_agent(seeder: Seeder, name: str) -> dict[str, Any]:
     return seeder.seed("agent", name=name, email=f"{name}@example.test", employee_no=name)
+
+
+def named_queue(seeder: Seeder, name: str) -> dict[str, Any]:
+    return seeder.seed("queue", name=name)
