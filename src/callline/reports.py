@@ -8,6 +8,7 @@ from callline import (
     reports_campaigns,
     reports_clients,
     reports_compliance,
+    reports_compliance_desk,
     reports_facilities,
     reports_finance,
     reports_interactions,
@@ -56,6 +57,7 @@ _MODULES = (
     reports_campaign_yield,
     reports_workforce_desk,
     reports_workforce_service,
+    reports_compliance_desk,
 )
 
 __all__ = ["REPORTS", "ReportSpec", "report_or_fail", "run_report"]
