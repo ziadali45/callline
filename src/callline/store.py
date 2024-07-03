@@ -91,10 +91,8 @@ class Store:
             if index <= current:
                 continue
             with self.write():
-                for statement in _migration_sql(name).split(";\n"):
-                    cleaned = statement.strip()
-                    if cleaned:
-                        self.conn.execute(cleaned)
+                for statement in _statements(_migration_sql(name)):
+                    self.conn.execute(statement)
                 self.conn.execute(
                     "INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', ?)",
                     (str(index),),
@@ -167,3 +165,18 @@ class Store:
 
     def close(self) -> None:
         self.conn.close()
+
+
+def _statements(sql: str) -> list[str]:
+    """Split migration SQL on complete statements, not literal separators."""
+    statements: list[str] = []
+    buffer = ""
+    for line in sql.splitlines(keepends=True):
+        buffer += line
+        if sqlite3.complete_statement(buffer):
+            if buffer.strip():
+                statements.append(buffer.strip())
+            buffer = ""
+    if buffer.strip():
+        statements.append(buffer.strip())
+    return statements

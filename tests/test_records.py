@@ -79,3 +79,11 @@ def test_status_in_update_values_refused(store, seeder):
         records.update_record(store, "client", client["code"], {"status": "active"}, ACTOR)
     assert caught.value.code == "unknown_field"
     assert records.get_record(store, "client", client["code"])["status"] == "prospect"
+
+
+def test_numeric_code_wins_over_id(store, seeder):
+    first = seeder.seed("client")
+    numeric = records.create_record(
+        store, "client", seeder.values("client", {"name": "Numeric"}), ACTOR, code=str(first["id"])
+    )
+    assert records.get_record(store, "client", str(first["id"]))["code"] == numeric["code"]
