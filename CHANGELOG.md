@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+- Second-order desk reports and guarded actions for interactions,
+  scheduling, quality, campaigns, telephony, workforce, and
+  compliance (ageing bands, breach risk,
+  overlap and exhaustion guards), with exact-figure scenario tests.
+- Catalogue now declares 243 reports and 69 actions (754 leaves).
+- Typed boundary errors: status in update values refused, database
+  permission and sqlite failures surface as typed environment errors.
 
 ## 0.1.0
 

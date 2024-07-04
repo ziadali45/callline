@@ -3,26 +3,13 @@
 import pytest
 
 from callline import analytics, records
-from callline.actions import run_action
 from callline.errors import CalllineError
 from callline.reports import REPORTS
 from callline.reports_engine import run_report
 from callline.store import Store
-from harness import ACTOR, Seeder, run_json
-
-
-def act(store, name, **params):
-    return run_action(store, name, params, ACTOR)["result"]
-
-
-def move(store, entity, record, target):
-    return records.transition_record(store, entity, record["code"], target, ACTOR)
-
-
-def walk(store, entity, record, *targets):
-    for target in targets:
-        record = move(store, entity, record, target)
-    return record
+from harness import ACTOR, Seeder, act, run_json
+from harness import move_record as move
+from harness import walk_record as walk
 
 
 def rows(result):

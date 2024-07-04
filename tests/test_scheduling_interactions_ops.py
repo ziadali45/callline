@@ -5,7 +5,6 @@ refusals their stable error codes. Names are unique per scenario because
 several reports group by name. ``ts("04-06 08")`` is 2026-04-06T08:00 UTC.
 """
 
-
 import pytest
 
 from callline import records
@@ -37,42 +36,42 @@ def ts(short):
     return f"2026-{short[:5]}T{clock}+00:00"
 
 
-def agent(s, name):
+def agent(seeder, name):
     slug = name.lower().replace(" ", ".")
-    return s.seed("agent", name=name, email=f"{slug}@ops.test", employee_no=f"E-{slug}")
+    return seeder.seed("agent", name=name, email=f"{slug}@ops.test", employee_no=f"E-{slug}")
 
 
-def queue(s, name):
-    return s.seed("queue", name=name)
+def queue(seeder, name):
+    return seeder.seed("queue", name=name)
 
 
-def shift(s, who, where, start, end, breaks=30):
+def shift(seeder, who, where, start, end, breaks=30):
     fields = dict(agent=who["id"], queue=where["id"], starts_at=ts(start), ends_at=ts(end))
-    return s.seed("shift", planned_break_minutes=breaks, **fields)
+    return seeder.seed("shift", planned_break_minutes=breaks, **fields)
 
 
-def leave(s, who, kind, starts, ends, days):
+def leave(seeder, who, kind, starts, ends, days):
     fields = dict(agent=who["id"], kind=kind, starts_on=starts, ends_on=ends, days=days)
-    return s.seed("leave_request", **fields)
+    return seeder.seed("leave_request", **fields)
 
 
-def overtime(s, who, hours, work_date="2026-03-02"):
-    return s.seed("overtime_request", agent=who["id"], hours=hours, work_date=work_date)
+def overtime(seeder, who, hours, work_date="2026-03-02"):
+    return seeder.seed("overtime_request", agent=who["id"], hours=hours, work_date=work_date)
 
 
-def ticket(s, where, priority="normal", who=None, subject="printer jam"):
+def ticket(seeder, where, priority="normal", who=None, subject="printer jam"):
     extra = {"agent": who["id"]} if who else {}
-    return s.seed("ticket", queue=where["id"], priority=priority, subject=subject, **extra)
+    return seeder.seed("ticket", queue=where["id"], priority=priority, subject=subject, **extra)
 
 
-def call(s, where, talk=180, wait=20, wrap=30):
+def call(seeder, where, talk=180, wait=20, wrap=30):
     fields = dict(queue=where["id"], talk_seconds=talk, wait_seconds=wait, wrapup_seconds=wrap)
-    return s.seed("call", **fields)
+    return seeder.seed("call", **fields)
 
 
-def callback(s, where, phone, due, attempts):
+def callback(seeder, where, phone, due, attempts):
     fields = dict(queue=where["id"], phone_number=phone, due_at=ts(due), attempts=attempts)
-    return s.seed("callback", **fields)
+    return seeder.seed("callback", **fields)
 
 
 def upd(store, entity, code, **values):
@@ -86,28 +85,27 @@ def complete_call(store, record):
 
 # --- Scheduling reports
 def test_shift_absence_swap_and_missed_reports(store, seeder):
-    s = seeder
-    where = queue(s, "Status Q")
-    ada, ben = agent(s, "Ada St"), agent(s, "Ben St")
-    shift(s, ada, where, "04-06 08", "04-06 12")
-    shift(s, ada, where, "04-06 13", "04-06 17")
-    live = shift(s, ben, where, "04-06 08", "04-06 16")
+    where = queue(seeder, "Status Q")
+    ada, ben = agent(seeder, "Ada St"), agent(seeder, "Ben St")
+    shift(seeder, ada, where, "04-06 08", "04-06 12")
+    shift(seeder, ada, where, "04-06 13", "04-06 17")
+    live = shift(seeder, ben, where, "04-06 08", "04-06 16")
     move(store, "shift", live["code"], "in_progress")
-    done = shift(s, ben, where, "04-07 08", "04-07 16")
+    done = shift(seeder, ben, where, "04-07 08", "04-07 16")
     move(store, "shift", done["code"], "in_progress")
     move(store, "shift", done["code"], "completed")
     for day in ("08", "15", "16"):
-        gone = shift(s, ada, where, f"04-{day} 08", f"04-{day} 16")
+        gone = shift(seeder, ada, where, f"04-{day} 08", f"04-{day} 16")
         move(store, "shift", gone["code"], "missed")
-    one = shift(s, ben, where, "04-15 08", "04-15 16")
+    one = shift(seeder, ben, where, "04-15 08", "04-15 16")
     move(store, "shift", one["code"], "missed")
-    off = shift(s, ben, where, "04-09 08", "04-09 16")
+    off = shift(seeder, ben, where, "04-09 08", "04-09 16")
     move(store, "shift", off["code"], "cancelled")
-    first = shift(s, ada, where, "04-13 08", "04-13 16")
-    swap = s.seed("shift_swap", shift=first["id"], requester=ada["id"], cover=ben["id"])
+    first = shift(seeder, ada, where, "04-13 08", "04-13 16")
+    swap = seeder.seed("shift_swap", shift=first["id"], requester=ada["id"], cover=ben["id"])
     act(store, "approve_swap", swap=swap["code"])
-    second = shift(s, ada, where, "04-14 08", "04-14 16")
-    s.seed("shift_swap", shift=second["id"], requester=ada["id"], cover=ben["id"])
+    second = shift(seeder, ada, where, "04-14 08", "04-14 16")
+    seeder.seed("shift_swap", shift=second["id"], requester=ada["id"], cover=ben["id"])
     by_status = report(store, "shifts_by_status")
     expected = [("cancelled", 1), ("completed", 1), ("in_progress", 1)]
     assert pairs(by_status, "status", "shifts") == [*expected, ("missed", 4), ("scheduled", 4)]
@@ -118,28 +116,27 @@ def test_shift_absence_swap_and_missed_reports(store, seeder):
     assert missed["alerts"] == 1  # only 3 exceeds 2
     kinds = ["sick", "sick", "sick", "emergency", "emergency", "unauthorised"]
     for index, kind in enumerate(kinds):
-        s.seed("absence", agent=ada["id"], kind=kind, absence_date=f"2026-04-0{index + 1}")
+        seeder.seed("absence", agent=ada["id"], kind=kind, absence_date=f"2026-04-0{index + 1}")
     absence = report(store, "absence_by_kind")
     expected = [("sick", 3), ("emergency", 2), ("unauthorised", 1)]
     assert pairs(absence, "kind", "absences") == expected
 
 
 def test_leave_overtime_holiday_and_shift_hour_reports(store, seeder):
-    s = seeder
-    ada, ben, cy = (agent(s, n) for n in ("Ada Lv", "Ben Lv", "Cy Lv"))
-    north = s.seed("team", name="North Lv", max_size=10)
-    south = s.seed("team", name="South Lv", max_size=10)
+    ada, ben, cy = (agent(seeder, n) for n in ("Ada Lv", "Ben Lv", "Cy Lv"))
+    north = seeder.seed("team", name="North Lv", max_size=10)
+    south = seeder.seed("team", name="South Lv", max_size=10)
     for who, team in [(ada, north), (ben, north), (cy, south)]:
-        s.seed("team_member", team=team["id"], agent=who["id"])
+        seeder.seed("team_member", team=team["id"], agent=who["id"])
     approved = [
         (ada, "annual", "2026-05-01", "2026-05-12", 12),
         (ada, "annual", "2026-06-01", "2026-06-11", 11),
         (ben, "sick", "2026-05-04", "2026-05-08", 5),
     ]
     for who, kind, starts, ends, days in approved:
-        act(store, "approve_leave", leave=leave(s, who, kind, starts, ends, days)["code"])
-    leave(s, ben, "annual", "2026-07-01", "2026-07-10", 10)  # requested: excluded
-    rejected = leave(s, ada, "parental", "2026-08-01", "2026-08-20", 20)
+        act(store, "approve_leave", leave=leave(seeder, who, kind, starts, ends, days)["code"])
+    leave(seeder, ben, "annual", "2026-07-01", "2026-07-10", 10)  # requested: excluded
+    rejected = leave(seeder, ada, "parental", "2026-08-01", "2026-08-20", 20)
     act(store, "reject_leave", leave=rejected["code"], reason="peak season")
     by_kind = report(store, "leave_by_kind")
     assert pairs(by_kind, "kind", "requests", "days") == [("annual", 2, 23), ("sick", 1, 5)]
@@ -147,14 +144,14 @@ def test_leave_overtime_holiday_and_shift_hour_reports(store, seeder):
     assert pairs(by_agent, "agent", "days") == [("Ada Lv", 23), ("Ben Lv", 5)]
     assert by_agent["alerts"] == 1  # only Ada exceeds 20 days
     for hours, day in [(16, "2026-03-02"), (16, "2026-03-03"), (9, "2026-03-04")]:
-        act(store, "approve_overtime", request=overtime(s, ada, hours, day)["code"])
-    overtime(s, ada, 16, "2026-03-05")  # requested: excluded everywhere
-    act(store, "approve_overtime", request=overtime(s, cy, 11)["code"])
-    worked = overtime(s, ben, 7)
+        act(store, "approve_overtime", request=overtime(seeder, ada, hours, day)["code"])
+    overtime(seeder, ada, 16, "2026-03-05")  # requested: excluded everywhere
+    act(store, "approve_overtime", request=overtime(seeder, cy, 11)["code"])
+    worked = overtime(seeder, ben, 7)
     act(store, "approve_overtime", request=worked["code"])
     move(store, "overtime_request", worked["code"], "rejected")
     move(store, "overtime_request", worked["code"], "worked")
-    denied = overtime(s, ben, 6, "2026-03-03")
+    denied = overtime(seeder, ben, 6, "2026-03-03")
     move(store, "overtime_request", denied["code"], "rejected")
     by_agent = report(store, "overtime_by_agent")
     assert pairs(by_agent, "agent", "hours") == [("Ada Lv", 41), ("Cy Lv", 11), ("Ben Lv", 7)]
@@ -164,22 +161,22 @@ def test_leave_overtime_holiday_and_shift_hour_reports(store, seeder):
     holidays = [("Early", "2026-12-24", True), ("Boundary", "2026-12-25", True)]
     holidays += [("Boxing", "2026-12-26", False), ("New Year", "2027-01-01", True)]
     for name, day, paid in holidays:
-        s.seed("holiday", name=name, holiday_date=day, paid=paid)
+        seeder.seed("holiday", name=name, holiday_date=day, paid=paid)
     result = report(store, "holidays_upcoming", from_date="2026-12-25")
     expected = [("Boundary", "2026-12-25", 1), ("Boxing", "2026-12-26", 0)]
     expected += [("New Year", "2027-01-01", 1)]
     assert pairs(result, "name", "holiday_date", "paid") == expected
-    sales, support = queue(s, "Sales Sh"), queue(s, "Support Sh")
-    ada, ben, cy = (agent(s, n) for n in ("Ada Hr", "Ben Hr", "Cy Hr"))
-    shift(s, ada, sales, "04-20 08", "04-20 12", 20)
-    live = shift(s, ben, sales, "04-20 12", "04-20 16", 25)
+    sales, support = queue(seeder, "Sales Sh"), queue(seeder, "Support Sh")
+    ada, ben, cy = (agent(seeder, n) for n in ("Ada Hr", "Ben Hr", "Cy Hr"))
+    shift(seeder, ada, sales, "04-20 08", "04-20 12", 20)
+    live = shift(seeder, ben, sales, "04-20 12", "04-20 16", 25)
     move(store, "shift", live["code"], "in_progress")
-    done = shift(s, cy, support, "04-20 08", "04-20 16", 45)
+    done = shift(seeder, cy, support, "04-20 08", "04-20 16", 45)
     move(store, "shift", done["code"], "in_progress")
     move(store, "shift", done["code"], "completed")
-    gone = shift(s, ben, sales, "04-21 08", "04-21 16", 99)
+    gone = shift(seeder, ben, sales, "04-21 08", "04-21 16", 99)
     move(store, "shift", gone["code"], "missed")
-    off = shift(s, ada, support, "04-21 08", "04-21 16", 88)
+    off = shift(seeder, ada, support, "04-21 08", "04-21 16", 88)
     move(store, "shift", off["code"], "cancelled")
     hours = report(store, "shift_hours_by_queue")
     expected = [("Sales Sh", 2, 45), ("Support Sh", 1, 45)]
@@ -188,14 +185,13 @@ def test_leave_overtime_holiday_and_shift_hour_reports(store, seeder):
 
 # --- Interactions reports
 def test_call_reports_exact(store, seeder):
-    s = seeder
-    sales, support = queue(s, "Sales Ca"), queue(s, "Support Ca")
-    complete_call(store, call(s, sales, talk=200, wait=10, wrap=40))  # handle 240
-    complete_call(store, call(s, sales, talk=100, wait=30, wrap=20))  # handle 120
-    call(s, sales, talk=999, wait=999, wrap=999)  # queued
-    dropped = call(s, sales, talk=0, wait=95, wrap=0)
+    sales, support = queue(seeder, "Sales Ca"), queue(seeder, "Support Ca")
+    complete_call(store, call(seeder, sales, talk=200, wait=10, wrap=40))  # handle 240
+    complete_call(store, call(seeder, sales, talk=100, wait=30, wrap=20))  # handle 120
+    call(seeder, sales, talk=999, wait=999, wrap=999)  # queued
+    dropped = call(seeder, sales, talk=0, wait=95, wrap=0)
     move(store, "call", dropped["code"], "abandoned")
-    complete_call(store, call(s, support, talk=300, wait=15, wrap=60))  # handle 360
+    complete_call(store, call(seeder, support, talk=300, wait=15, wrap=60))  # handle 360
     by_queue = report(store, "calls_by_queue")
     expected = [("Sales Ca", "abandoned", 1), ("Sales Ca", "completed", 2)]
     expected += [("Sales Ca", "queued", 1), ("Support Ca", "completed", 1)]
@@ -213,19 +209,18 @@ def test_call_reports_exact(store, seeder):
 
 
 def test_ticket_callback_survey_and_escalation_reports(store, seeder):
-    s = seeder
-    where = queue(s, "Priority Q")
-    ada, ben = agent(s, "Ada Tk"), agent(s, "Ben Tk")
+    where = queue(seeder, "Priority Q")
+    ada, ben = agent(seeder, "Ada Tk"), agent(seeder, "Ben Tk")
     for index in range(21):
-        ticket(s, where, "normal", who=ada, subject=f"ada ticket {index}")
+        ticket(seeder, where, "normal", who=ada, subject=f"ada ticket {index}")
     for index in range(2):
-        ticket(s, where, "high", who=ben, subject=f"ben ticket {index}")
+        ticket(seeder, where, "high", who=ben, subject=f"ben ticket {index}")
     for index in range(26):
-        ticket(s, where, "urgent", subject=f"urgent ticket {index}")
-    ticket(s, where, "low", subject="one low ticket")
-    closed = ticket(s, where, "urgent", who=ada, subject="already closed")
+        ticket(seeder, where, "urgent", subject=f"urgent ticket {index}")
+    ticket(seeder, where, "low", subject="one low ticket")
+    closed = ticket(seeder, where, "urgent", who=ada, subject="already closed")
     act(store, "close_ticket", ticket=closed["code"], reason="done")
-    resolved = ticket(s, where, "high", subject="already resolved")
+    resolved = ticket(seeder, where, "high", subject="already resolved")
     for target in ("assigned", "in_progress", "waiting", "resolved"):
         move(store, "ticket", resolved["code"], target)
     by_priority = report(store, "tickets_by_priority")
@@ -235,13 +230,13 @@ def test_ticket_callback_survey_and_escalation_reports(store, seeder):
     by_agent = report(store, "tickets_by_agent")
     assert pairs(by_agent, "agent", "tickets") == [("Ada Tk", 21), ("Ben Tk", 2)]
     assert by_agent["alerts"] == 1  # 21 > 20
-    where = queue(s, "Callback Q")
-    ada, ben = agent(s, "Ada Sv"), agent(s, "Ben Sv")
-    early = callback(s, where, "+441111", "04-20 09", 4)
-    boundary = callback(s, where, "+442222", "04-20 12", 1)
+    where = queue(seeder, "Callback Q")
+    ada, ben = agent(seeder, "Ada Sv"), agent(seeder, "Ben Sv")
+    early = callback(seeder, where, "+441111", "04-20 09", 4)
+    boundary = callback(seeder, where, "+442222", "04-20 12", 1)
     move(store, "callback", boundary["code"], "due")
-    callback(s, where, "+443333", "04-20 12:00:01", 0)  # after until
-    done = callback(s, where, "+444444", "04-20 08", 2)
+    callback(seeder, where, "+443333", "04-20 12:00:01", 0)  # after until
+    done = callback(seeder, where, "+444444", "04-20 08", 2)
     act(store, "complete_callback", callback=done["code"])  # completed: excluded
     due = report(store, "callbacks_due", until=ts("04-20 12"))
     expected = [(early["code"], "Callback Q", "+441111", 4)]
@@ -250,14 +245,14 @@ def test_ticket_callback_survey_and_escalation_reports(store, seeder):
     assert pairs(due, "due_at") == [(ts("04-20 09"),), (ts("04-20 12"),)]
     assert due["alerts"] == 1  # 4 attempts exceeds 3
     for who, score in [(ada, 5), (ada, 4), (ada, 4), (ben, 2)]:
-        s.seed("survey_response", agent=who["id"], score=score)
+        seeder.seed("survey_response", agent=who["id"], score=score)
     scores = report(store, "survey_scores")
     expected = [("Ada Sv", 3, 13 / 3), ("Ben Sv", 1, 2.0)]
     assert pairs(scores, "agent", "responses", "avg_score") == expected
-    raised = ticket(s, where, "urgent", subject="escalate me")
+    raised = ticket(seeder, where, "urgent", subject="escalate me")
     for level in (1, 2, 2, 3):
-        s.seed("escalation", ticket=raised["id"], raised_by=ada["id"], level=level)
-    settled = s.seed("escalation", ticket=raised["id"], raised_by=ben["id"], level=3)
+        seeder.seed("escalation", ticket=raised["id"], raised_by=ada["id"], level=level)
+    settled = seeder.seed("escalation", ticket=raised["id"], raised_by=ben["id"], level=3)
     move(store, "escalation", settled["code"], "acknowledged")
     move(store, "escalation", settled["code"], "resolved")  # excluded
     open_rows = report(store, "escalations_open")
@@ -267,23 +262,22 @@ def test_ticket_callback_survey_and_escalation_reports(store, seeder):
 
 # --- Actions
 def test_leave_overtime_absence_and_swap_actions(store, seeder):
-    s = seeder
-    ada = agent(s, "Ada Act")
-    approved = leave(s, ada, "annual", "2026-09-01", "2026-09-07", 7)
+    ada = agent(seeder, "Ada Act")
+    approved = leave(seeder, ada, "annual", "2026-09-01", "2026-09-07", 7)
     result = act(store, "approve_leave", leave=approved["code"])
     assert result == {"leave": approved["code"], "days": 7}
     assert status_of(store, "leave_request", approved["code"]) == "approved"
     refused("bad_transition", act, store, "approve_leave", leave=approved["code"])
-    rejected = leave(s, ada, "unpaid", "2026-10-01", "2026-10-03", 3)
+    rejected = leave(seeder, ada, "unpaid", "2026-10-01", "2026-10-03", 3)
     result = act(store, "reject_leave", leave=rejected["code"], reason="no cover")
     assert result == {"leave": rejected["code"]}
     record = records.get_record(store, "leave_request", rejected["code"])
     assert record["status"] == "rejected" and "requested->rejected: no cover" in record["notes"]
     refused("missing_param", act, store, "reject_leave", leave=rejected["code"])
-    request = overtime(s, ada, 6)
+    request = overtime(seeder, ada, 6)
     result = act(store, "approve_overtime", request=request["code"])
     assert result == {"request": request["code"], "hours": 6}
-    denied = overtime(s, ada, 4, "2026-03-10")
+    denied = overtime(seeder, ada, 4, "2026-03-10")
     move(store, "overtime_request", denied["code"], "rejected")
     refused("bad_transition", act, store, "approve_overtime", request=denied["code"])
     assert status_of(store, "overtime_request", denied["code"]) == "rejected"
@@ -299,10 +293,10 @@ def test_leave_overtime_absence_and_swap_actions(store, seeder):
     refused("bad_choice", act, store, "record_absence", **{**params, "kind": "holiday"})
     refused("not_found", act, store, "record_absence", **{**params, "agent": "AGT-9999"})
 
-    where = queue(s, "Swap Act Q")
-    ada, ben, cy = (agent(s, n) for n in ("Ada Sa", "Ben Sa", "Cy Sa"))
-    original = shift(s, ada, where, "04-27 08", "04-27 16")
-    swap = s.seed("shift_swap", shift=original["id"], requester=ada["id"], cover=ben["id"])
+    where = queue(seeder, "Swap Act Q")
+    ada, ben, cy = (agent(seeder, n) for n in ("Ada Sa", "Ben Sa", "Cy Sa"))
+    original = shift(seeder, ada, where, "04-27 08", "04-27 16")
+    swap = seeder.seed("shift_swap", shift=original["id"], requester=ada["id"], cover=ben["id"])
     result = act(store, "approve_swap", swap=swap["code"])
     assert result == {"swap": swap["code"], "shift": original["code"], "cover": ben["id"]}
     assert records.get_record(store, "shift", original["code"])["agent"] == ben["id"]
@@ -310,8 +304,8 @@ def test_leave_overtime_absence_and_swap_actions(store, seeder):
     refused("swap_stale", act, store, "approve_swap", swap=swap["code"])
     # A swap whose shift was reassigned to a third agent first is stale too,
     # and the refusal leaves both records untouched.
-    second = shift(s, ada, where, "04-28 08", "04-28 16")
-    stale = s.seed("shift_swap", shift=second["id"], requester=ada["id"], cover=ben["id"])
+    second = shift(seeder, ada, where, "04-28 08", "04-28 16")
+    stale = seeder.seed("shift_swap", shift=second["id"], requester=ada["id"], cover=ben["id"])
     upd(store, "shift", second["code"], agent=cy["id"])
     refused("swap_stale", act, store, "approve_swap", swap=stale["code"])
     assert status_of(store, "shift_swap", stale["code"]) == "requested"
@@ -335,10 +329,9 @@ def test_complete_callback_attempts_and_cap(store, seeder, start, attempts):
 
 
 def test_assign_and_escalate_ticket_actions(store, seeder):
-    s = seeder
-    where = queue(s, "Ticket Act Q")
-    ada, ben = agent(s, "Ada Ta"), agent(s, "Ben Ta")
-    open_ticket = ticket(s, where, "high", subject="assign me")
+    where = queue(seeder, "Ticket Act Q")
+    ada, ben = agent(seeder, "Ada Ta"), agent(seeder, "Ben Ta")
+    open_ticket = ticket(seeder, where, "high", subject="assign me")
     code = open_ticket["code"]
     result = act(store, "assign_ticket", ticket=code, agent=ada["code"])
     assert result == {"ticket": code, "status": "assigned"}
@@ -394,74 +387,72 @@ def test_shift_window_and_overlap_refused(store, seeder, starts, ends, code):
 
 
 def test_shift_adjacency_and_leave_overtime_callback_caps(store, seeder):
-    s = seeder
-    where = queue(s, "Adjacent Q")
-    ada, ben = agent(s, "Ada Adj"), agent(s, "Ben Adj")
-    shift(s, ada, where, "05-06 08", "05-06 12")
-    touching = shift(s, ada, where, "05-06 12", "05-06 16")
-    same_time = shift(s, ben, where, "05-06 08", "05-06 12")
+    where = queue(seeder, "Adjacent Q")
+    ada, ben = agent(seeder, "Ada Adj"), agent(seeder, "Ben Adj")
+    shift(seeder, ada, where, "05-06 08", "05-06 12")
+    touching = shift(seeder, ada, where, "05-06 12", "05-06 16")
+    same_time = shift(seeder, ben, where, "05-06 08", "05-06 12")
     assert same_time["agent"] == ben["id"]
-    cancelled = shift(s, ada, where, "05-07 08", "05-07 16")
+    cancelled = shift(seeder, ada, where, "05-07 08", "05-07 16")
     move(store, "shift", cancelled["code"], "cancelled")
-    replacement = shift(s, ada, where, "05-07 08", "05-07 16")
+    replacement = shift(seeder, ada, where, "05-07 08", "05-07 16")
     assert replacement["code"] != cancelled["code"]
     refused("shift_overlap", upd, store, "shift", touching["code"], starts_at=ts("05-06 11"))
     assert records.get_record(store, "shift", touching["code"])["starts_at"] == ts("05-06 12")
 
-    ada = agent(s, "Ada Bal")
-    exact = leave(s, ada, "annual", "2026-11-02", "2026-11-06", 5)  # days == span
-    refused("leave_balance", leave, s, ada, "annual", "2026-12-01", "2026-12-05", 6)
-    refused("date_order", leave, s, ada, "sick", "2026-12-10", "2026-12-01", 1)
+    ada = agent(seeder, "Ada Bal")
+    exact = leave(seeder, ada, "annual", "2026-11-02", "2026-11-06", 5)  # days == span
+    refused("leave_balance", leave, seeder, ada, "annual", "2026-12-01", "2026-12-05", 6)
+    refused("date_order", leave, seeder, ada, "sick", "2026-12-10", "2026-12-01", 1)
     refused("leave_balance", upd, store, "leave_request", exact["code"], days=6)
     assert records.get_record(store, "leave_request", exact["code"])["days"] == 5
-    assert overtime(s, ada, 16)["hours"] == 16  # cap boundary is allowed
+    assert overtime(seeder, ada, 16)["hours"] == 16  # cap boundary is allowed
     for hours, day in [(17, "2026-03-17"), (40, "2026-03-20")]:
-        refused("overtime_cap", overtime, s, ada, hours, day)
-    where = queue(s, "Attempts Q")
-    assert callback(s, where, "+447777", "04-20 09", 5)["attempts"] == 5
+        refused("overtime_cap", overtime, seeder, ada, hours, day)
+    where = queue(seeder, "Attempts Q")
+    assert callback(seeder, where, "+447777", "04-20 09", 5)["attempts"] == 5
     for attempts in (6, 9):
-        refused("callback_attempts", callback, s, where, "+447777", "04-20 09", attempts)
+        refused("callback_attempts", callback, seeder, where, "+447777", "04-20 09", attempts)
 
 
 def test_call_timing_ticket_due_and_swap_parties(store, seeder):
-    s = seeder
-    where = queue(s, "Timing Q")
-    talked = call(s, where, talk=45)
+    where = queue(seeder, "Timing Q")
+    talked = call(seeder, where, talk=45)
     refused("call_timing", move, store, "call", talked["code"], "abandoned")
     assert status_of(store, "call", talked["code"]) == "queued"
-    silent = call(s, where, talk=0, wrap=0)
+    silent = call(seeder, where, talk=0, wrap=0)
     move(store, "call", silent["code"], "ringing")
     move(store, "call", silent["code"], "answered")
     refused("call_timing", move, store, "call", silent["code"], "completed")
     assert status_of(store, "call", silent["code"]) == "answered"
-    dropped = call(s, where, talk=0, wrap=0)
+    dropped = call(seeder, where, talk=0, wrap=0)
     assert move(store, "call", dropped["code"], "abandoned")["status"] == "abandoned"
-    done = call(s, where, talk=90)
+    done = call(seeder, where, talk=90)
     complete_call(store, done)
     refused("call_timing", upd, store, "call", done["code"], talk_seconds=0)
     assert records.get_record(store, "call", done["code"])["talk_seconds"] == 90
 
-    where = queue(s, "Due Q")
-    ada = agent(s, "Ada Due")
+    where = queue(seeder, "Due Q")
+    ada = agent(seeder, "Ada Due")
     opened = ts("04-20 09")
     fields = dict(queue=where["id"], subject="x", opened_at=opened, due_at=opened)
-    same = s.seed("ticket", **fields)
+    same = seeder.seed("ticket", **fields)
     assert same["status"] == "open"  # due == opened is allowed
-    refused("ticket_due", s.seed, "ticket", **{**fields, "due_at": ts("04-20 08:59:59")})
+    refused("ticket_due", seeder.seed, "ticket", **{**fields, "due_at": ts("04-20 08:59:59")})
     refused("ticket_due", upd, store, "ticket", same["code"], due_at=ts("04-20 08"))
-    original = shift(s, ada, where, "05-11 08", "05-11 16")
+    original = shift(seeder, ada, where, "05-11 08", "05-11 16")
     refused(
         "swap_parties",
-        s.seed,
+        seeder.seed,
         "shift_swap",
         shift=original["id"],
         requester=ada["id"],
         cover=ada["id"],
     )
-    s.seed("holiday", name="F Day", holiday_date="2026-05-12", paid=True)
+    seeder.seed("holiday", name="F Day", holiday_date="2026-05-12", paid=True)
     fields = dict(name="F Day", holiday_date="2026-05-12", paid=False)
-    refused("duplicate_value", s.seed, "holiday", **fields)
-    other = s.seed("holiday", name="F Day", holiday_date="2027-05-12", paid=True)
+    refused("duplicate_value", seeder.seed, "holiday", **fields)
+    other = seeder.seed("holiday", name="F Day", holiday_date="2027-05-12", paid=True)
     assert other["holiday_date"] == "2027-05-12"
 
 

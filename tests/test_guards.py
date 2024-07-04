@@ -34,9 +34,21 @@ def test_no_forbidden_tracked_files():
 
 
 def test_catalogue_counts():
-    assert len(ENTITIES) == 72
-    assert len(REPORTS) == 116
-    assert len(ACTIONS) == 36
+    # Counts derive from the live registry; the README line must match,
+    # so a lost declaration fails here instead of drifting silently.
+    leaves = len(ENTITIES) * 6 + len(REPORTS) + len(ACTIONS) + 10
+    readme = (ROOT / "README.md").read_text()
+    stated = re.search(
+        r"declares (\d+) entities, (\d+) reports,\n(\d+) actions, and (\d+) CLI leaves",
+        readme,
+    )
+    assert stated, "README catalogue line missing"
+    assert tuple(map(int, stated.groups())) == (
+        len(ENTITIES),
+        len(REPORTS),
+        len(ACTIONS),
+        leaves,
+    )
 
 
 def test_module_sizes():

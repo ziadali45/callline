@@ -1,7 +1,7 @@
 import pytest
 
 from callline import records
-from callline.actions import ACTIONS, run_action
+from callline.actions import run_action
 from callline.errors import CalllineError
 from harness import ACTOR
 
@@ -185,10 +185,6 @@ def test_resolve_finding_and_assign_extension(store, seeder):
     act(store, "assign_extension", extension=extension["code"], agent=agent["code"])
     updated = records.get_record(store, "extension", extension["code"])
     assert updated["agent"] == agent["id"]
-
-
-def test_action_catalogue_complete():
-    assert len(ACTIONS) == 36
 
 
 def test_move_actions(store, seeder):
