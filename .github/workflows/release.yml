@@ -6,7 +6,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   verify:
@@ -19,6 +18,8 @@ jobs:
         run: |
           version=$(uv run python -c "import callline; print(callline.__version__)")
           test "v$version" = "$GITHUB_REF_NAME"
+      - run: uv run ruff check src tests tools
+      - run: uv run mypy
       - run: uv run pytest
       - run: uv build
       - run: docker build -t callline .

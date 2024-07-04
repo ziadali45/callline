@@ -16,7 +16,9 @@ single declaration.
    one `BEGIN IMMEDIATE` transaction boundary per multi-row write.
 3. **Domain** (`records.py`, `validators*.py`, `actions_engine.py`) —
    typed validation, cross-entity rules inside the write transaction,
-   lifecycle transitions, transactional actions.
+   lifecycle transitions, transactional actions. Action handlers may
+   read with bound-parameter SQL through the context tally/record
+   helpers; writes go through the domain record functions.
 4. **Reports** (`reports_engine.py`) — literal declared SQL with bound
    parameters and alert shaping.
 5. **CLI** (`cli.py`) — parse, call, format. Renderers format only.

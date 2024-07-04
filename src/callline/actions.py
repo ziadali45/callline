@@ -2,10 +2,30 @@
 
 from __future__ import annotations
 
-from callline import actions_ops, actions_people
+from callline import (
+    actions_campaign_desk,
+    actions_compliance_desk,
+    actions_ops,
+    actions_people,
+    actions_quality_desk,
+    actions_roster_desk,
+    actions_service_desk,
+    actions_telephony_desk,
+    actions_workforce_desk,
+)
 from callline.actions_engine import ACTIONS, action_or_fail, run_action
 from callline.specs import ActionSpec
 
-_MODULES = (actions_people, actions_ops)
+_MODULES = (
+    actions_people,
+    actions_ops,
+    actions_service_desk,
+    actions_roster_desk,
+    actions_quality_desk,
+    actions_campaign_desk,
+    actions_telephony_desk,
+    actions_workforce_desk,
+    actions_compliance_desk,
+)
 
 __all__ = ["ACTIONS", "ActionSpec", "action_or_fail", "run_action"]

@@ -56,15 +56,7 @@ simple_move(
 )
 def approve_swap(ctx: ActionContext) -> dict[str, Any]:
     swap = ctx.record("shift_swap", ctx.param("swap"))
-    shift = ctx.record("shift", swap["shift"])
-    ctx.require(
-        shift["agent"] == swap["requester"],
-        "swap_stale",
-        "shift no longer belongs to the requester",
-    )
-    ctx.update("shift", shift["id"], {"agent": swap["cover"]})
-    ctx.move("shift_swap", swap["id"], "approved")
-    done = ctx.move("shift_swap", swap["id"], "completed")
+    done, shift = ctx.finish_swap(swap)
     return {"swap": done["code"], "shift": shift["code"], "cover": swap["cover"]}
 
 
