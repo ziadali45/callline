@@ -114,3 +114,82 @@ report(
     ),
     alert=("outstanding_cents", 1000000),
 )
+
+report(
+    "billing_contract_fee_per_seat",
+    "clients",
+    "Monthly fee per committed seat and service hour",
+    (
+        "SELECT k.name AS contract, c.name AS client, "
+        "k.monthly_fee AS monthly_fee_cents, k.seat_commitment AS seats, "
+        "k.service_hours AS service_hours, "
+        "CASE WHEN k.seat_commitment > 0 THEN k.monthly_fee / k.seat_commitment "
+        "ELSE 0 END AS fee_per_seat_cents, "
+        "CASE WHEN k.service_hours > 0 THEN k.monthly_fee / k.service_hours "
+        "ELSE 0 END AS fee_per_hour_cents "
+        "FROM contract k JOIN client c ON c.id = k.client "
+        "WHERE k.status IN ('active', 'expiring') "
+        "ORDER BY fee_per_seat_cents DESC, k.name"
+    ),
+    alert=("fee_per_seat_cents", 10000),
+)
+
+report(
+    "billing_rate_card_age_by_contract",
+    "clients",
+    "Rate card age and supersession by contract",
+    (
+        "SELECT k.name AS contract, c.name AS client, "
+        "SUM(CASE WHEN r.status = 'active' THEN 1 ELSE 0 END) AS active_cards, "
+        "SUM(CASE WHEN r.status = 'superseded' THEN 1 ELSE 0 END) AS superseded_cards, "
+        "SUM(CASE WHEN r.status = 'draft' THEN 1 ELSE 0 END) AS draft_cards, "
+        "MAX(CASE WHEN r.status = 'active' THEN r.effective_from END) "
+        "AS latest_active_from, "
+        "(unixepoch(:as_of) - unixepoch(MAX(CASE WHEN r.status = 'active' "
+        "THEN r.effective_from END))) / 86400 AS days_since_latest "
+        "FROM rate_card r "
+        "JOIN contract k ON k.id = r.contract JOIN client c ON c.id = k.client "
+        "GROUP BY k.name, c.name ORDER BY days_since_latest DESC, k.name"
+    ),
+    alert=("days_since_latest", 365),
+)
+
+report(
+    "billing_unapplied_credit_by_client",
+    "clients",
+    "Issued credit notes waiting to be applied by client",
+    (
+        "SELECT c.name AS client, COUNT(*) AS notes, SUM(n.amount) AS amount_cents, "
+        "MIN(n.issued_on) AS oldest_issued_on, "
+        "MAX((unixepoch(:as_of) - unixepoch(n.issued_on)) / 86400) AS max_wait_days, "
+        "SUM(n.amount * ((unixepoch(:as_of) - unixepoch(n.issued_on)) / 86400)) "
+        "/ SUM(n.amount) AS weighted_wait_days "
+        "FROM credit_note n JOIN client_invoice i ON i.id = n.invoice "
+        "JOIN contract k ON k.id = i.contract JOIN client c ON c.id = k.client "
+        "WHERE n.status = 'issued' GROUP BY c.name "
+        "ORDER BY max_wait_days DESC, c.name"
+    ),
+    alert=("max_wait_days", 30),
+)
+
+report(
+    "billing_campaign_budget_vs_billed",
+    "clients",
+    "Active campaign budget against billed revenue by client",
+    (
+        "SELECT c.name AS client, COUNT(DISTINCT cp.id) AS active_campaigns, "
+        "SUM(cp.budget) AS campaign_budget_cents, "
+        "COALESCE(b.billed_cents, 0) AS billed_cents, "
+        "CASE WHEN COALESCE(b.billed_cents, 0) > 0 THEN "
+        "(SUM(cp.budget) * 10000) / b.billed_cents ELSE 0 END "
+        "AS budget_to_billed_bp, SUM(cp.target_conversions) AS target_conversions "
+        "FROM campaign cp JOIN client c ON c.id = cp.client LEFT JOIN ("
+        "SELECT k.client AS client_id, SUM(i.total) AS billed_cents "
+        "FROM client_invoice i JOIN contract k ON k.id = i.contract "
+        "WHERE i.status IN ('issued', 'overdue', 'paid') GROUP BY k.client"
+        ") b ON b.client_id = c.id WHERE cp.status = 'active' "
+        "GROUP BY c.name, b.billed_cents "
+        "ORDER BY campaign_budget_cents DESC, c.name"
+    ),
+    alert=("budget_to_billed_bp", 10000),
+)
