@@ -12,10 +12,12 @@ the action transaction.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ActionSpec, count, money, ref, text
+from callline.clock import parse_date
+from callline.specs import ActionSpec, count, money, pct, ref, text
 
 
 @action(
@@ -149,4 +151,112 @@ def suspend_client_overdue(ctx: ActionContext) -> dict[str, Any]:
         "status": suspended["status"],
         "overdue_cents": overdue_cents,
         "oldest_days": oldest_days,
+    }
+
+
+@action(
+    ActionSpec(
+        "renew_contract_window",
+        "clients",
+        "Renew a contract inside its expiry window as a successor",
+        "renew_contract_window",
+        (ref("contract", "contract"), text("as_of"), text("new_ends_on"), money("monthly_fee")),
+    )
+)
+def renew_contract_window(ctx: ActionContext) -> dict[str, Any]:
+    contract = ctx.record("contract", ctx.param("contract"))
+    ctx.require_status(
+        contract,
+        ("active", "expiring"),
+        "contract_not_renewable",
+        "only an active or expiring contract can be renewed",
+    )
+    as_of = parse_date(str(ctx.param("as_of")))
+    new_ends = parse_date(str(ctx.param("new_ends_on")))
+    ends = parse_date(str(contract["ends_on"]))
+    if as_of is None or new_ends is None or ends is None:
+        ctx.refuse("renewal_bad_date", "renewal dates must be ISO calendar dates")
+        raise AssertionError("unreachable")  # ctx.refuse always raises
+    days_left = (ends - as_of).days
+    ctx.require(
+        0 <= days_left <= 90,
+        "contract_outside_renewal_window",
+        f"contract ends in {days_left} days, outside the 90 day window",
+    )
+    ctx.require(
+        new_ends > ends, "renewal_not_forward", "the successor must end after the current contract"
+    )
+    ctx.require(
+        int(ctx.param("monthly_fee")) > 0,
+        "renewal_fee",
+        "the successor monthly fee must be positive",
+    )
+    starts = ends + timedelta(days=1)
+    successor = ctx.create(
+        "contract",
+        {
+            "client": contract["client"],
+            "name": f"{contract['name']} renewal",
+            "starts_on": starts.isoformat(),
+            "ends_on": new_ends.isoformat(),
+            "monthly_fee": int(ctx.param("monthly_fee")),
+            "seat_commitment": contract["seat_commitment"],
+            "service_hours": contract["service_hours"],
+        },
+    )
+    if contract["status"] == "active":
+        ctx.move("contract", contract["id"], "expiring")
+    return {
+        "contract": contract["code"],
+        "successor": successor["code"],
+        "starts_on": starts.isoformat(),
+        "ends_on": new_ends.isoformat(),
+        "monthly_fee_cents": int(ctx.param("monthly_fee")),
+    }
+
+
+@action(
+    ActionSpec(
+        "supersede_rate_card",
+        "clients",
+        "Supersede an active rate card with a later-dated replacement",
+        "supersede_rate_card",
+        (
+            ref("rate_card", "rate_card"),
+            text("new_name"),
+            money("per_minute"),
+            money("per_ticket"),
+            pct("after_hours_uplift"),
+            text("effective_from"),
+        ),
+    )
+)
+def supersede_rate_card(ctx: ActionContext) -> dict[str, Any]:
+    card = ctx.record("rate_card", ctx.param("rate_card"))
+    ctx.require_status(
+        card, ("active",), "rate_card_not_active", "only an active rate card can be superseded"
+    )
+    ctx.require(
+        str(ctx.param("effective_from")) > str(card["effective_from"]),
+        "rate_card_not_forward",
+        "the replacement must take effect after the current card",
+    )
+    replacement = ctx.create(
+        "rate_card",
+        {
+            "contract": card["contract"],
+            "name": ctx.param("new_name"),
+            "per_minute": int(ctx.param("per_minute")),
+            "per_ticket": int(ctx.param("per_ticket")),
+            "after_hours_uplift": int(ctx.param("after_hours_uplift")),
+            "effective_from": ctx.param("effective_from"),
+        },
+    )
+    ctx.move("rate_card", replacement["id"], "active")
+    superseded = ctx.move("rate_card", card["id"], "superseded")
+    return {
+        "rate_card": superseded["code"],
+        "replacement": replacement["code"],
+        "per_minute_cents": int(ctx.param("per_minute")),
+        "effective_from": ctx.param("effective_from"),
     }
