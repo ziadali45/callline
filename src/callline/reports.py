@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from callline import (
     reports_campaign_desk,
+    reports_billing_ageing,
+    reports_billing_desk,
     reports_campaign_yield,
     reports_campaigns,
     reports_clients,
@@ -54,10 +56,14 @@ _MODULES = (
     reports_quality_desk,
     reports_quality_training,
     reports_campaign_desk,
+    reports_billing_ageing,
+    reports_billing_desk,
     reports_campaign_yield,
     reports_workforce_desk,
     reports_workforce_service,
     reports_compliance_desk,
+    reports_billing_desk,
+    reports_billing_ageing,
 )
 
 __all__ = ["REPORTS", "ReportSpec", "report_or_fail", "run_report"]
