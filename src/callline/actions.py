@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from callline import (
+    actions_billing_desk,
     actions_campaign_desk,
     actions_compliance_desk,
     actions_ops,
@@ -22,10 +23,12 @@ _MODULES = (
     actions_service_desk,
     actions_roster_desk,
     actions_quality_desk,
+    actions_billing_desk,
     actions_campaign_desk,
     actions_telephony_desk,
     actions_workforce_desk,
     actions_compliance_desk,
+    actions_billing_desk,
 )
 
 __all__ = ["ACTIONS", "ActionSpec", "action_or_fail", "run_action"]
