@@ -8,13 +8,16 @@ dicts and refusals assert their stable code with records unchanged.
 """
 
 from callline import actions_billing_desk, records, reports_billing_ageing, reports_billing_desk
-from callline.actions_engine import ACTIONS
 from callline.reports_engine import REPORTS
 from harness import (
     ACTOR,
     act,
+    assert_desk_registered,
+    assert_reports_empty_quiet,
+    expect_rows,
     move_record,
     named_agent,
+    refuse_action,
     refused,
     report_result,
     status_of,
@@ -51,16 +54,6 @@ SUSPEND = "suspend_client_overdue"
 RENEW = "renew_contract_window"
 SUPERSEDE = "supersede_rate_card"
 ACTION_NAMES = (VOID, PARTIAL, SUSPEND, RENEW, SUPERSEDE)
-
-
-def expect(result, columns, *rows):
-    """Whole ordered rows, exact: columns name every key of every row."""
-    keys = columns.split()
-    assert result["rows"] == [dict(zip(keys, row, strict=True)) for row in rows]
-
-
-def refuse(store, code, name, **params):
-    refused(code, act, store, name, **params)
 
 
 def client(seeder, store, name, limit, *, active=True):
@@ -200,25 +193,19 @@ def billing_book(seeder, store):
 
 
 def test_billing_desk_registration(store):
+    assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "clients")
     for name in REPORT_NAMES:
-        assert REPORTS[name].group == "clients"
         assert "CAST(" not in REPORTS[name].sql.upper()
-    for name in ACTION_NAMES:
-        assert ACTIONS[name].group == "clients"
 
 
 def test_billing_reports_empty_quiet(store):
-    for name in REPORT_NAMES:
-        params = {p: AS_OF if p == "as_of" else 14 for p in REPORTS[name].params}
-        result = report_result(store, name, **params)
-        assert result["rows"] == [], name
-        assert result["alerts"] == 0, name
+    assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF)
 
 
 def test_billing_desk_reports_exact(store, seeder):
     billing_book(seeder, store)
     result = report_result(store, "billing_credit_utilisation_by_client")
-    expect(
+    expect_rows(
         result,
         "client status limit_cents "
         "outstanding_invoices outstanding_cents headroom_cents utilisation_bp",
@@ -228,7 +215,7 @@ def test_billing_desk_reports_exact(store, seeder):
     )
     assert result["alerts"] == 1
     result = report_result(store, "billing_rate_uplift_exposure")
-    expect(
+    expect_rows(
         result,
         "contract client active_cards max_uplift_pct "
         "minute_uplift_cents ticket_uplift_cents per_minute_cents per_ticket_cents",
@@ -237,7 +224,7 @@ def test_billing_desk_reports_exact(store, seeder):
     )
     assert result["alerts"] == 1
     result = report_result(store, "billing_overdue_concentration", as_of=AS_OF)
-    expect(
+    expect_rows(
         result,
         "client overdue_invoices overdue_cents share_bp oldest_due_on oldest_days",
         ("Alpha Retail", 2, 84000, 7777, "2026-02-21", 100),
@@ -245,7 +232,7 @@ def test_billing_desk_reports_exact(store, seeder):
     )
     assert result["alerts"] == 1
     result = report_result(store, "billing_credit_note_ratio_by_client")
-    expect(
+    expect_rows(
         result,
         "client billed_cents applied_notes credit_cents credit_ratio_bp",
         ("Alpha Retail", 216000, 2, 10800, 500),
@@ -253,7 +240,7 @@ def test_billing_desk_reports_exact(store, seeder):
     )
     assert result["alerts"] == 0
     result = report_result(store, "billing_invoice_line_mix")
-    expect(
+    expect_rows(
         result,
         "description lines quantity amount_cents avg_unit_cents share_bp",
         ("seat fees", 3, 120, 120000, 1000, 6282),
@@ -262,7 +249,7 @@ def test_billing_desk_reports_exact(store, seeder):
     )
     assert result["alerts"] == 1
     result = report_result(store, "billing_contract_expiry_pipeline", as_of=AS_OF)
-    expect(
+    expect_rows(
         result,
         "band contracts monthly_fee_cents seats fee_share_bp",
         ("0-30", 1, 25000, 10, 1162),
@@ -271,7 +258,7 @@ def test_billing_desk_reports_exact(store, seeder):
     )
     assert result["alerts"] == 0
     result = report_result(store, "billing_client_revenue_concentration")
-    expect(
+    expect_rows(
         result,
         "client invoices billed_cents share_bp cumulative_bp",
         ("Alpha Retail", 4, 216000, 6000, 6000),
@@ -279,7 +266,7 @@ def test_billing_desk_reports_exact(store, seeder):
     )
     assert result["alerts"] == 1
     result = report_result(store, "billing_invoice_status_mix_by_client")
-    expect(
+    expect_rows(
         result,
         "client invoices draft_cents issued_cents overdue_cents paid_cents void_cents paid_bp",
         ("Alpha Retail", 6, 12000, 72000, 84000, 60000, 6000, 2631),
@@ -287,7 +274,7 @@ def test_billing_desk_reports_exact(store, seeder):
     )
     assert result["alerts"] == 2
     result = report_result(store, "billing_tax_ratio_by_client")
-    expect(
+    expect_rows(
         result,
         "client invoices subtotal_cents tax_cents total_cents tax_bp",
         ("Alpha Retail", 4, 180000, 36000, 216000, 2000),
@@ -299,7 +286,7 @@ def test_billing_desk_reports_exact(store, seeder):
 def test_billing_ageing_reports_exact(store, seeder):
     billing_book(seeder, store)
     result = report_result(store, "billing_ageing_by_client", as_of=AS_OF)
-    expect(
+    expect_rows(
         result,
         "client invoices total_cents current_cents "
         "aged_1_30_cents aged_31_60_cents aged_61_90_cents aged_90_plus_cents",
@@ -308,7 +295,7 @@ def test_billing_ageing_reports_exact(store, seeder):
     )
     assert result["alerts"] == 1
     result = report_result(store, "billing_ageing_band_shares", as_of=AS_OF)
-    expect(
+    expect_rows(
         result,
         "band invoices clients total_cents share_bp oldest_due_on",
         ("current", 2, 2, 162000, 6000, "2026-06-01"),
@@ -318,7 +305,7 @@ def test_billing_ageing_reports_exact(store, seeder):
     )
     assert result["alerts"] == 1
     result = report_result(store, "billing_days_past_due_by_client", as_of=AS_OF)
-    expect(
+    expect_rows(
         result,
         "client overdue_invoices overdue_cents max_days avg_days weighted_days",
         ("Alpha Retail", 2, 84000, 100, 65, 60),
@@ -328,7 +315,7 @@ def test_billing_ageing_reports_exact(store, seeder):
     result = report_result(
         store, "billing_due_within_window_by_client", as_of=AS_OF, within_days=14
     )
-    expect(
+    expect_rows(
         result,
         "client invoices due_cents due_today_cents next_due_on days_to_next_due",
         ("Beta Travel", 1, 90000, 90000, "2026-06-01", 0),
@@ -340,7 +327,7 @@ def test_billing_ageing_reports_exact(store, seeder):
     )
     assert [row["client"] for row in today_only["rows"]] == ["Beta Travel"]
     result = report_result(store, "billing_credit_headroom_bands")
-    expect(
+    expect_rows(
         result,
         "band clients limit_cents outstanding_cents headroom_cents",
         ("over_limit", 1, 100000, 114000, -14000),
@@ -349,7 +336,7 @@ def test_billing_ageing_reports_exact(store, seeder):
     )
     assert result["alerts"] == 0
     result = report_result(store, "billing_contract_fee_per_seat")
-    expect(
+    expect_rows(
         result,
         "contract client monthly_fee_cents "
         "seats service_hours fee_per_seat_cents fee_per_hour_cents",
@@ -359,7 +346,7 @@ def test_billing_ageing_reports_exact(store, seeder):
     )
     assert result["alerts"] == 0
     result = report_result(store, "billing_rate_card_age_by_contract", as_of=AS_OF)
-    expect(
+    expect_rows(
         result,
         "contract client active_cards "
         "superseded_cards draft_cards latest_active_from days_since_latest",
@@ -368,7 +355,7 @@ def test_billing_ageing_reports_exact(store, seeder):
     )
     assert result["alerts"] == 0
     result = report_result(store, "billing_unapplied_credit_by_client", as_of=AS_OF)
-    expect(
+    expect_rows(
         result,
         "client notes amount_cents oldest_issued_on max_wait_days weighted_wait_days",
         ("Alpha Retail", 2, 10800, "2026-04-02", 60, 46),
@@ -376,7 +363,7 @@ def test_billing_ageing_reports_exact(store, seeder):
     )
     assert result["alerts"] == 1
     result = report_result(store, "billing_campaign_budget_vs_billed")
-    expect(
+    expect_rows(
         result,
         "client active_campaigns campaign_budget_cents "
         "billed_cents budget_to_billed_bp target_conversions",
@@ -410,7 +397,7 @@ def test_contract_seat_coverage(store, seeder):
     for agent in (second, third):
         seeder.seed("ticket", queue=voice["id"], agent=agent["id"], subject="billing query")
     result = report_result(store, "billing_contract_seat_coverage")
-    expect(
+    expect_rows(
         result,
         "contract client seats queues agents_on_calls agents_on_tickets seat_shortfall coverage_bp",
         ("Delta core", "Delta Energy", 3, 1, 2, 2, 1, 6666),
@@ -440,11 +427,13 @@ def test_void_invoice_with_credit_guard(store, seeder):
 def test_void_invoice_refusals_unchanged(store, seeder):
     _owner, on = delta(seeder, store)
     paid = invoice(seeder, store, on, 48000, 8000, "2026-06-15", status="paid")
-    refuse(store, "invoice_not_voidable", VOID, invoice=paid["code"], reason="too late")
+    refuse_action(store, "invoice_not_voidable", VOID, invoice=paid["code"], reason="too late")
     assert status_of(store, "client_invoice", paid["code"]) == "paid"
     credited = invoice(seeder, store, on, 60000, 10000, "2026-06-20")
     note = credit(seeder, store, credited, 6000, status="applied")
-    refuse(store, "invoice_has_applied_credit", VOID, invoice=credited["code"], reason="duplicate")
+    refuse_action(
+        store, "invoice_has_applied_credit", VOID, invoice=credited["code"], reason="duplicate"
+    )
     assert status_of(store, "client_invoice", credited["code"]) == "issued"
     assert status_of(store, "credit_note", note["code"]) == "applied"
 
@@ -478,16 +467,16 @@ def test_apply_credit_partial_refusals_unchanged(store, seeder):
     made = invoice(seeder, store, on, 20000, 0, "2026-06-15")
     note = credit(seeder, store, made, 5000)
     draft = credit(seeder, store, made, 1000, status="draft")
-    refuse(store, "credit_partial_amount", PARTIAL, credit_note=note["code"], amount=0)
-    refuse(store, "credit_partial_amount", PARTIAL, credit_note=note["code"], amount=5001)
-    refuse(store, "credit_note_not_issued", PARTIAL, credit_note=draft["code"], amount=500)
+    refuse_action(store, "credit_partial_amount", PARTIAL, credit_note=note["code"], amount=0)
+    refuse_action(store, "credit_partial_amount", PARTIAL, credit_note=note["code"], amount=5001)
+    refuse_action(store, "credit_note_not_issued", PARTIAL, credit_note=draft["code"], amount=500)
     assert status_of(store, "credit_note", note["code"]) == "issued"
     assert records.get_record(store, "credit_note", note["code"])["amount"] == 5000
     credit(seeder, store, made, 9000, status="applied")
     records.update_record(
         store, "client_invoice", made["code"], {"subtotal": 12000, "tax": 0, "total": 12000}, ACTOR
     )
-    refuse(store, "credit_exceeds_due", PARTIAL, credit_note=note["code"], amount=5000)
+    refuse_action(store, "credit_exceeds_due", PARTIAL, credit_note=note["code"], amount=5000)
     assert status_of(store, "credit_note", note["code"]) == "issued"
     assert records.get_record(store, "credit_note", note["code"])["amount"] == 5000
 
@@ -508,18 +497,18 @@ def test_suspend_client_overdue(store, seeder):
 
 def test_suspend_client_refusals_unchanged(store, seeder):
     prospect = client(seeder, store, "Echo Media", 500000, active=False)
-    refuse(
+    refuse_action(
         store, "client_not_active", SUSPEND, client=prospect["code"], as_of=AS_OF, threshold_days=30
     )
     clean = client(seeder, store, "Foxtrot Foods", 500000)
-    refuse(
+    refuse_action(
         store, "client_no_overdue", SUSPEND, client=clean["code"], as_of=AS_OF, threshold_days=30
     )
     assert status_of(store, "client", clean["code"]) == "active"
     recent = client(seeder, store, "Golf Travel", 500000)
     on = contract(seeder, store, recent, "Golf core", 90000, 10, 100, "2026-12-31")
     invoice(seeder, store, on, 36000, 6000, "2026-05-22", status="overdue")
-    refuse(
+    refuse_action(
         store,
         "client_overdue_too_recent",
         SUSPEND,
@@ -557,7 +546,7 @@ def test_renew_contract_refusals_unchanged(store, seeder):
     draft = contract(
         seeder, store, owner, "Delta draft", 90000, 10, 100, "2026-07-15", status="draft"
     )
-    refuse(
+    refuse_action(
         store,
         "contract_not_renewable",
         RENEW,
@@ -567,7 +556,7 @@ def test_renew_contract_refusals_unchanged(store, seeder):
         monthly_fee=99000,
     )
     far = contract(seeder, store, owner, "Delta far", 90000, 10, 100, "2026-12-31")
-    refuse(
+    refuse_action(
         store,
         "contract_outside_renewal_window",
         RENEW,
@@ -577,7 +566,7 @@ def test_renew_contract_refusals_unchanged(store, seeder):
         monthly_fee=99000,
     )
     soon = contract(seeder, store, owner, "Delta soon", 90000, 10, 100, "2026-07-15")
-    refuse(
+    refuse_action(
         store,
         "renewal_not_forward",
         RENEW,
@@ -586,7 +575,7 @@ def test_renew_contract_refusals_unchanged(store, seeder):
         new_ends_on="2026-07-15",
         monthly_fee=99000,
     )
-    refuse(
+    refuse_action(
         store,
         "renewal_fee",
         RENEW,
@@ -595,7 +584,7 @@ def test_renew_contract_refusals_unchanged(store, seeder):
         new_ends_on="2027-07-15",
         monthly_fee=0,
     )
-    refuse(
+    refuse_action(
         store,
         "renewal_bad_date",
         RENEW,
@@ -647,14 +636,14 @@ def test_supersede_rate_card_refusals_unchanged(store, seeder):
     }
     refused("rate_card_not_active", act, store, SUPERSEDE, rate_card=draft["code"], **terms)
     card = rate_card(seeder, store, on, "Delta base", 20, 500, 50, "2026-03-01")
-    refuse(
+    refuse_action(
         store,
         "rate_card_not_forward",
         SUPERSEDE,
         rate_card=card["code"],
         **{**terms, "effective_from": "2026-03-01"},
     )
-    refuse(
+    refuse_action(
         store,
         "rate_card_window",
         SUPERSEDE,
