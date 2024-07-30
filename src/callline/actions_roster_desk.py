@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ActionSpec, count, ref, text
+from callline.specs import count, ref, text
 
 
 def _require_cover_free(ctx: ActionContext, cover_id: int, starts_at: str, ends_at: str) -> None:
@@ -43,13 +43,12 @@ def _require_active_cover(ctx: ActionContext, cover: dict[str, Any], owner_id: i
 
 
 @action(
-    ActionSpec(
-        "cancel_shift_with_cover",
-        "scheduling",
-        "Cancel a shift and rebook it for a cover agent",
-        "cancel_shift_with_cover",
-        (ref("shift", "shift"), ref("cover", "agent"), text("reason")),
-    )
+    "cancel_shift_with_cover",
+    "scheduling",
+    "Cancel a shift and rebook it for a cover agent",
+    ref("shift", "shift"),
+    ref("cover", "agent"),
+    text("reason"),
 )
 def cancel_shift_with_cover(ctx: ActionContext) -> dict[str, Any]:
     shift = ctx.record("shift", ctx.param("shift"))
@@ -82,13 +81,11 @@ def cancel_shift_with_cover(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "approve_leave_with_balance",
-        "scheduling",
-        "Approve leave after rechecking overlap and allowance",
-        "approve_leave_with_balance",
-        (ref("leave", "leave_request"), count("allowance_days", minimum=1, maximum=366)),
-    )
+    "approve_leave_with_balance",
+    "scheduling",
+    "Approve leave after rechecking overlap and allowance",
+    ref("leave", "leave_request"),
+    count("allowance_days", minimum=1, maximum=366),
 )
 def approve_leave_with_balance(ctx: ActionContext) -> dict[str, Any]:
     leave = ctx.record("leave_request", ctx.param("leave"))
@@ -133,13 +130,10 @@ def approve_leave_with_balance(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "complete_swap",
-        "scheduling",
-        "Complete a shift swap after rechecking cover availability",
-        "complete_swap",
-        (ref("swap", "shift_swap"),),
-    )
+    "complete_swap",
+    "scheduling",
+    "Complete a shift swap after rechecking cover availability",
+    ref("swap", "shift_swap"),
 )
 def complete_swap(ctx: ActionContext) -> dict[str, Any]:
     swap = ctx.record("shift_swap", ctx.param("swap"))
@@ -168,13 +162,11 @@ def complete_swap(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "mark_roster_worked",
-        "scheduling",
-        "Mark a published roster day worked for a queue",
-        "mark_roster_worked",
-        (text("work_date"), ref("queue", "queue")),
-    )
+    "mark_roster_worked",
+    "scheduling",
+    "Mark a published roster day worked for a queue",
+    text("work_date"),
+    ref("queue", "queue"),
 )
 def mark_roster_worked(ctx: ActionContext) -> dict[str, Any]:
     queue = ctx.record("queue", ctx.param("queue"))
@@ -212,17 +204,12 @@ def mark_roster_worked(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "reject_overtime_over_cap",
-        "scheduling",
-        "Reject overtime that would breach a monthly cap",
-        "reject_overtime_over_cap",
-        (
-            ref("request", "overtime_request"),
-            count("cap_hours", minimum=1, maximum=744),
-            text("reason"),
-        ),
-    )
+    "reject_overtime_over_cap",
+    "scheduling",
+    "Reject overtime that would breach a monthly cap",
+    ref("request", "overtime_request"),
+    count("cap_hours", minimum=1, maximum=744),
+    text("reason"),
 )
 def reject_overtime_over_cap(ctx: ActionContext) -> dict[str, Any]:
     request = ctx.record("overtime_request", ctx.param("request"))

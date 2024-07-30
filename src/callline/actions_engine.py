@@ -125,7 +125,7 @@ class ActionContext:
             raise conflict(code, message)
 
 
-def action(
+def _register(
     spec: ActionSpec,
 ) -> Callable[
     [Callable[[ActionContext], dict[str, Any]]], Callable[[ActionContext], dict[str, Any]]
@@ -140,6 +140,19 @@ def action(
         return fn
 
     return register
+
+
+def action(
+    name: str, group: str, title: str, *params: Any
+) -> Callable[
+    [Callable[[ActionContext], dict[str, Any]]], Callable[[ActionContext], dict[str, Any]]
+]:
+    """Declare an action: name, group, title, and parameter fields.
+
+    The handler function below the decorator is the implementation;
+    its registered name is the action name, derived not restated.
+    """
+    return _register(ActionSpec(name, group, title, params))
 
 
 def action_or_fail(name: str) -> ActionSpec:
@@ -186,7 +199,7 @@ def move_action(
             result[name] = record[name]
         return result
 
-    action(spec)(handler)
+    _register(spec)(handler)
 
 
 def simple_move(
@@ -205,7 +218,7 @@ def simple_move(
     key = param or entity
     params = (ref(key, entity), text("reason")) if reason else (ref(key, entity),)
     move_action(
-        ActionSpec(name, group, help_text, name, params),
+        ActionSpec(name, group, help_text, params),
         entity,
         key,
         target,

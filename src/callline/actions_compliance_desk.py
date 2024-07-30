@@ -6,19 +6,18 @@ from datetime import date
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ActionSpec, ref, text
+from callline.specs import ref, text
 
 _NEXT_SEVERITY = {"low": "medium", "medium": "high", "high": "critical", "critical": "critical"}
 
 
 @action(
-    ActionSpec(
-        "escalate_overdue_finding",
-        "compliance",
-        "Escalate an overdue audit finding one severity step",
-        "escalate_overdue_finding",
-        (ref("finding", "audit_finding"), text("as_of"), text("reason")),
-    )
+    "escalate_overdue_finding",
+    "compliance",
+    "Escalate an overdue audit finding one severity step",
+    ref("finding", "audit_finding"),
+    text("as_of"),
+    text("reason"),
 )
 def escalate_overdue_finding(ctx: ActionContext) -> dict[str, Any]:
     finding = ctx.record("audit_finding", ctx.param("finding"))
@@ -52,13 +51,12 @@ def escalate_overdue_finding(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "close_data_request_guard",
-        "compliance",
-        "Fulfil a data request once its guards clear",
-        "close_data_request_guard",
-        (ref("request", "data_request"), text("completed_on"), text("reason")),
-    )
+    "close_data_request_guard",
+    "compliance",
+    "Fulfil a data request once its guards clear",
+    ref("request", "data_request"),
+    text("completed_on"),
+    text("reason"),
 )
 def close_data_request_guard(ctx: ActionContext) -> dict[str, Any]:
     request = ctx.record("data_request", ctx.param("request"))
@@ -97,13 +95,11 @@ def close_data_request_guard(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "withdraw_consent_cascade_guard",
-        "compliance",
-        "Withdraw every active granted consent for one customer",
-        "withdraw_consent_cascade_guard",
-        (ref("consent", "consent_record"), text("reason")),
-    )
+    "withdraw_consent_cascade_guard",
+    "compliance",
+    "Withdraw every active granted consent for one customer",
+    ref("consent", "consent_record"),
+    text("reason"),
 )
 def withdraw_consent_cascade_guard(ctx: ActionContext) -> dict[str, Any]:
     consent = ctx.record("consent_record", ctx.param("consent"))

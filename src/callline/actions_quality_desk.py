@@ -10,19 +10,17 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ActionSpec, count, ref, text
+from callline.specs import count, ref, text
 
 _COACHING_OUTCOMES = ("improved", "no_change", "escalated", "needs_follow_up")
 
 
 @action(
-    ActionSpec(
-        "dispute_qa_with_reason",
-        "quality",
-        "Dispute a below-pass QA evaluation with a stated reason",
-        "dispute_qa_with_reason",
-        (ref("evaluation", "qa_evaluation"), text("reason")),
-    )
+    "dispute_qa_with_reason",
+    "quality",
+    "Dispute a below-pass QA evaluation with a stated reason",
+    ref("evaluation", "qa_evaluation"),
+    text("reason"),
 )
 def dispute_qa_with_reason(ctx: ActionContext) -> dict[str, Any]:
     evaluation = ctx.record("qa_evaluation", ctx.param("evaluation"))
@@ -43,18 +41,13 @@ def dispute_qa_with_reason(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "complete_coaching_with_outcome",
-        "quality",
-        "Complete coaching with a recognised outcome and any follow-up",
-        "complete_coaching_with_outcome",
-        (
-            ref("session", "coaching_session"),
-            text("outcome"),
-            text("completed_at"),
-            text("follow_up_at", required=False),
-        ),
-    )
+    "complete_coaching_with_outcome",
+    "quality",
+    "Complete coaching with a recognised outcome and any follow-up",
+    ref("session", "coaching_session"),
+    text("outcome"),
+    text("completed_at"),
+    text("follow_up_at", required=False),
 )
 def complete_coaching_with_outcome(ctx: ActionContext) -> dict[str, Any]:
     session = ctx.record("coaching_session", ctx.param("session"))
@@ -102,13 +95,11 @@ def complete_coaching_with_outcome(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "pass_enrollment_score_guard",
-        "quality",
-        "Pass an attending enrollment only at or above the pass score",
-        "pass_enrollment_score_guard",
-        (ref("enrollment", "training_enrollment"), count("score", maximum=100)),
-    )
+    "pass_enrollment_score_guard",
+    "quality",
+    "Pass an attending enrollment only at or above the pass score",
+    ref("enrollment", "training_enrollment"),
+    count("score", maximum=100),
 )
 def pass_enrollment_score_guard(ctx: ActionContext) -> dict[str, Any]:
     enrollment = ctx.record("training_enrollment", ctx.param("enrollment"))
@@ -131,18 +122,13 @@ def pass_enrollment_score_guard(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "schedule_coaching_for_low_qa",
-        "quality",
-        "Schedule coaching when final QA averages below 70",
-        "schedule_coaching_for_low_qa",
-        (
-            ref("agent", "agent"),
-            ref("coach", "agent"),
-            text("topic"),
-            text("scheduled_at"),
-        ),
-    )
+    "schedule_coaching_for_low_qa",
+    "quality",
+    "Schedule coaching when final QA averages below 70",
+    ref("agent", "agent"),
+    ref("coach", "agent"),
+    text("topic"),
+    text("scheduled_at"),
 )
 def schedule_coaching_for_low_qa(ctx: ActionContext) -> dict[str, Any]:
     agent = ctx.record("agent", ctx.param("agent"))
@@ -157,8 +143,7 @@ def schedule_coaching_for_low_qa(ctx: ActionContext) -> dict[str, Any]:
         (agent["id"],),
     )
     score_sum = ctx.tally(
-        "SELECT COALESCE(SUM(score), 0) FROM qa_evaluation "
-        "WHERE agent = ? AND status = 'final'",
+        "SELECT COALESCE(SUM(score), 0) FROM qa_evaluation WHERE agent = ? AND status = 'final'",
         (agent["id"],),
     )
     ctx.require(
@@ -193,13 +178,10 @@ def schedule_coaching_for_low_qa(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "close_review_acknowledged",
-        "quality",
-        "Close an acknowledged review with no open QA dispute",
-        "close_review_acknowledged",
-        (ref("review", "performance_review"),),
-    )
+    "close_review_acknowledged",
+    "quality",
+    "Close an acknowledged review with no open QA dispute",
+    ref("review", "performance_review"),
 )
 def close_review_acknowledged(ctx: ActionContext) -> dict[str, Any]:
     review = ctx.record("performance_review", ctx.param("review"))

@@ -17,17 +17,15 @@ from typing import Any
 
 from callline.actions_engine import ActionContext, action
 from callline.clock import parse_date
-from callline.specs import ActionSpec, count, money, pct, ref, text
+from callline.specs import count, money, pct, ref, text
 
 
 @action(
-    ActionSpec(
-        "void_invoice_with_credit_guard",
-        "clients",
-        "Void an invoice with no applied credit against it",
-        "void_invoice_with_credit_guard",
-        (ref("invoice", "client_invoice"), text("reason")),
-    )
+    "void_invoice_with_credit_guard",
+    "clients",
+    "Void an invoice with no applied credit against it",
+    ref("invoice", "client_invoice"),
+    text("reason"),
 )
 def void_invoice_with_credit_guard(ctx: ActionContext) -> dict[str, Any]:
     invoice = ctx.record("client_invoice", ctx.param("invoice"))
@@ -60,13 +58,11 @@ def void_invoice_with_credit_guard(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "apply_credit_partial",
-        "clients",
-        "Apply part of an issued credit note, keeping the remainder issued",
-        "apply_credit_partial",
-        (ref("credit_note", "credit_note"), money("amount")),
-    )
+    "apply_credit_partial",
+    "clients",
+    "Apply part of an issued credit note, keeping the remainder issued",
+    ref("credit_note", "credit_note"),
+    money("amount"),
 )
 def apply_credit_partial(ctx: ActionContext) -> dict[str, Any]:
     note = ctx.record("credit_note", ctx.param("credit_note"))
@@ -114,13 +110,12 @@ def apply_credit_partial(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "suspend_client_overdue",
-        "clients",
-        "Suspend an active client whose overdue debt is aged enough",
-        "suspend_client_overdue",
-        (ref("client", "client"), text("as_of"), count("threshold_days", minimum=1)),
-    )
+    "suspend_client_overdue",
+    "clients",
+    "Suspend an active client whose overdue debt is aged enough",
+    ref("client", "client"),
+    text("as_of"),
+    count("threshold_days", minimum=1),
 )
 def suspend_client_overdue(ctx: ActionContext) -> dict[str, Any]:
     client = ctx.record("client", ctx.param("client"))
@@ -155,13 +150,13 @@ def suspend_client_overdue(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "renew_contract_window",
-        "clients",
-        "Renew a contract inside its expiry window as a successor",
-        "renew_contract_window",
-        (ref("contract", "contract"), text("as_of"), text("new_ends_on"), money("monthly_fee")),
-    )
+    "renew_contract_window",
+    "clients",
+    "Renew a contract inside its expiry window as a successor",
+    ref("contract", "contract"),
+    text("as_of"),
+    text("new_ends_on"),
+    money("monthly_fee"),
 )
 def renew_contract_window(ctx: ActionContext) -> dict[str, Any]:
     contract = ctx.record("contract", ctx.param("contract"))
@@ -216,20 +211,15 @@ def renew_contract_window(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "supersede_rate_card",
-        "clients",
-        "Supersede an active rate card with a later-dated replacement",
-        "supersede_rate_card",
-        (
-            ref("rate_card", "rate_card"),
-            text("new_name"),
-            money("per_minute"),
-            money("per_ticket"),
-            pct("after_hours_uplift"),
-            text("effective_from"),
-        ),
-    )
+    "supersede_rate_card",
+    "clients",
+    "Supersede an active rate card with a later-dated replacement",
+    ref("rate_card", "rate_card"),
+    text("new_name"),
+    money("per_minute"),
+    money("per_ticket"),
+    pct("after_hours_uplift"),
+    text("effective_from"),
 )
 def supersede_rate_card(ctx: ActionContext) -> dict[str, Any]:
     card = ctx.record("rate_card", ctx.param("rate_card"))
