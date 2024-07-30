@@ -11,17 +11,15 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ActionSpec, count, ref, stamp_f, text
+from callline.specs import count, ref, stamp_f, text
 
 
 @action(
-    ActionSpec(
-        "approve_staffing_plan_gap_guard",
-        "workforce",
-        "Approve a staffing plan within a planned-gap tolerance",
-        "approve_staffing_plan_gap_guard",
-        (ref("plan", "staffing_plan"), count("max_gap", minimum=0, maximum=1000)),
-    )
+    "approve_staffing_plan_gap_guard",
+    "workforce",
+    "Approve a staffing plan within a planned-gap tolerance",
+    ref("plan", "staffing_plan"),
+    count("max_gap", minimum=0, maximum=1000),
 )
 def approve_staffing_plan_gap_guard(ctx: ActionContext) -> dict[str, Any]:
     plan = ctx.record("staffing_plan", ctx.param("plan"))
@@ -66,17 +64,12 @@ def approve_staffing_plan_gap_guard(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "excuse_adherence_event",
-        "workforce",
-        "Excuse a recorded adherence event within a minute cap",
-        "excuse_adherence_event",
-        (
-            ref("event", "adherence_event"),
-            count("max_minutes", minimum=0, maximum=1440),
-            text("reason"),
-        ),
-    )
+    "excuse_adherence_event",
+    "workforce",
+    "Excuse a recorded adherence event within a minute cap",
+    ref("event", "adherence_event"),
+    count("max_minutes", minimum=0, maximum=1440),
+    text("reason"),
 )
 def excuse_adherence_event(ctx: ActionContext) -> dict[str, Any]:
     event = ctx.record("adherence_event", ctx.param("event"))
@@ -111,13 +104,11 @@ def excuse_adherence_event(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "flag_break_overrun",
-        "workforce",
-        "Flag a closed break that reached eighty percent of its aux limit",
-        "flag_break_overrun",
-        (ref("entry", "break_entry"), text("reason")),
-    )
+    "flag_break_overrun",
+    "workforce",
+    "Flag a closed break that reached eighty percent of its aux limit",
+    ref("entry", "break_entry"),
+    text("reason"),
 )
 def flag_break_overrun(ctx: ActionContext) -> dict[str, Any]:
     entry = ctx.record("break_entry", ctx.param("entry"))
@@ -143,13 +134,10 @@ def flag_break_overrun(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "publish_forecast_supersede",
-        "workforce",
-        "Publish a forecast and supersede earlier published intervals",
-        "publish_forecast_supersede",
-        (ref("forecast", "forecast"),),
-    )
+    "publish_forecast_supersede",
+    "workforce",
+    "Publish a forecast and supersede earlier published intervals",
+    ref("forecast", "forecast"),
 )
 def publish_forecast_supersede(ctx: ActionContext) -> dict[str, Any]:
     forecast = ctx.record("forecast", ctx.param("forecast"))
@@ -180,13 +168,12 @@ def publish_forecast_supersede(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "close_break_entry",
-        "workforce",
-        "Close an open break within its aux limit",
-        "close_break_entry",
-        (ref("entry", "break_entry"), stamp_f("ended_at"), count("minutes", maximum=1440)),
-    )
+    "close_break_entry",
+    "workforce",
+    "Close an open break within its aux limit",
+    ref("entry", "break_entry"),
+    stamp_f("ended_at"),
+    count("minutes", maximum=1440),
 )
 def close_break_entry(ctx: ActionContext) -> dict[str, Any]:
     entry = ctx.record("break_entry", ctx.param("entry"))

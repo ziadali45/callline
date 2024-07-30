@@ -14,12 +14,16 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ActionSpec, ref, text
+from callline.specs import ref, text
 
 
-@action(ActionSpec(
-    "decommission_trunk_guard", "telephony", "Decommission a suspended trunk",
-    "decommission_trunk_guard", (ref("trunk", "trunk"), text("reason"))))
+@action(
+    "decommission_trunk_guard",
+    "telephony",
+    "Decommission a suspended trunk",
+    ref("trunk", "trunk"),
+    text("reason"),
+)
 def decommission_trunk_guard(ctx: ActionContext) -> dict[str, Any]:
     trunk = ctx.record("trunk", ctx.param("trunk"))
     ctx.require_status(
@@ -51,9 +55,13 @@ def decommission_trunk_guard(ctx: ActionContext) -> dict[str, Any]:
     }
 
 
-@action(ActionSpec(
-    "assign_extension_site_check", "telephony", "Assign an extension at a matching site",
-    "assign_extension_site_check", (ref("extension", "extension"), ref("agent", "agent"))))
+@action(
+    "assign_extension_site_check",
+    "telephony",
+    "Assign an extension at a matching site",
+    ref("extension", "extension"),
+    ref("agent", "agent"),
+)
 def assign_extension_site_check(ctx: ActionContext) -> dict[str, Any]:
     extension = ctx.record("extension", ctx.param("extension"))
     agent = ctx.record("agent", ctx.param("agent"))
@@ -91,9 +99,13 @@ def assign_extension_site_check(ctx: ActionContext) -> dict[str, Any]:
     }
 
 
-@action(ActionSpec(
-    "retire_ivr_flow_live_guard", "telephony", "Retire a live IVR flow",
-    "retire_ivr_flow_live_guard", (ref("flow", "ivr_flow"), text("reason"))))
+@action(
+    "retire_ivr_flow_live_guard",
+    "telephony",
+    "Retire a live IVR flow",
+    ref("flow", "ivr_flow"),
+    text("reason"),
+)
 def retire_ivr_flow_live_guard(ctx: ActionContext) -> dict[str, Any]:
     flow = ctx.record("ivr_flow", ctx.param("flow"))
     ctx.require_status(
@@ -117,9 +129,13 @@ def retire_ivr_flow_live_guard(ctx: ActionContext) -> dict[str, Any]:
     }
 
 
-@action(ActionSpec(
-    "place_recording_legal_hold", "telephony", "Place a recording on legal hold",
-    "place_recording_legal_hold", (ref("recording", "recording"), text("reason"))))
+@action(
+    "place_recording_legal_hold",
+    "telephony",
+    "Place a recording on legal hold",
+    ref("recording", "recording"),
+    text("reason"),
+)
 def place_recording_legal_hold(ctx: ActionContext) -> dict[str, Any]:
     done, previous = ctx.guarded_move(
         "recording",
@@ -133,9 +149,13 @@ def place_recording_legal_hold(ctx: ActionContext) -> dict[str, Any]:
     return _hold_result(done, previous)
 
 
-@action(ActionSpec(
-    "release_recording_hold", "telephony", "Release a recording from legal hold",
-    "release_recording_hold", (ref("recording", "recording"), text("reason"))))
+@action(
+    "release_recording_hold",
+    "telephony",
+    "Release a recording from legal hold",
+    ref("recording", "recording"),
+    text("reason"),
+)
 def release_recording_hold(ctx: ActionContext) -> dict[str, Any]:
     done, previous = ctx.guarded_move(
         "recording",

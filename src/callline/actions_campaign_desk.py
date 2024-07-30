@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ActionSpec, money, ref, text
+from callline.specs import money, ref, text
 
 OPEN_LEAD = ("new", "queued", "contacted")
 ATTEMPT_CAP = 6
@@ -31,13 +31,11 @@ def _walk_lead(
 
 
 @action(
-    ActionSpec(
-        "exhaust_lead_attempts_guard",
-        "campaigns",
-        "Exhaust a lead that has used every attempt",
-        "exhaust_lead_attempts_guard",
-        (ref("lead", "lead"), text("reason")),
-    )
+    "exhaust_lead_attempts_guard",
+    "campaigns",
+    "Exhaust a lead that has used every attempt",
+    ref("lead", "lead"),
+    text("reason"),
 )
 def exhaust_lead_attempts_guard(ctx: ActionContext) -> dict[str, Any]:
     lead = ctx.record("lead", ctx.param("lead"))
@@ -59,18 +57,13 @@ def exhaust_lead_attempts_guard(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "convert_lead_sale_disposition",
-        "campaigns",
-        "Convert a lead under an active sale disposition",
-        "convert_lead_sale_disposition",
-        (
-            ref("lead", "lead"),
-            ref("disposition", "disposition"),
-            ref("agent", "agent"),
-            text("attempted_at"),
-        ),
-    )
+    "convert_lead_sale_disposition",
+    "campaigns",
+    "Convert a lead under an active sale disposition",
+    ref("lead", "lead"),
+    ref("disposition", "disposition"),
+    ref("agent", "agent"),
+    text("attempted_at"),
 )
 def convert_lead_sale_disposition(ctx: ActionContext) -> dict[str, Any]:
     lead = ctx.record("lead", ctx.param("lead"))
@@ -123,13 +116,12 @@ def convert_lead_sale_disposition(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "pause_campaign_budget_guard",
-        "campaigns",
-        "Pause an active campaign whose budget is spent",
-        "pause_campaign_budget_guard",
-        (ref("campaign", "campaign"), money("spent_cents"), text("reason")),
-    )
+    "pause_campaign_budget_guard",
+    "campaigns",
+    "Pause an active campaign whose budget is spent",
+    ref("campaign", "campaign"),
+    money("spent_cents"),
+    text("reason"),
 )
 def pause_campaign_budget_guard(ctx: ActionContext) -> dict[str, Any]:
     campaign = ctx.record("campaign", ctx.param("campaign"))
@@ -158,13 +150,11 @@ def pause_campaign_budget_guard(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "retire_script_superseded",
-        "campaigns",
-        "Retire an active script superseded by a newer version",
-        "retire_script_superseded",
-        (ref("script", "script"), text("reason")),
-    )
+    "retire_script_superseded",
+    "campaigns",
+    "Retire an active script superseded by a newer version",
+    ref("script", "script"),
+    text("reason"),
 )
 def retire_script_superseded(ctx: ActionContext) -> dict[str, Any]:
     script = ctx.record("script", ctx.param("script"))
@@ -184,13 +174,12 @@ def retire_script_superseded(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "archive_knowledge_reviewed",
-        "campaigns",
-        "Archive a reviewed article replaced in its category",
-        "archive_knowledge_reviewed",
-        (ref("article", "knowledge_article"), text("reviewed_on"), text("reason")),
-    )
+    "archive_knowledge_reviewed",
+    "campaigns",
+    "Archive a reviewed article replaced in its category",
+    ref("article", "knowledge_article"),
+    text("reviewed_on"),
+    text("reason"),
 )
 def archive_knowledge_reviewed(ctx: ActionContext) -> dict[str, Any]:
     article = ctx.record("knowledge_article", ctx.param("article"))
