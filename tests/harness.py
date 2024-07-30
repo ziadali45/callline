@@ -195,9 +195,7 @@ def refuse_action(store: Store, code: str, name: str, **params: Any) -> None:
     refused(code, act, store, name, **params)
 
 
-def assert_desk_registered(
-    report_names: Any, action_names: Any, group: str
-) -> None:
+def assert_desk_registered(report_names: Any, action_names: Any, group: str) -> None:
     """Every named report/action is registered under exactly this group."""
     from callline.actions_engine import ACTIONS
     from callline.reports_engine import REPORTS
@@ -220,7 +218,7 @@ def assert_reports_empty_quiet(
     from callline.reports_engine import REPORTS
 
     for name in report_names:
-        params = {"as_of": as_of} if "as_of" in REPORTS[name].params else {}
+        params = {p: as_of if p == "as_of" else 14 for p in REPORTS[name].params}
         result = report_result(store, name, **params)
         assert result["alerts"] == 0, name
         if banded and name in banded:
