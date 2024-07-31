@@ -134,7 +134,9 @@ def get_record(store: Store, entity: str, key: object) -> Record:
     # A numeric-looking code wins over the id it resembles.
     row = store.conn.execute(f"SELECT * FROM {spec.table} WHERE code = ?", (str(key),)).fetchone()
     if row is None and (isinstance(key, int) or str(key).isdigit()):
-        row = store.conn.execute(f"SELECT * FROM {spec.table} WHERE id = ?", (int(str(key)),)).fetchone()
+        row = store.conn.execute(
+            f"SELECT * FROM {spec.table} WHERE id = ?", (int(str(key)),)
+        ).fetchone()
     if row is None:
         raise not_found(spec.label, key)
     return dict(row)
