@@ -3,11 +3,10 @@
 import pytest
 
 from callline import analytics, records
-from callline.errors import CalllineError
 from callline.reports import REPORTS
 from callline.reports_engine import run_report
 from callline.store import Store
-from harness import ACTOR, Seeder, act, run_json
+from harness import ACTOR, Seeder, act, refused, run_json
 from harness import move_record as move
 from harness import walk_record as walk
 
@@ -18,13 +17,6 @@ def rows(result):
 
 def jrows(payload, *keys):  # CLI JSON sorts keys, so name the columns
     return [tuple(row[key] for key in keys) for row in payload["rows"]]
-
-
-def refused(code, fn, *args, **kwargs):
-    with pytest.raises(CalllineError) as caught:
-        fn(*args, **kwargs)
-    assert caught.value.code == code
-    return caught.value
 
 
 def recording(store, sd, queue, seconds, targets=(), **overrides):
