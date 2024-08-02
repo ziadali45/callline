@@ -19,12 +19,31 @@ def default_params(spec):
     return {name: PARAM_DEFAULTS.get(name, 1) for name in spec.params}
 
 
+# Banded reports return their fixed band rows even with no data;
+# every other report returns no rows and no alerts on an empty store.
+BANDED_EMPTY = {
+    "finding_ageing_bands": [
+        {"band": "0-14", "findings": 0, "high_or_critical": 0, "overdue": 0, "share_bp": 0},
+        {"band": "15-30", "findings": 0, "high_or_critical": 0, "overdue": 0, "share_bp": 0},
+        {"band": "31-90", "findings": 0, "high_or_critical": 0, "overdue": 0, "share_bp": 0},
+        {"band": "91+", "findings": 0, "high_or_critical": 0, "overdue": 0, "share_bp": 0},
+    ],
+    "qa_score_bands": [
+        {"band": "below_60", "band_start": 0, "evaluations": 0, "share_per_mille": 0},
+        {"band": "60_to_79", "band_start": 60, "evaluations": 0, "share_per_mille": 0},
+        {"band": "80_to_89", "band_start": 80, "evaluations": 0, "share_per_mille": 0},
+        {"band": "90_to_100", "band_start": 90, "evaluations": 0, "share_per_mille": 0},
+    ],
+}
+
+
 @pytest.mark.parametrize("name", sorted(REPORTS))
 def test_report_runs_empty(store, name):
     result = run_report(store, name, default_params(REPORTS[name]))
     assert result["report"] == name
-    assert isinstance(result["rows"], list)
-    assert result["alerts"] >= 0
+    assert result["alerts"] == 0
+    assert result["rows"] == BANDED_EMPTY.get(name, [])
+    assert result["row_count"] == len(result["rows"])
 
 
 def test_unknown_report_refused(store):
