@@ -122,11 +122,12 @@ def entity_sweep_cases() -> list[tuple[str, str]]:
     return [(spec.group, spec.name) for spec in ENTITIES.values()]
 
 
-def refused(code: str, fn: Any, *args: Any, **kwargs: Any) -> None:
+def refused(code: str, fn: Any, *args: Any, **kwargs: Any) -> CalllineError:
     """Assert a call refuses with exactly this stable error code."""
     with pytest.raises(CalllineError) as caught:
         fn(*args, **kwargs)
     assert caught.value.code == code
+    return caught.value
 
 
 def status_of(store: Store, entity: str, code: object) -> str:

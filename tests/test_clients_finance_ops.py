@@ -1,12 +1,10 @@
 """Exact-figure scenarios for clients, finance, compliance, facilities."""
 
-import pytest
 
 from callline import records
 from callline.actions import run_action
-from callline.errors import CalllineError
 from callline.reports_engine import run_report
-from harness import ACTOR, run_json
+from harness import ACTOR, refused, run_json
 
 
 def act(store, name, **params):
@@ -19,12 +17,6 @@ def move(store, entity, record, target):
 
 def row_for(result, key, value):
     return next(row for row in result["rows"] if row[key] == value)
-
-
-def refused(code, fn, *args, **kwargs):
-    with pytest.raises(CalllineError) as caught:
-        fn(*args, **kwargs)
-    assert caught.value.code == code
 
 
 def test_clients_by_status_exact(store, seeder):

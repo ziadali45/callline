@@ -13,9 +13,8 @@ import pytest
 
 from callline import records
 from callline.actions import run_action
-from callline.errors import CalllineError
 from callline.reports_engine import run_report
-from harness import ACTOR, run_json
+from harness import ACTOR, refused, run_json
 
 ACTIVE = ("training", "active")
 
@@ -42,13 +41,6 @@ def update(seeder, entity, code, values):
 
 def act(seeder, name, **params):
     return run_action(seeder.store, name, params, ACTOR)["result"]
-
-
-def refused(code, fn, *args, **kwargs):
-    with pytest.raises(CalllineError) as caught:
-        fn(*args, **kwargs)
-    assert caught.value.code == code
-    return caught.value
 
 
 def tuples(result, *columns):
