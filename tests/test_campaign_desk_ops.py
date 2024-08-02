@@ -7,7 +7,7 @@ import pytest
 from callline import actions_campaign_desk, records, reports_campaign_desk
 from callline.actions_engine import ACTIONS
 from callline.reports_engine import REPORTS
-from harness import act, refused, status_of
+from harness import act, refused, status_of, table_rows
 from harness import report_result as rows
 from harness import walk_record as walk
 
@@ -39,11 +39,6 @@ DESK_ACTIONS = (
     "retire_script_superseded",
     "archive_knowledge_reviewed",
 )
-
-
-def table(keys, *tuples):
-    """Whole ordered rows from compact tuples, keys named once."""
-    return [dict(zip(keys.split(), values, strict=True)) for values in tuples]
 
 
 def client(store, seeder, name, target="active"):
@@ -160,7 +155,7 @@ def test_lead_ageing_exhaustion_exact(store, seeder):
 
     ageing = rows(store, "lead_ageing_buckets", as_of="2026-03-31")
     assert ageing["alerts"] == 0
-    assert ageing["rows"] == table(
+    assert ageing["rows"] == table_rows(
         "bucket leads attempts untouched",
         ("0-7", 3, 12, 1),
         ("8-30", 1, 5, 0),
@@ -169,13 +164,13 @@ def test_lead_ageing_exhaustion_exact(store, seeder):
     )
     exhaustion = rows(store, "lead_attempt_exhaustion")
     assert exhaustion["alerts"] == 2
-    assert exhaustion["rows"] == table(
+    assert exhaustion["rows"] == table_rows(
         "campaign open_leads at_cap near_cap attempts attempts_remaining",
         ("Beta", 2, 2, 0, 12, 0),
         ("Alpha", 6, 1, 2, 16, 20),
     )
     by_list = rows(store, "lead_exhaustion_by_list")
-    assert by_list["rows"] == table(
+    assert by_list["rows"] == table_rows(
         "list campaign leads exhausted converted open_leads attempts avg_attempts_x100",
         ("a-old", "Alpha", 6, 1, 1, 3, 21, 350),
         ("a-feb", "Alpha", 1, 0, 0, 1, 1, 100),
@@ -200,14 +195,14 @@ def test_conversion_source_priority_yield_exact(store, seeder):
     lead(store, seeder, partner, "Q1", "new", attempts=0, priority=9)
 
     source = rows(store, "conversion_by_list_source")
-    assert source["rows"] == table(
+    assert source["rows"] == table_rows(
         "source lists leads converted conversion_bp attempts do_not_call",
         ("purchased", 1, 4, 2, 5000, 6, 1),
         ("referral", 1, 3, 1, 3333, 11, 0),
         ("partner", 1, 1, 0, 0, 0, 0),
     )
     priority = rows(store, "conversion_by_lead_priority")
-    assert priority["rows"] == table(
+    assert priority["rows"] == table_rows(
         "priority leads converted conversion_bp do_not_call attempts",
         (1, 3, 2, 6666, 0, 3),
         (2, 3, 1, 3333, 0, 13),
@@ -216,7 +211,7 @@ def test_conversion_source_priority_yield_exact(store, seeder):
     )
     yield_rows = rows(store, "list_yield_vs_records")
     assert yield_rows["alerts"] == 2
-    assert yield_rows["rows"] == table(
+    assert yield_rows["rows"] == table_rows(
         "list source record_count leads_loaded loaded_bp shortfall_records converted open_leads",
         ("P", "purchased", 10, 4, 4000, 6, 2, 1),
         ("R", "referral", 4, 3, 7500, 1, 1, 1),
@@ -244,14 +239,14 @@ def test_attempt_timing_and_agent_productivity_exact(store, seeder):
     attempt(seeder, four, ben, "no_answer", "2026-03-06T09:00:00+00:00")
 
     timing = rows(store, "attempt_timing_by_campaign")
-    assert timing["rows"] == table(
+    assert timing["rows"] == table_rows(
         "campaign attempts leads_touched "
         "agents attempts_per_lead_x100 first_attempt_at last_attempt_at",
         ("Alpha", 4, 2, 2, 200, "2026-03-01T09:00:00+00:00", "2026-03-05T09:00:00+00:00"),
         ("Beta", 2, 2, 2, 100, "2026-03-04T09:00:00+00:00", "2026-03-06T09:00:00+00:00"),
     )
     productivity = rows(store, "agent_attempt_productivity")
-    assert productivity["rows"] == table(
+    assert productivity["rows"] == table_rows(
         "agent agent_status attempts leads_touched conversions conversion_bp refused no_answer",
         ("Ada", "active", 4, 3, 1, 2500, 1, 1),
         ("Ben", "active", 2, 2, 1, 5000, 0, 1),
@@ -317,7 +312,7 @@ def test_cost_budget_and_pace_exact(store, seeder):
 
     cost = rows(store, "cost_per_conversion_by_campaign")
     assert cost["alerts"] == 2
-    assert cost["rows"] == table(
+    assert cost["rows"] == table_rows(
         "campaign budget_cents target_conversions "
         "converted budget_per_target_cents cost_per_conversion_cents cost_vs_plan_bp",
         ("Delta", 90000, 6, 3, 15000, 30000, 20000),
@@ -326,14 +321,14 @@ def test_cost_budget_and_pace_exact(store, seeder):
         ("Gamma", 30000, 0, 0, 0, 0, 0),
     )
     budget = rows(store, "campaign_budget_by_client")
-    assert budget["rows"] == table(
+    assert budget["rows"] == table_rows(
         "client campaigns active_campaigns budget_cents target_conversions budget_per_target_cents",
         ("Acme", 2, 1, 170000, 14, 12142),
         ("Globex", 2, 1, 120000, 6, 20000),
     )
     pace = rows(store, "campaign_pace_vs_target", as_of="2026-03-16")
     assert pace["alerts"] == 1
-    assert pace["rows"] == table(
+    assert pace["rows"] == table_rows(
         "campaign status window_days elapsed_days "
         "converted target_conversions pace_bp elapsed_bp shortfall_bp",
         ("Delta", "active", 28, 28, 3, 6, 5000, 10000, 5000),
@@ -377,14 +372,14 @@ def test_do_not_call_and_consent_exact(store, seeder):
 
     compliance = rows(store, "do_not_call_compliance")
     assert compliance["alerts"] == 1
-    assert compliance["rows"] == table(
+    assert compliance["rows"] == table_rows(
         "campaign leads do_not_call do_not_call_bp attempts_on_do_not_call",
         ("Alpha", 10, 2, 2000, 4),
         ("Beta", 4, 0, 0, 0),
     )
     coverage = rows(store, "consent_coverage_by_campaign")
     assert coverage["alerts"] == 1
-    assert coverage["rows"] == table(
+    assert coverage["rows"] == table_rows(
         "campaign leads consented withdrawn uncovered",
         ("Alpha", 6, 2, 1, 4),
         ("Beta", 4, 4, 0, 0),
@@ -408,7 +403,7 @@ def test_script_and_client_queue_coverage_exact(store, seeder):
 
     coverage = rows(store, "script_version_coverage")
     assert coverage["alerts"] == 2
-    assert coverage["rows"] == table(
+    assert coverage["rows"] == table_rows(
         "queue queue_status scripts active_scripts active_version missing_active_script",
         ("Billing", "planned", 1, 0, 0, 1),
         ("Retention", "active", 0, 0, 0, 1),
@@ -417,7 +412,7 @@ def test_script_and_client_queue_coverage_exact(store, seeder):
     )
     superseded = rows(store, "script_superseded_versions")
     assert superseded["alerts"] == 2
-    assert superseded["rows"] == table(
+    assert superseded["rows"] == table_rows(
         "script versions highest_version active_version retired pending stale_active",
         ("Pitch", 3, 3, 2, 1, 1, 1),
         ("Solo", 2, 2, 1, 1, 0, 1),
@@ -426,7 +421,7 @@ def test_script_and_client_queue_coverage_exact(store, seeder):
     )
     clients = rows(store, "client_queue_script_coverage")
     assert clients["alerts"] == 1
-    assert clients["rows"] == table(
+    assert clients["rows"] == table_rows(
         "client queues active_queues queues_with_active_script uncovered_active_queues",
         ("Globex", 2, 1, 0, 1),
         ("Acme", 2, 2, 2, 0),
@@ -454,14 +449,14 @@ def test_knowledge_backlog_and_dispositions_exact(store, seeder):
 
     backlog = rows(store, "knowledge_review_backlog", as_of="2026-03-31")
     assert backlog["alerts"] == 2
-    assert backlog["rows"] == table(
+    assert backlog["rows"] == table_rows(
         "category live_articles overdue due_within_30 oldest_due_on max_overdue_days",
         ("billing", 3, 1, 1, "2026-03-01", 30),
         ("shipping", 1, 1, 0, "2026-02-15", 44),
     )
     coverage = rows(store, "sale_disposition_coverage")
     assert coverage["alerts"] == 1
-    assert coverage["rows"] == table(
+    assert coverage["rows"] == table_rows(
         "category dispositions active "
         "active_sales active_callbacks retired missing_sale_disposition",
         ("support", 3, 2, 0, 1, 1, 1),
