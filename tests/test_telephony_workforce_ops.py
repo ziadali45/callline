@@ -70,16 +70,17 @@ def confirmed(store, sd, agent, kind, minutes):
 
 
 TW = sorted(n for n, s in REPORTS.items() if s.group in ("telephony", "workforce"))
-PARAMS = {
-    "recordings_past_retention": {"as_of": "2026-06-01"},
-    "forecast_accuracy_inputs": {"on_date": "2026-06-01"},
-}
 
 
 @pytest.mark.parametrize("name", TW)
 def test_reports_empty(store, name):
-    assert len(TW) == 19
-    result = run_report(store, name, PARAMS.get(name, {}))
+    # Base plus desk reports in both groups; exact count guards the catalogue.
+    assert len(TW) == 57
+    params = {
+        p: "2026-06-01" if p in ("as_of", "on_date", "from_date") else 14
+        for p in REPORTS[name].params
+    }
+    result = run_report(store, name, params)
     assert (result["rows"], result["row_count"], result["alerts"]) == ([], 0, 0)
 
 
