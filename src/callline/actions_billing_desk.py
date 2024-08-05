@@ -171,7 +171,6 @@ def renew_contract_window(ctx: ActionContext) -> dict[str, Any]:
     ends = parse_date(str(contract["ends_on"]))
     if as_of is None or new_ends is None or ends is None:
         ctx.refuse("renewal_bad_date", "renewal dates must be ISO calendar dates")
-        raise AssertionError("unreachable")  # ctx.refuse always raises
     days_left = (ends - as_of).days
     ctx.require(
         0 <= days_left <= 90,
