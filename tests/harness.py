@@ -219,7 +219,14 @@ def assert_reports_empty_quiet(
     from callline.reports_engine import REPORTS
 
     for name in report_names:
-        params = {p: as_of if p == "as_of" else 14 for p in REPORTS[name].params}
+        params = {
+            p: as_of
+            if p in ("as_of", "from_date", "on_date")
+            else "2026-12-31"
+            if "until" in p
+            else 14
+            for p in REPORTS[name].params
+        }
         result = report_result(store, name, **params)
         assert result["alerts"] == 0, name
         if banded and name in banded:
