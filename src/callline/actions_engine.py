@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NoReturn
 
 from callline import records
 from callline.errors import conflict, validation
@@ -117,7 +117,7 @@ class ActionContext:
     def require_zero(self, sql: str, params: tuple[object, ...], code: str, message: str) -> None:
         self.require(self.tally(sql, params) == 0, code, message)
 
-    def refuse(self, code: str, message: str) -> None:
+    def refuse(self, code: str, message: str) -> NoReturn:
         raise conflict(code, message)
 
     def require(self, condition: bool, code: str, message: str) -> None:

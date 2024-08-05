@@ -40,10 +40,8 @@ def _convert(store: Store, field: Field, raw: str) -> object:
             return False
         raise validation("bad_type", f"{field.name} {raw!r} is not true or false")
     if field.kind == "ref":
-        target = field.ref or ""
-        if raw.isdigit():
-            return int(raw)
-        return records.get_record(store, target, raw)["id"]
+        # Code-first: a numeric record code wins over the numeric id.
+        return records.get_record(store, field.ref or "", raw)["id"]
     return raw
 
 
