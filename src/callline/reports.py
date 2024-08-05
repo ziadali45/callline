@@ -62,8 +62,6 @@ _MODULES = (
     reports_workforce_desk,
     reports_workforce_service,
     reports_compliance_desk,
-    reports_billing_desk,
-    reports_billing_ageing,
 )
 
 __all__ = ["REPORTS", "ReportSpec", "report_or_fail", "run_report"]

@@ -28,7 +28,6 @@ _MODULES = (
     actions_telephony_desk,
     actions_workforce_desk,
     actions_compliance_desk,
-    actions_billing_desk,
 )
 
 __all__ = ["ACTIONS", "ActionSpec", "action_or_fail", "run_action"]

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Billing desk reports and guarded actions (ageing bands, credit
+  utilisation, void/partial-credit/suspension/renewal guards).
+- Catalogue now declares 262 reports and 74 actions (778 leaves).
+
 ## 0.2.0
 
 - Second-order desk reports and guarded actions for interactions,
