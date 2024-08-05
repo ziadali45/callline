@@ -8,9 +8,14 @@ Averages are scaled by ten and rates are per-mille integers.
 import callline.actions_quality_desk
 import callline.reports_quality_desk  # noqa: F401  (registers the reports)
 from callline import records
-from callline.actions_engine import ACTIONS
-from callline.reports_engine import REPORTS
-from harness import ACTOR, act, refused, status_of
+from harness import (
+    ACTOR,
+    act,
+    assert_desk_registered,
+    assert_reports_empty_quiet,
+    refused,
+    status_of,
+)
 from harness import named_agent as agent
 from harness import report_result as rows
 
@@ -145,28 +150,20 @@ def count_rows(store, table):
 
 
 def test_quality_desk_registration_and_empty_quiet(store):
-    assert {name: REPORTS[name].group for name in REPORT_NAMES} == {
-        name: "quality" for name in REPORT_NAMES
-    }
-    assert {name: ACTIONS[name].group for name in ACTION_NAMES} == {
-        name: "quality" for name in ACTION_NAMES
-    }
+    assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "quality")
     assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 5
-    for name in REPORT_NAMES:
-        params = {}
-        if name == "certification_expiry_risk":
-            params = {"from_date": "2026-01-01", "until_date": "2026-06-30"}
-        result = rows(store, name, **params)
-        assert result["alerts"] == 0, name
-        if name == "qa_score_bands":
-            assert result["rows"] == [
-                {"band": "below_60", "band_start": 0, "evaluations": 0, "share_per_mille": 0},
-                {"band": "60_to_79", "band_start": 60, "evaluations": 0, "share_per_mille": 0},
-                {"band": "80_to_89", "band_start": 80, "evaluations": 0, "share_per_mille": 0},
-                {"band": "90_to_100", "band_start": 90, "evaluations": 0, "share_per_mille": 0},
-            ]
-        else:
-            assert result["rows"] == [], name
+    banded = {
+        "qa_score_bands": (
+            "band band_start evaluations share_per_mille",
+            [
+                ("below_60", 0, 0, 0),
+                ("60_to_79", 60, 0, 0),
+                ("80_to_89", 80, 0, 0),
+                ("90_to_100", 90, 0, 0),
+            ],
+        )
+    }
+    assert_reports_empty_quiet(store, REPORT_NAMES, "2026-01-01", banded)
 
 
 def test_qa_bands_spread_calibration_and_disputes_exact(store, seeder):
