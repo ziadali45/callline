@@ -9,9 +9,16 @@ by its stable code with the records unchanged.
 import callline.actions_roster_desk
 import callline.reports_roster_desk  # noqa: F401  (registers the reports)
 from callline import records
-from callline.actions_engine import ACTIONS
-from callline.reports_engine import REPORTS, run_report
-from harness import ACTOR, act, refused, row_tuples, status_of
+from callline.reports_engine import run_report
+from harness import (
+    ACTOR,
+    act,
+    assert_desk_registered,
+    assert_reports_empty_quiet,
+    refused,
+    row_tuples,
+    status_of,
+)
 from harness import move_record as move
 from harness import walk_record as walk
 
@@ -147,12 +154,8 @@ def count_rows(store, table):
 
 def test_roster_desk_registration_and_empty_reports(store):
     assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 5
-    for name in REPORT_NAMES:
-        assert REPORTS[name].group == "scheduling"
-        result = result_of(store, name)
-        assert result["rows"] == [] and result["alerts"] == 0
-    for name in ACTION_NAMES:
-        assert ACTIONS[name].group == "scheduling"
+    assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "scheduling")
+    assert_reports_empty_quiet(store, REPORT_NAMES, "2026-04-06")
 
 
 # --- Coverage, missed rates, breaks, and the hours balance -----------------
