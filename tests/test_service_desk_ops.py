@@ -11,7 +11,7 @@ from callline import actions_service_desk, records, reports_service_desk
 from callline.actions import run_action
 from callline.actions_engine import ACTIONS
 from callline.reports_engine import REPORTS, run_report
-from harness import ACTOR, refused, status_of
+from harness import ACTOR, assert_reports_empty_quiet, refused, status_of
 
 REGISTERED = (actions_service_desk, reports_service_desk)
 AS_OF = "2026-04-10T12:00:00+00:00"
@@ -473,12 +473,7 @@ def test_service_desk_reports_empty_quiet(store):
         "disposition_callback_debt_by_queue",
     )
     assert len(timed) + len(plain) == 20
-    for name in timed:
-        result = report(store, name, as_of=AS_OF)
-        assert (result["rows"], result["alerts"]) == ([], 0), name
-    for name in plain:
-        result = report(store, name)
-        assert (result["rows"], result["alerts"]) == ([], 0), name
+    assert_reports_empty_quiet(store, timed + plain, AS_OF)
 
 
 def test_reopen_ticket_action_and_refusals(store, seeder):
