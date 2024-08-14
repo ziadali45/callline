@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import pytest
-
 from callline import actions_campaign_desk, records, reports_campaign_desk
 from callline.actions_engine import ACTIONS
 from callline.reports_engine import REPORTS
-from harness import act, refused, status_of, table_rows
+from harness import act, assert_reports_empty_quiet, refused, status_of, table_rows
 from harness import report_result as rows
 from harness import walk_record as walk
 
@@ -727,8 +725,5 @@ def test_archive_knowledge_reviewed(store, seeder):
     assert status_of(store, "knowledge_article", draft["code"]) == "draft"
 
 
-@pytest.mark.parametrize("name", DESK_REPORTS)
-def test_desk_reports_empty_quiet(store, name):
-    params = {"as_of": "2026-03-31"} if "as_of" in REPORTS[name].params else {}
-    result = rows(store, name, **params)
-    assert result["rows"] == [] and result["alerts"] == 0
+def test_desk_reports_empty_quiet(store):
+    assert_reports_empty_quiet(store, DESK_REPORTS, "2026-03-31")
