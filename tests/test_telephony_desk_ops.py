@@ -6,7 +6,6 @@ counted from the bound ``AS_OF`` date. Action payloads are exact
 dicts and refusals assert their stable code with records unchanged.
 """
 
-import pytest
 
 from callline import (
     actions_telephony_desk,
@@ -14,11 +13,11 @@ from callline import (
     reports_telephony_desk,
     reports_telephony_retention,
 )
-from callline.actions_engine import ACTIONS
-from callline.reports_engine import REPORTS
 from harness import (
     ACTOR,
     act,
+    assert_desk_registered,
+    assert_reports_empty_quiet,
     move_record,
     named_agent,
     named_queue,
@@ -153,18 +152,11 @@ def policy_at(store, seeder, name, category, days, basis, status="active"):
 
 
 def test_catalogue_registers_telephony_group():
-    for name in DESK_REPORTS + RETENTION_REPORTS:
-        assert REPORTS[name].group == "telephony"
-    for name in DESK_ACTIONS:
-        assert ACTIONS[name].group == "telephony"
+    assert_desk_registered(DESK_REPORTS + RETENTION_REPORTS, DESK_ACTIONS, "telephony")
 
 
-@pytest.mark.parametrize("name", DESK_REPORTS + RETENTION_REPORTS)
-def test_reports_empty_on_fresh_store(store, name):
-    params = {"as_of": AS_OF} if name in DATED else {}
-    result = report_result(store, name, **params)
-    assert result["rows"] == []
-    assert result["alerts"] == 0
+def test_reports_empty_on_fresh_store(store):
+    assert_reports_empty_quiet(store, DESK_REPORTS + RETENTION_REPORTS, AS_OF)
 
 
 def test_trunk_headroom_by_site(store, seeder):
