@@ -111,3 +111,80 @@ report(
     ),
     alert=("open_amount_cents", 500000),
 )
+
+report(
+    "purchase_order_ageing_bands",
+    "facilities",
+    "Open purchase orders by age since ordering",
+    (
+        "WITH bands(band, lo, hi) AS (VALUES ('0-7', -100000, 7), ('8-30', 8, 30), "
+        "('31-60', 31, 60), ('61+', 61, 100000)) SELECT b.band AS band, COUNT(p.id) AS "
+        "orders, COALESCE(SUM(p.amount), 0) AS amount_cents, COALESCE(SUM(p.expected_on < "
+        ":as_of), 0) AS overdue_expected, COALESCE(SUM(p.status = 'draft'), 0) AS draft, "
+        "COALESCE(SUM(p.status = 'approved'), 0) AS approved, COALESCE(SUM(p.status = "
+        "'received'), 0) AS received, COUNT(p.id) * 10000 / MAX((SELECT COUNT(*) FROM "
+        "purchase_order WHERE status IN ('draft', 'approved', 'received')), 1) AS share_bp "
+        "FROM bands b LEFT JOIN purchase_order p ON p.status IN ('draft', 'approved', "
+        "'received') AND (unixepoch(:as_of) - unixepoch(p.ordered_on)) / 86400 BETWEEN b.lo "
+        "AND b.hi GROUP BY b.band, b.lo ORDER BY b.lo"
+    ),
+    alert=("overdue_expected", 0),
+)
+
+report(
+    "purchase_order_delivery_risk",
+    "facilities",
+    "Approved and received orders against expected delivery",
+    (
+        "SELECT p.code AS code, v.name AS vendor, p.description AS description, p.status AS "
+        "status, p.amount AS amount_cents, p.ordered_on AS ordered_on, p.expected_on AS "
+        "expected_on, (unixepoch(p.expected_on) - unixepoch(p.ordered_on)) / 86400 AS "
+        "lead_days, (unixepoch(p.expected_on) - unixepoch(:as_of)) / 86400 AS "
+        "days_to_expected, MAX((unixepoch(:as_of) - unixepoch(p.expected_on)) / 86400, 0) AS "
+        "overdue_days, CASE WHEN p.expected_on < :as_of THEN 'overdue' WHEN "
+        "(unixepoch(p.expected_on) - unixepoch(:as_of)) / 86400 <= 7 THEN 'due_within_7' "
+        "ELSE 'on_track' END AS delivery_state FROM purchase_order p JOIN vendor v ON v.id = "
+        "p.vendor WHERE p.status IN ('approved', 'received') ORDER BY overdue_days DESC, "
+        "expected_on, code"
+    ),
+    alert=("overdue_days", 0),
+)
+
+report(
+    "purchase_order_cycle_by_vendor",
+    "facilities",
+    "Purchase order cycle outcomes by vendor",
+    (
+        "SELECT v.name AS vendor, COUNT(*) AS orders, SUM(p.status = 'draft') AS draft, "
+        "SUM(p.status = 'approved') AS approved, SUM(p.status = 'received') AS received, "
+        "SUM(p.status = 'invoiced') AS invoiced, SUM(p.status = 'cancelled') AS cancelled, "
+        "SUM((unixepoch(p.expected_on) - unixepoch(p.ordered_on)) / 86400) * 10 / COUNT(*) "
+        "AS avg_lead_days_x10, SUM(p.status IN ('received', 'invoiced')) * 10000 / "
+        "MAX(COUNT(*) - SUM(p.status = 'cancelled'), 1) AS fulfil_bp, SUM(p.status = "
+        "'cancelled') * 10000 / COUNT(*) AS cancelled_bp, SUM(p.amount) AS total_amount_cents "
+        "FROM purchase_order p JOIN vendor v ON v.id = p.vendor GROUP BY v.id, v.name ORDER "
+        "BY cancelled_bp DESC, orders DESC, vendor"
+    ),
+    alert=("cancelled_bp", 2500),
+)
+
+report(
+    "vendor_licence_renewal_load",
+    "facilities",
+    "Live licence renewal load by vendor",
+    (
+        "SELECT COALESCE(v.name, 'unassigned') AS vendor, COUNT(*) AS live_licences, "
+        "SUM(l.expires_on < :as_of) AS past_due, SUM((unixepoch(l.expires_on) - "
+        "unixepoch(:as_of)) / 86400 BETWEEN 0 AND 30) AS due_within_30, "
+        "SUM((unixepoch(l.expires_on) - unixepoch(:as_of)) / 86400 BETWEEN 31 AND 90) AS "
+        "due_31_to_90, SUM(CASE WHEN (unixepoch(l.expires_on) - unixepoch(:as_of)) / 86400 "
+        "<= 90 THEN l.seats ELSE 0 END) AS seats_at_risk, SUM(CASE WHEN "
+        "(unixepoch(l.expires_on) - unixepoch(:as_of)) / 86400 <= 90 THEN l.annual_cost ELSE "
+        "0 END) AS cost_at_risk_cents, MIN(l.expires_on) AS earliest_expiry, "
+        "COALESCE(MAX(CASE WHEN l.expires_on < :as_of THEN (unixepoch(:as_of) - "
+        "unixepoch(l.expires_on)) / 86400 END), 0) AS max_days_overdue FROM software_license "
+        "l LEFT JOIN vendor v ON v.id = l.vendor WHERE l.status IN ('active', 'expiring') "
+        "GROUP BY v.id, v.name ORDER BY cost_at_risk_cents DESC, vendor"
+    ),
+    alert=("past_due", 0),
+)
