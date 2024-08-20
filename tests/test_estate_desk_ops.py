@@ -10,7 +10,13 @@ record in the touched tables unchanged.
 
 from callline import actions_estate_desk, reports_estate_desk, reports_estate_supply
 from callline.reports_engine import REPORTS
-from harness import assert_desk_registered, assert_reports_empty_quiet, walk_record
+from harness import (
+    assert_desk_registered,
+    assert_reports_empty_quiet,
+    expect_rows,
+    report_result,
+    walk_record,
+)
 
 REGISTERED = (actions_estate_desk, reports_estate_desk, reports_estate_supply)
 AS_OF = "2026-06-01"
@@ -212,3 +218,67 @@ def test_estate_reports_empty_quiet(store):
         ),
     }
     assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF, banded)
+
+
+def exact(store, name, alerts, columns, *rows):
+    params = {"as_of": AS_OF} if "as_of" in REPORTS[name].params else {}
+    result = report_result(store, name, **params)
+    expect_rows(result, columns, *rows)
+    assert result["alerts"] == alerts, name
+
+
+def test_estate_site_workstation_reports_exact(store, seeder):
+    estate_book(seeder, store)
+    exact(
+        store,
+        "site_capacity_utilisation",
+        1,
+        "site city status capacity workstations assigned "
+        "available maintenance retired fill_bp assigned_bp over_capacity",
+        ("Northgate", "Cairo", "active", 4, 5, 2, 1, 1, 1, 12500, 5000, 1),
+        ("Southport", "Giza", "active", 2, 2, 1, 1, 0, 0, 10000, 5000, 0),
+        ("Oldtown", "Cairo", "closed", 5, 1, 0, 0, 0, 1, 2000, 0, 0),
+        ("Westfield", "Leeds", "planned", 10, 0, 0, 0, 0, 0, 0, 0, 0),
+    )
+    exact(
+        store,
+        "site_age_by_country",
+        1,
+        "country sites active_sites planned_sites closed_sites "
+        "capacity_seats avg_capacity_x10 earliest_opened oldest_site_days "
+        "avg_age_days_x10 stale_planned",
+        ("Egypt", 3, 2, 0, 1, 11, 36, "2023-06-01", 1096, 7303, 0),
+        ("UK", 1, 0, 1, 0, 10, 100, "2026-01-01", 151, 1510, 1),
+    )
+    exact(
+        store,
+        "workstation_floor_load",
+        1,
+        "site floor workstations assigned available maintenance retired assigned_bp maintenance_bp",
+        ("Northgate", "1", 2, 2, 0, 0, 0, 10000, 0),
+        ("Northgate", "2", 2, 0, 1, 1, 0, 0, 5000),
+        ("Northgate", "unfloored", 1, 0, 0, 0, 1, 0, 0),
+        ("Oldtown", "G", 1, 0, 0, 0, 1, 0, 0),
+        ("Southport", "1", 2, 1, 1, 0, 0, 5000, 0),
+    )
+    exact(
+        store,
+        "workstation_agent_coverage",
+        1,
+        "site workstations assigned_with_agent assigned_without_agent "
+        "available_with_agent maintenance_with_agent retired_with_agent coverage_bp",
+        ("Northgate", 5, 1, 1, 1, 1, 1, 5000),
+        ("Oldtown", 1, 0, 0, 0, 0, 0, 0),
+        ("Southport", 2, 1, 0, 0, 0, 0, 10000),
+        ("Westfield", 0, 0, 0, 0, 0, 0, 0),
+    )
+    exact(
+        store,
+        "workstation_maintenance_burden",
+        0,
+        "site site_status workstations usable "
+        "maintenance retired maintenance_bp retired_bp usable_bp",
+        ("Northgate", "active", 5, 3, 1, 1, 2000, 2000, 6000),
+        ("Oldtown", "closed", 1, 0, 0, 1, 0, 10000, 0),
+        ("Southport", "active", 2, 2, 0, 0, 0, 0, 10000),
+    )
