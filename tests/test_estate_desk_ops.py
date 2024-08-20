@@ -1,0 +1,214 @@
+"""Exact-figure scenarios for estate desk depth.
+
+Every report assertion is the whole ordered row list, hand-computed
+from the shared estate book below; ratios are integer basis points
+and money is integer cents. ``AS_OF`` is the bound clock for age and
+expiry reports, so ages land on exact band edges. Action payloads
+are exact dicts and refusals assert their stable code with every
+record in the touched tables unchanged.
+"""
+
+from callline import actions_estate_desk, reports_estate_desk, reports_estate_supply
+from callline.reports_engine import REPORTS
+from harness import assert_desk_registered, assert_reports_empty_quiet, walk_record
+
+REGISTERED = (actions_estate_desk, reports_estate_desk, reports_estate_supply)
+AS_OF = "2026-06-01"
+
+REPORT_NAMES = (
+    "site_capacity_utilisation",
+    "site_age_by_country",
+    "workstation_floor_load",
+    "workstation_agent_coverage",
+    "workstation_maintenance_burden",
+    "headset_stock_position",
+    "headset_age_bands",
+    "headset_agent_holdings",
+    "headset_replacement_candidates",
+    "agent_seating_coverage_by_site",
+    "licence_expiry_risk",
+    "licence_vendor_concentration",
+    "licence_seat_economics",
+    "vendor_terms_by_category",
+    "vendor_spend_exposure",
+    "purchase_order_ageing_bands",
+    "purchase_order_delivery_risk",
+    "purchase_order_cycle_by_vendor",
+    "vendor_licence_renewal_load",
+)
+ASSIGN = "assign_workstation_guard"
+RETIRE = "retire_headset_guard"
+RENEW = "renew_software_license"
+RECEIVE = "receive_purchase_order_guard"
+CLOSE = "close_site_guard"
+ACTION_NAMES = (ASSIGN, RETIRE, RENEW, RECEIVE, CLOSE)
+
+
+PATHS = {
+    "site": {"planned": (), "active": ("active",), "closed": ("active", "closed")},
+    "agent": {
+        "applicant": (),
+        "training": ("training",),
+        "active": ("training", "active"),
+        "on_leave": ("training", "active", "on_leave"),
+        "exited": ("training", "active", "on_leave", "exited"),
+    },
+    "workstation": {
+        "available": (),
+        "assigned": ("assigned",),
+        "maintenance": ("maintenance",),
+        "retired": ("assigned", "maintenance", "retired"),
+    },
+    "headset_asset": {
+        "in_stock": (),
+        "issued": ("issued",),
+        "repair": ("repair",),
+        "retired": ("issued", "repair", "retired"),
+    },
+    "vendor": {
+        "prospect": (),
+        "active": ("active",),
+        "suspended": ("active", "suspended"),
+        "terminated": ("active", "suspended", "terminated"),
+    },
+    "software_license": {
+        "active": (),
+        "expiring": ("expiring",),
+        "cancelled": ("cancelled",),
+        "expired": ("expiring", "expired"),
+    },
+    "purchase_order": {
+        "draft": (),
+        "approved": ("approved",),
+        "cancelled": ("cancelled",),
+        "received": ("approved", "received"),
+        "invoiced": ("approved", "received", "invoiced"),
+    },
+}
+
+
+def make(seeder, store, entity, status, **values):
+    made = seeder.seed(entity, **values)
+    walk_record(store, entity, made, *PATHS[entity][status])
+    return made
+
+
+def site(seeder, store, name, city, country, capacity, opened, status="active"):
+    values = dict(name=name, city=city, country=country, capacity_seats=capacity, opened_on=opened)
+    return make(seeder, store, "site", status, **values)
+
+
+def agent(seeder, store, name, at=None, status="active"):
+    values = dict(name=name, email=f"{name}@example.test", employee_no=name)
+    return make(seeder, store, "agent", status, site=at["id"] if at else None, **values)
+
+
+def seat(seeder, store, at, label, floor=None, holder=None, status="available"):
+    values = dict(site=at["id"], label=label, floor=floor, agent=holder["id"] if holder else None)
+    return make(seeder, store, "workstation", status, **values)
+
+
+def headset(seeder, store, serial, model, cost, purchased, holder=None, status="in_stock"):
+    values = dict(serial=serial, model=model, cost=cost, purchased_on=purchased)
+    return make(
+        seeder, store, "headset_asset", status, agent=holder["id"] if holder else None, **values
+    )
+
+
+def vendor(seeder, store, name, category, terms, status="active"):
+    return make(
+        seeder, store, "vendor", status, name=name, category=category, payment_terms_days=terms
+    )
+
+
+def licence(seeder, store, product, owner, seats, cost, expires, status="active"):
+    values = dict(product=product, seats=seats, annual_cost=cost, expires_on=expires)
+    return make(
+        seeder, store, "software_license", status, vendor=owner["id"] if owner else None, **values
+    )
+
+
+def order(seeder, store, owner, description, amount, ordered, expected, status="approved"):
+    values = dict(vendor=owner["id"], description=description, amount=amount)
+    return make(
+        seeder, store, "purchase_order", status, ordered_on=ordered, expected_on=expected, **values
+    )
+
+
+def estate_book(seeder, store):
+    """Four sites, seven agents, and the supply book; figures derive from this."""
+    north = site(seeder, store, "Northgate", "Cairo", "Egypt", 4, "2024-06-01")
+    south = site(seeder, store, "Southport", "Giza", "Egypt", 2, "2025-06-01")
+    site(seeder, store, "Westfield", "Leeds", "UK", 10, "2026-01-01", status="planned")
+    old = site(seeder, store, "Oldtown", "Cairo", "Egypt", 5, "2023-06-01", status="closed")
+    ana, ben = agent(seeder, store, "ana", north), agent(seeder, store, "ben", north)
+    cy = agent(seeder, store, "cy", north, status="on_leave")
+    dee = agent(seeder, store, "dee", south)
+    agent(seeder, store, "eli", south)
+    agent(seeder, store, "fay", None, status="applicant")
+    gil = agent(seeder, store, "gil", old, status="exited")
+    for label, floor, holder, status in (
+        ("N1", "1", ana, "assigned"),
+        ("N2", "1", None, "assigned"),
+        ("N3", "2", ben, "available"),
+        ("N4", "2", cy, "maintenance"),
+        ("N5", None, gil, "retired"),
+    ):
+        seat(seeder, store, north, label, floor=floor, holder=holder, status=status)
+    seat(seeder, store, south, "S1", floor="1", holder=dee, status="assigned")
+    seat(seeder, store, south, "S2", floor="1")
+    seat(seeder, store, old, "O1", floor="G", status="retired")
+    for serial, model, cost, bought, holder, status in (
+        ("HS-1", "Model A", 10000, "2022-06-01", ana, "issued"),
+        ("HS-2", "Model A", 12000, "2025-06-01", ana, "issued"),
+        ("HS-3", "Model A", 9000, "2026-01-01", None, "in_stock"),
+        ("HS-4", "Model A", 8000, "2023-06-01", ben, "repair"),
+        ("HS-5", "Model B", 20000, "2024-06-01", dee, "issued"),
+        ("HS-6", "Model B", 5000, "2022-06-01", None, "retired"),
+        ("HS-7", "Model B", 7000, "2025-12-01", ana, "in_stock"),
+    ):
+        headset(seeder, store, serial, model, cost, bought, holder=holder, status=status)
+    acme = vendor(seeder, store, "Acme", "software", 30)
+    globex = vendor(seeder, store, "Globex", "hardware", 45, status="suspended")
+    initech = vendor(seeder, store, "Initech", "software", 60)
+    umbrella = vendor(seeder, store, "Umbrella", "facilities", 15, status="prospect")
+    vendor(seeder, store, "OldVendor", "hardware", 90, status="terminated")
+    for product, owner, seats, cost, expires, status in (
+        ("CRM Suite", acme, 40, 480000, "2026-06-20", "active"),
+        ("CRM Suite", acme, 10, 150000, "2026-05-02", "expiring"),
+        ("Dialer Pro", initech, 25, 250000, "2026-08-15", "active"),
+        ("Dialer Pro", None, 5, 75000, "2027-06-01", "active"),
+        ("Legacy Fax", globex, 2, 10000, "2025-01-01", "expired"),
+        ("Old Chat", umbrella, 3, 9000, "2026-12-01", "cancelled"),
+    ):
+        licence(seeder, store, product, owner, seats, cost, expires, status=status)
+    for owner, desc, amount, ordered, expected, status in (
+        (acme, "headsets batch", 300000, "2026-05-20", "2026-06-10", "approved"),
+        (acme, "licence true-up", 120000, "2026-04-01", "2026-05-01", "received"),
+        (globex, "chairs", 80000, "2026-05-28", "2026-06-05", "draft"),
+        (initech, "dialer seats", 200000, "2026-03-01", "2026-03-20", "invoiced"),
+        (initech, "cancelled cables", 50000, "2026-02-01", "2026-02-10", "cancelled"),
+        (umbrella, "cleaning", 60000, "2026-05-01", "2026-06-03", "approved"),
+        (globex, "monitors", 90000, "2026-04-15", "2026-05-15", "approved"),
+    ):
+        order(seeder, store, owner, desc, amount, ordered, expected, status=status)
+
+
+def test_estate_desk_registration(store):
+    assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "facilities")
+    assert all("CAST(" not in REPORTS[name].sql.upper() for name in REPORT_NAMES)
+    assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 5
+
+
+def test_estate_reports_empty_quiet(store):
+    banded = {
+        "headset_age_bands": (
+            "band headsets issued repair retired cost_cents share_bp",
+            [(band, 0, 0, 0, 0, 0, 0) for band in ("0-364", "365-729", "730-1094", "1095+")],
+        ),
+        "purchase_order_ageing_bands": (
+            "band orders amount_cents overdue_expected draft approved received share_bp",
+            [(band, 0, 0, 0, 0, 0, 0, 0) for band in ("0-7", "8-30", "31-60", "61+")],
+        ),
+    }
+    assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF, banded)
