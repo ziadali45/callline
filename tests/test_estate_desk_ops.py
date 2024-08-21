@@ -282,3 +282,53 @@ def test_estate_site_workstation_reports_exact(store, seeder):
         ("Oldtown", "closed", 1, 0, 0, 1, 0, 10000, 0),
         ("Southport", "active", 2, 2, 0, 0, 0, 0, 10000),
     )
+
+
+def test_estate_headset_seating_reports_exact(store, seeder):
+    estate_book(seeder, store)
+    exact(
+        store,
+        "headset_stock_position",
+        1,
+        "model headsets in_stock issued repair retired stock_value_cents "
+        "issued_value_cents total_cost_cents issued_bp repair_bp",
+        ("Model A", 4, 1, 2, 1, 0, 9000, 22000, 39000, 5000, 2500),
+        ("Model B", 3, 1, 1, 0, 1, 7000, 20000, 32000, 3333, 0),
+    )
+    exact(
+        store,
+        "headset_age_bands",
+        1,
+        "band headsets issued repair retired cost_cents share_bp",
+        ("0-364", 2, 0, 0, 0, 16000, 2857),
+        ("365-729", 1, 1, 0, 0, 12000, 1428),
+        ("730-1094", 1, 1, 0, 0, 20000, 1428),
+        ("1095+", 3, 1, 1, 1, 23000, 4285),
+    )
+    exact(
+        store,
+        "headset_agent_holdings",
+        1,
+        "agent holdings issued in_stock repair retired total_cost_cents oldest_age_days",
+        ("ana", 3, 2, 1, 0, 0, 29000, 1461),
+        ("ben", 1, 0, 0, 1, 0, 8000, 1096),
+        ("dee", 1, 1, 0, 0, 0, 20000, 730),
+    )
+    exact(
+        store,
+        "headset_replacement_candidates",
+        1,
+        "serial model status age_days cost_cents holder",
+        ("HS-1", "Model A", "issued", 1461, 10000, "ana"),
+        ("HS-4", "Model A", "repair", 1096, 8000, "ben"),
+    )
+    exact(
+        store,
+        "agent_seating_coverage_by_site",
+        2,
+        "site site_status agents seated_agents unseated_agents seated_bp assigned_workstations",
+        ("Northgate", "active", 3, 1, 2, 3333, 1),
+        ("Southport", "active", 2, 1, 1, 5000, 1),
+        ("Oldtown", "closed", 0, 0, 0, 0, 0),
+        ("Westfield", "planned", 0, 0, 0, 0, 0),
+    )
