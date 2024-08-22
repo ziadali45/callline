@@ -332,3 +332,65 @@ def test_estate_headset_seating_reports_exact(store, seeder):
         ("Oldtown", "closed", 0, 0, 0, 0, 0),
         ("Westfield", "planned", 0, 0, 0, 0, 0),
     )
+
+
+def test_estate_licence_vendor_reports_exact(store, seeder):
+    estate_book(seeder, store)
+    exact(
+        store,
+        "licence_expiry_risk",
+        1,
+        "product vendor status seats annual_cost_cents cost_per_seat_cents "
+        "expires_on days_to_expiry overdue_days expiry_state",
+        ("CRM Suite", "Acme", "expiring", 10, 150000, 15000, "2026-05-02", -30, 30, "past_expiry"),
+        ("CRM Suite", "Acme", "active", 40, 480000, 12000, "2026-06-20", 19, 0, "within_30"),
+        ("Dialer Pro", "Initech", "active", 25, 250000, 10000, "2026-08-15", 75, 0, "within_90"),
+        ("Dialer Pro", "unassigned", "active", 5, 75000, 15000, "2027-06-01", 365, 0, "later"),
+    )
+    exact(
+        store,
+        "licence_vendor_concentration",
+        1,
+        "vendor licences active expiring expired cancelled live_seats "
+        "live_cost_cents share_bp avg_live_cost_per_seat_cents",
+        ("Acme", 2, 1, 1, 0, 0, 50, 630000, 6596, 12600),
+        ("Initech", 1, 1, 0, 0, 0, 25, 250000, 2617, 10000),
+        ("unassigned", 1, 1, 0, 0, 0, 5, 75000, 785, 15000),
+        ("Globex", 1, 0, 0, 1, 0, 0, 0, 0, 0),
+        ("Umbrella", 1, 0, 0, 0, 1, 0, 0, 0, 0),
+    )
+    exact(
+        store,
+        "licence_seat_economics",
+        0,
+        "product licences live_licences seats live_seats total_cost_cents "
+        "live_cost_cents weighted_cost_per_seat_cents cheapest_live_per_seat_cents "
+        "priciest_live_per_seat_cents expiring_seats",
+        ("CRM Suite", 2, 2, 50, 50, 630000, 630000, 12600, 12000, 15000, 10),
+        ("Dialer Pro", 2, 2, 30, 30, 325000, 325000, 10833, 10000, 15000, 0),
+        ("Legacy Fax", 1, 0, 2, 0, 10000, 0, 0, 0, 0, 0),
+        ("Old Chat", 1, 0, 3, 0, 9000, 0, 0, 0, 0, 0),
+    )
+    exact(
+        store,
+        "vendor_terms_by_category",
+        1,
+        "category vendors active suspended prospect terminated avg_terms_days_x10 "
+        "max_terms_days min_terms_days active_bp",
+        ("hardware", 2, 0, 1, 0, 1, 675, 90, 45, 0),
+        ("software", 2, 2, 0, 0, 0, 450, 60, 30, 10000),
+        ("facilities", 1, 0, 0, 1, 0, 150, 15, 15, 0),
+    )
+    exact(
+        store,
+        "vendor_spend_exposure",
+        0,
+        "vendor category status orders open_orders open_amount_cents "
+        "invoiced_amount_cents cancelled_amount_cents total_amount_cents open_share_bp "
+        "live_licence_cost_cents combined_exposure_cents",
+        ("Acme", "software", "active", 2, 2, 420000, 0, 0, 420000, 10000, 630000, 1050000),
+        ("Initech", "software", "active", 2, 0, 0, 200000, 50000, 250000, 0, 250000, 250000),
+        ("Globex", "hardware", "suspended", 2, 1, 90000, 0, 0, 170000, 5294, 0, 90000),
+        ("Umbrella", "facilities", "prospect", 1, 1, 60000, 0, 0, 60000, 10000, 0, 60000),
+        ("OldVendor", "hardware", "terminated", 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    )
