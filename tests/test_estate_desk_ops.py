@@ -394,3 +394,97 @@ def test_estate_licence_vendor_reports_exact(store, seeder):
         ("Umbrella", "facilities", "prospect", 1, 1, 60000, 0, 0, 60000, 10000, 0, 60000),
         ("OldVendor", "hardware", "terminated", 0, 0, 0, 0, 0, 0, 0, 0, 0),
     )
+
+
+def test_estate_order_renewal_reports_exact(store, seeder):
+    estate_book(seeder, store)
+    exact(
+        store,
+        "purchase_order_ageing_bands",
+        2,
+        "band orders amount_cents overdue_expected draft approved received share_bp",
+        ("0-7", 1, 80000, 0, 1, 0, 0, 2000),
+        ("8-30", 1, 300000, 0, 0, 1, 0, 2000),
+        ("31-60", 2, 150000, 1, 0, 2, 0, 4000),
+        ("61+", 1, 120000, 1, 0, 0, 1, 2000),
+    )
+    exact(
+        store,
+        "purchase_order_delivery_risk",
+        2,
+        "code vendor description status amount_cents ordered_on expected_on "
+        "lead_days days_to_expected overdue_days delivery_state",
+        (
+            "PUR-0002",
+            "Acme",
+            "licence true-up",
+            "received",
+            120000,
+            "2026-04-01",
+            "2026-05-01",
+            30,
+            -31,
+            31,
+            "overdue",
+        ),
+        (
+            "PUR-0007",
+            "Globex",
+            "monitors",
+            "approved",
+            90000,
+            "2026-04-15",
+            "2026-05-15",
+            30,
+            -17,
+            17,
+            "overdue",
+        ),
+        (
+            "PUR-0006",
+            "Umbrella",
+            "cleaning",
+            "approved",
+            60000,
+            "2026-05-01",
+            "2026-06-03",
+            33,
+            2,
+            0,
+            "due_within_7",
+        ),
+        (
+            "PUR-0001",
+            "Acme",
+            "headsets batch",
+            "approved",
+            300000,
+            "2026-05-20",
+            "2026-06-10",
+            21,
+            9,
+            0,
+            "on_track",
+        ),
+    )
+    exact(
+        store,
+        "purchase_order_cycle_by_vendor",
+        1,
+        "vendor orders draft approved received invoiced cancelled "
+        "avg_lead_days_x10 fulfil_bp cancelled_bp total_amount_cents",
+        ("Initech", 2, 0, 0, 0, 1, 1, 140, 10000, 5000, 250000),
+        ("Acme", 2, 0, 1, 1, 0, 0, 255, 5000, 0, 420000),
+        ("Globex", 2, 1, 1, 0, 0, 0, 190, 0, 0, 170000),
+        ("Umbrella", 1, 0, 1, 0, 0, 0, 330, 0, 0, 60000),
+    )
+    exact(
+        store,
+        "vendor_licence_renewal_load",
+        1,
+        "vendor live_licences past_due due_within_30 due_31_to_90 seats_at_risk "
+        "cost_at_risk_cents earliest_expiry max_days_overdue",
+        ("Acme", 2, 1, 1, 0, 50, 630000, "2026-05-02", 30),
+        ("Initech", 1, 0, 0, 1, 25, 250000, "2026-08-15", 0),
+        ("unassigned", 1, 0, 0, 0, 0, 0, "2027-06-01", 0),
+    )
