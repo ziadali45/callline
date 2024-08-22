@@ -8,13 +8,16 @@ are exact dicts and refusals assert their stable code with every
 record in the touched tables unchanged.
 """
 
-from callline import actions_estate_desk, reports_estate_desk, reports_estate_supply
+from callline import actions_estate_desk, records, reports_estate_desk, reports_estate_supply
 from callline.reports_engine import REPORTS
 from harness import (
+    act,
     assert_desk_registered,
     assert_reports_empty_quiet,
     expect_rows,
+    refuse_action,
     report_result,
+    status_of,
     walk_record,
 )
 
@@ -488,3 +491,111 @@ def test_estate_order_renewal_reports_exact(store, seeder):
         ("Initech", 1, 0, 0, 1, 25, 250000, "2026-08-15", 0),
         ("unassigned", 1, 0, 0, 0, 0, 0, "2027-06-01", 0),
     )
+
+
+def snapshot(store, *tables):
+    return {
+        table: [tuple(row) for row in store.conn.execute(f"SELECT * FROM {table} ORDER BY id")]
+        for table in tables
+    }
+
+
+def refuse_all(store, name, tables, cases):
+    before = snapshot(store, *tables)
+    for code, params in cases:
+        refuse_action(store, code, name, **params)
+        assert snapshot(store, *tables) == before, code
+
+
+def test_assign_workstation_guard(store, seeder):
+    north = site(seeder, store, "Northgate", "Cairo", "Egypt", 4, "2024-06-01")
+    ana = agent(seeder, store, "ana", north)
+    free = seat(seeder, store, north, "N1", floor="1")
+    result = act(
+        store, ASSIGN, workstation=free["code"], agent=ana["code"], reason="new starter seat"
+    )
+    assert result == {
+        "workstation": free["code"],
+        "label": "N1",
+        "site": north["code"],
+        "agent": ana["code"],
+        "status": "assigned",
+    }
+    assert status_of(store, "workstation", free["code"]) == "assigned"
+    assert records.get_record(store, "workstation", free["code"])["agent"] == ana["id"]
+    floater = agent(seeder, store, "flo", None)
+    spare = seat(seeder, store, north, "N2", floor="1")
+    seated = act(
+        store,
+        ASSIGN,
+        workstation=spare["code"],
+        agent=floater["code"],
+        reason="floater covering north",
+    )
+    assert seated["status"] == "assigned" and seated["agent"] == floater["code"]
+
+
+def test_assign_workstation_refusals_unchanged(store, seeder):
+    north = site(seeder, store, "Northgate", "Cairo", "Egypt", 4, "2024-06-01")
+    south = site(seeder, store, "Southport", "Giza", "Egypt", 2, "2025-06-01")
+    ana = agent(seeder, store, "ana", north)
+    ben = agent(seeder, store, "ben", north, status="on_leave")
+    dee = agent(seeder, store, "dee", south)
+    eli = agent(seeder, store, "eli", north)
+    free = seat(seeder, store, north, "N1", floor="1")
+    taken = seat(seeder, store, north, "N2", floor="1", holder=eli, status="assigned")
+    spare = seat(seeder, store, north, "N3", floor="2")
+    reason = "documented seating move"
+    cases = (
+        (
+            "workstation_reason_short",
+            dict(workstation=free["code"], agent=ana["code"], reason="short"),
+        ),
+        (
+            "workstation_not_available",
+            dict(workstation=taken["code"], agent=ana["code"], reason=reason),
+        ),
+        ("agent_not_active", dict(workstation=free["code"], agent=ben["code"], reason=reason)),
+        ("agent_site_mismatch", dict(workstation=free["code"], agent=dee["code"], reason=reason)),
+        ("agent_already_seated", dict(workstation=spare["code"], agent=eli["code"], reason=reason)),
+    )
+    refuse_all(store, ASSIGN, ("workstation", "agent", "site"), cases)
+    assert status_of(store, "workstation", free["code"]) == "available"
+
+
+def test_retire_headset_guard(store, seeder):
+    old = headset(seeder, store, "HS-1", "Model A", 10000, "2024-06-01")
+    result = act(store, RETIRE, headset=old["code"], as_of=AS_OF, reason="past service life")
+    assert result == {
+        "headset": old["code"],
+        "serial": "HS-1",
+        "model": "Model A",
+        "status": "retired",
+        "age_days": 730,
+        "cost_cents": 10000,
+    }
+    assert status_of(store, "headset_asset", old["code"]) == "retired"
+    broken = headset(seeder, store, "HS-2", "Model B", 8000, "2023-06-01", status="repair")
+    done = act(store, RETIRE, headset=broken["code"], as_of=AS_OF, reason="repair not economic")
+    assert done["status"] == "retired" and done["age_days"] == 1096 and done["cost_cents"] == 8000
+
+
+def test_retire_headset_refusals_unchanged(store, seeder):
+    ana = agent(seeder, store, "ana", None)
+    issued = headset(
+        seeder, store, "HS-1", "Model A", 10000, "2022-06-01", holder=ana, status="issued"
+    )
+    held = headset(seeder, store, "HS-2", "Model A", 9000, "2022-06-01", holder=ana)
+    fresh = headset(seeder, store, "HS-3", "Model B", 12000, "2025-06-01")
+    gone = headset(seeder, store, "HS-4", "Model B", 5000, "2022-06-01", status="retired")
+    reason = "past service life"
+    cases = (
+        ("headset_reason_short", dict(headset=fresh["code"], as_of=AS_OF, reason="short")),
+        ("headset_not_retireable", dict(headset=issued["code"], as_of=AS_OF, reason=reason)),
+        ("headset_not_retireable", dict(headset=gone["code"], as_of=AS_OF, reason=reason)),
+        ("headset_still_assigned", dict(headset=held["code"], as_of=AS_OF, reason=reason)),
+        ("headset_bad_date", dict(headset=fresh["code"], as_of="not-a-date", reason=reason)),
+        ("headset_too_new_to_retire", dict(headset=fresh["code"], as_of=AS_OF, reason=reason)),
+    )
+    refuse_all(store, RETIRE, ("headset_asset", "agent"), cases)
+    assert status_of(store, "headset_asset", fresh["code"]) == "in_stock"
