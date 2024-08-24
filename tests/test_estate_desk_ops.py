@@ -599,3 +599,126 @@ def test_retire_headset_refusals_unchanged(store, seeder):
     )
     refuse_all(store, RETIRE, ("headset_asset", "agent"), cases)
     assert status_of(store, "headset_asset", fresh["code"]) == "in_stock"
+
+
+def test_renew_software_license(store, seeder):
+    acme = vendor(seeder, store, "Acme", "software", 30)
+    made = licence(seeder, store, "CRM Suite", acme, 40, 480000, "2026-06-20")
+    result = act(
+        store,
+        RENEW,
+        license=made["code"],
+        as_of=AS_OF,
+        new_expires_on="2027-06-20",
+        annual_cost=504000,
+    )
+    successor = records.get_record(store, "software_license", result["successor"])
+    assert result == {
+        "license": made["code"],
+        "successor": successor["code"],
+        "product": "CRM Suite",
+        "seats": 40,
+        "status": "expiring",
+        "successor_status": "active",
+        "expires_on": "2027-06-20",
+        "days_left": 19,
+    }
+    assert status_of(store, "software_license", made["code"]) == "expiring"
+    assert successor["vendor"] == acme["id"] and successor["annual_cost"] == 504000
+    assert successor["seats"] == 40 and successor["expires_on"] == "2027-06-20"
+    orphan = licence(seeder, store, "Dialer Pro", None, 5, 75000, "2026-08-30", status="expiring")
+    done = act(
+        store,
+        RENEW,
+        license=orphan["code"],
+        as_of=AS_OF,
+        new_expires_on="2027-08-30",
+        annual_cost=80000,
+    )
+    assert done["status"] == "expiring" and done["days_left"] == 90 and done["seats"] == 5
+
+
+def test_renew_software_license_refusals_unchanged(store, seeder):
+    acme = vendor(seeder, store, "Acme", "software", 30)
+    globex = vendor(seeder, store, "Globex", "hardware", 45, status="suspended")
+    soon = licence(seeder, store, "CRM Suite", acme, 40, 480000, "2026-06-20")
+    far = licence(seeder, store, "Dialer Pro", acme, 25, 250000, "2027-06-01")
+    past = licence(seeder, store, "Old CRM", acme, 10, 150000, "2026-05-02")
+    dead = licence(seeder, store, "Legacy Fax", acme, 2, 10000, "2026-06-20", status="expired")
+    cut = licence(seeder, store, "Old Chat", acme, 3, 9000, "2026-06-20", status="cancelled")
+    risky = licence(seeder, store, "Risky Tool", globex, 4, 40000, "2026-06-20")
+    terms = dict(as_of=AS_OF, new_expires_on="2027-06-20", annual_cost=504000)
+    cases = (
+        ("licence_not_renewable", dict(license=dead["code"], **terms)),
+        ("licence_not_renewable", dict(license=cut["code"], **terms)),
+        ("licence_outside_renewal_window", dict(license=far["code"], **terms)),
+        ("licence_outside_renewal_window", dict(license=past["code"], **terms)),
+        (
+            "licence_expiry_not_extended",
+            dict(license=soon["code"], **{**terms, "new_expires_on": "2026-06-20"}),
+        ),
+        ("licence_cost_not_positive", dict(license=soon["code"], **{**terms, "annual_cost": 0})),
+        ("licence_bad_date", dict(license=soon["code"], **{**terms, "as_of": "not-a-date"})),
+        ("licence_vendor_not_active", dict(license=risky["code"], **terms)),
+    )
+    refuse_all(store, RENEW, ("software_license", "vendor"), cases)
+    assert status_of(store, "software_license", soon["code"]) == "active"
+
+
+def test_receive_purchase_order_guard(store, seeder):
+    acme = vendor(seeder, store, "Acme", "software", 30)
+    made = order(seeder, store, acme, "headsets batch", 300000, "2026-05-20", "2026-06-10")
+    result = act(
+        store,
+        RECEIVE,
+        order=made["code"],
+        received_on="2026-06-12",
+        reason="delivered to northgate",
+    )
+    assert result == {
+        "order": made["code"],
+        "vendor": acme["code"],
+        "status": "received",
+        "amount_cents": 300000,
+        "lead_days": 23,
+        "late_days": 2,
+    }
+    assert status_of(store, "purchase_order", made["code"]) == "received"
+    early = order(seeder, store, acme, "chairs", 80000, "2026-05-28", "2026-06-05")
+    done = act(
+        store, RECEIVE, order=early["code"], received_on="2026-06-01", reason="delivered early"
+    )
+    assert done["lead_days"] == 4 and done["late_days"] == 0 and done["amount_cents"] == 80000
+
+
+def test_receive_purchase_order_refusals_unchanged(store, seeder):
+    acme = vendor(seeder, store, "Acme", "software", 30)
+    globex = vendor(seeder, store, "Globex", "hardware", 45, status="suspended")
+    made = order(seeder, store, acme, "headsets batch", 300000, "2026-05-20", "2026-06-10")
+    draft = order(seeder, store, acme, "chairs", 80000, "2026-05-28", "2026-06-05", status="draft")
+    done = order(
+        seeder, store, acme, "monitors", 90000, "2026-04-15", "2026-05-15", status="received"
+    )
+    risky = order(seeder, store, globex, "servers", 500000, "2026-05-01", "2026-06-01")
+    free = order(seeder, store, acme, "samples", 0, "2026-05-01", "2026-06-01")
+    reason = "delivered to northgate"
+    cases = (
+        ("order_reason_short", dict(order=made["code"], received_on="2026-06-10", reason="short")),
+        ("order_not_approved", dict(order=draft["code"], received_on="2026-06-05", reason=reason)),
+        ("order_not_approved", dict(order=done["code"], received_on="2026-05-15", reason=reason)),
+        (
+            "order_vendor_not_active",
+            dict(order=risky["code"], received_on="2026-06-01", reason=reason),
+        ),
+        (
+            "order_received_before_ordered",
+            dict(order=made["code"], received_on="2026-05-19", reason=reason),
+        ),
+        ("order_bad_date", dict(order=made["code"], received_on="not-a-date", reason=reason)),
+        (
+            "order_amount_not_positive",
+            dict(order=free["code"], received_on="2026-06-01", reason=reason),
+        ),
+    )
+    refuse_all(store, RECEIVE, ("purchase_order", "vendor"), cases)
+    assert status_of(store, "purchase_order", made["code"]) == "approved"
