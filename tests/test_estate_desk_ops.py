@@ -722,3 +722,51 @@ def test_receive_purchase_order_refusals_unchanged(store, seeder):
     )
     refuse_all(store, RECEIVE, ("purchase_order", "vendor"), cases)
     assert status_of(store, "purchase_order", made["code"]) == "approved"
+
+
+def test_close_site_guard(store, seeder):
+    old = site(seeder, store, "Oldtown", "Cairo", "Egypt", 5, "2023-06-01")
+    seat(seeder, store, old, "O1", floor="G", status="retired")
+    seat(seeder, store, old, "O2", floor="G", status="retired")
+    agent(seeder, store, "gil", old, status="exited")
+    result = act(store, CLOSE, site=old["code"], reason="lease ended, estate exited")
+    assert result == {
+        "site": old["code"],
+        "name": "Oldtown",
+        "status": "closed",
+        "capacity_seats": 5,
+        "retired_workstations": 2,
+    }
+    assert status_of(store, "site", old["code"]) == "closed"
+    empty = site(seeder, store, "Emptyfield", "Leeds", "UK", 3, "2025-01-01")
+    done = act(store, CLOSE, site=empty["code"], reason="never occupied, lease surrendered")
+    assert done["status"] == "closed" and done["retired_workstations"] == 0
+
+
+def test_close_site_refusals_unchanged(store, seeder):
+    planned = site(seeder, store, "Westfield", "Leeds", "UK", 10, "2026-01-01", status="planned")
+    closed = site(seeder, store, "Oldtown", "Cairo", "Egypt", 5, "2023-06-01", status="closed")
+    busy = site(seeder, store, "Northgate", "Cairo", "Egypt", 4, "2024-06-01")
+    seat(seeder, store, busy, "N1", floor="1")
+    fixing = site(seeder, store, "Southport", "Giza", "Egypt", 2, "2025-06-01")
+    seat(seeder, store, fixing, "S1", floor="1", status="maintenance")
+    staffed = site(seeder, store, "Eastgate", "Cairo", "Egypt", 6, "2024-01-01")
+    seat(seeder, store, staffed, "E1", floor="1", status="retired")
+    agent(seeder, store, "ana", staffed)
+    leaving = site(seeder, store, "Harbour", "Alexandria", "Egypt", 6, "2024-01-01")
+    agent(seeder, store, "ben", leaving, status="on_leave")
+    hiring = site(seeder, store, "Depot", "Cairo", "Egypt", 6, "2024-01-01")
+    agent(seeder, store, "cy", hiring, status="applicant")
+    reason = "lease ended, estate exited"
+    cases = (
+        ("site_reason_short", dict(site=busy["code"], reason="short")),
+        ("site_not_active", dict(site=planned["code"], reason=reason)),
+        ("site_not_active", dict(site=closed["code"], reason=reason)),
+        ("site_has_live_workstations", dict(site=busy["code"], reason=reason)),
+        ("site_has_live_workstations", dict(site=fixing["code"], reason=reason)),
+        ("site_has_agents", dict(site=staffed["code"], reason=reason)),
+        ("site_has_agents", dict(site=leaving["code"], reason=reason)),
+        ("site_has_agents", dict(site=hiring["code"], reason=reason)),
+    )
+    refuse_all(store, CLOSE, ("site", "workstation", "agent"), cases)
+    assert status_of(store, "site", busy["code"]) == "active"
