@@ -127,3 +127,54 @@ report(
     ),
     alert=("rejected", 0),
 )
+
+report(
+    "payroll_cost_per_head",
+    "finance",
+    "Payroll cost per head by run",
+    (
+        "SELECT period_start, period_end, status, COUNT(*) AS runs, SUM(gross_total) AS "
+        "gross_cents, SUM(headcount) AS headcount, SUM(gross_total) / MAX(SUM(headcount), "
+        "1) AS per_head_cents, (unixepoch(period_end) - unixepoch(period_start)) / 86400 "
+        "+ 1 AS period_days, SUM(gross_total) / ((unixepoch(period_end) - "
+        "unixepoch(period_start)) / 86400 + 1) AS daily_gross_cents FROM payroll_run "
+        "GROUP BY period_start, period_end, status ORDER BY period_start, status"
+    ),
+    alert=("per_head_cents", 95000),
+)
+
+report(
+    "payroll_period_growth",
+    "finance",
+    "Approved payroll growth by period",
+    (
+        "WITH periods AS (SELECT period_start, COUNT(*) AS runs, SUM(gross_total) AS "
+        "gross_cents, SUM(headcount) AS headcount FROM payroll_run WHERE status IN "
+        "('approved','paid') GROUP BY period_start), sequenced AS (SELECT period_start, "
+        "runs, gross_cents, headcount, LAG(gross_cents) OVER (ORDER BY period_start) AS "
+        "prev_gross_cents FROM periods) SELECT period_start, runs, gross_cents, "
+        "headcount, gross_cents / MAX(headcount, 1) AS per_head_cents, "
+        "COALESCE(prev_gross_cents, 0) AS prev_gross_cents, CASE WHEN prev_gross_cents IS "
+        "NULL THEN 0 ELSE (gross_cents - prev_gross_cents) * 10000 / "
+        "MAX(prev_gross_cents, 1) END AS growth_bp FROM sequenced ORDER BY period_start"
+    ),
+    alert=("growth_bp", 500),
+)
+
+report(
+    "payroll_timesheet_coverage",
+    "finance",
+    "Approved payroll headcount against approved timesheets",
+    (
+        "WITH runs AS (SELECT p.code AS code, p.period_start AS period_start, "
+        "p.period_end AS period_end, p.status AS status, p.gross_total AS gross_cents, "
+        "p.headcount AS headcount, (SELECT COUNT(DISTINCT t.agent) FROM timesheet t "
+        "WHERE t.status IN ('approved','paid') AND t.period_start <= p.period_end AND "
+        "p.period_start <= t.period_end) AS timesheet_agents FROM payroll_run p WHERE "
+        "p.status IN ('approved','paid')) SELECT code, period_start, period_end, status, "
+        "gross_cents, headcount, timesheet_agents, timesheet_agents * 10000 / "
+        "MAX(headcount, 1) AS coverage_bp, headcount - timesheet_agents AS gap FROM runs "
+        "ORDER BY period_start, code"
+    ),
+    alert=("gap", 0),
+)
