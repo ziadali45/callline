@@ -60,3 +60,70 @@ report(
     ),
     alert=("overlap_days", 14),
 )
+
+report(
+    "expense_ageing_bands",
+    "finance",
+    "Submitted expense claims by age band",
+    (
+        "WITH bands(band, lo, hi) AS (VALUES ('0-7', -100000, 7), ('8-30', 8, 30), "
+        "('31-60', 31, 60), ('61+', 61, 100000)) SELECT b.band AS band, COUNT(e.id) AS "
+        "claims, COALESCE(SUM(e.amount), 0) AS amount_cents, COALESCE(MAX(e.amount), 0) "
+        "AS largest_cents, COUNT(e.id) * 10000 / MAX((SELECT COUNT(*) FROM expense_claim "
+        "WHERE status = 'submitted'), 1) AS share_bp, COALESCE(SUM((unixepoch(:as_of) - "
+        "unixepoch(e.incurred_on)) / 86400) * 10 / COUNT(e.id), 0) AS avg_age_days_x10 "
+        "FROM bands b LEFT JOIN expense_claim e ON e.status = 'submitted' AND "
+        "(unixepoch(:as_of) - unixepoch(e.incurred_on)) / 86400 BETWEEN b.lo AND b.hi "
+        "GROUP BY b.band, b.lo ORDER BY b.lo"
+    ),
+    alert=("amount_cents", 40000),
+)
+
+report(
+    "expense_decision_rate_by_category",
+    "finance",
+    "Expense decision rate by category",
+    (
+        "SELECT category, COUNT(*) AS claims, SUM(status = 'submitted') AS submitted, "
+        "SUM(status = 'approved') AS approved, SUM(status = 'paid') AS paid, "
+        "SUM(status = 'rejected') AS rejected, SUM(status != 'submitted') AS decided, "
+        "SUM(status IN ('approved','paid')) * 10000 / MAX(SUM(status != 'submitted'), 1) "
+        "AS approval_bp, SUM(amount) AS amount_cents, SUM(CASE WHEN status IN "
+        "('approved','paid') THEN amount ELSE 0 END) AS approved_cents, SUM(amount) / "
+        "COUNT(*) AS avg_claim_cents FROM expense_claim GROUP BY category "
+        "ORDER BY approval_bp DESC, category"
+    ),
+    alert=("rejected", 0),
+)
+
+report(
+    "expense_claimant_load",
+    "finance",
+    "Expense load by claimant",
+    (
+        "SELECT a.name AS agent, COUNT(*) AS claims, SUM(CASE WHEN e.status = 'submitted' "
+        "THEN e.amount ELSE 0 END) AS submitted_cents, SUM(CASE WHEN e.status IN "
+        "('approved','paid') THEN e.amount ELSE 0 END) AS approved_cents, SUM(CASE WHEN "
+        "e.status = 'rejected' THEN e.amount ELSE 0 END) AS rejected_cents, SUM(e.amount) "
+        "AS total_cents, MAX(e.amount) AS largest_cents, SUM(e.status = 'submitted') * "
+        "10000 / COUNT(*) AS submitted_share_bp FROM expense_claim e JOIN agent a ON "
+        "a.id = e.agent GROUP BY a.id, a.name ORDER BY submitted_cents DESC, agent"
+    ),
+    alert=("submitted_cents", 50000),
+)
+
+report(
+    "expense_incurred_month_profile",
+    "finance",
+    "Expense profile by incurred month",
+    (
+        "SELECT substr(incurred_on, 1, 7) AS month, COUNT(*) AS claims, "
+        "SUM(status = 'submitted') AS submitted, SUM(status IN ('approved','paid')) AS "
+        "approved_or_paid, SUM(status = 'rejected') AS rejected, SUM(amount) AS "
+        "amount_cents, SUM(CASE WHEN status IN ('approved','paid') THEN amount ELSE 0 "
+        "END) AS approved_cents, SUM(status IN ('approved','paid')) * 10000 / "
+        "MAX(SUM(status != 'submitted'), 1) AS approval_bp FROM expense_claim "
+        "GROUP BY month ORDER BY month"
+    ),
+    alert=("rejected", 0),
+)
