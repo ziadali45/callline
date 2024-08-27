@@ -57,3 +57,67 @@ report(
     ),
     alert=("age_days", 7),
 )
+
+report(
+    "bonus_decision_rate_by_reason",
+    "finance",
+    "Bonus decision rate by reason",
+    (
+        "SELECT reason, COUNT(*) AS awards, SUM(status = 'nominated') AS nominated, "
+        "SUM(status = 'approved') AS approved, SUM(status = 'paid') AS paid, "
+        "SUM(status = 'rejected') AS rejected, SUM(status IN "
+        "('approved','paid','rejected')) AS decided, SUM(status IN ('approved','paid')) * "
+        "10000 / MAX(SUM(status IN ('approved','paid','rejected')), 1) AS approval_bp, "
+        "SUM(amount) AS amount_cents, SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 "
+        "END) AS paid_cents, SUM(amount) / COUNT(*) AS avg_award_cents FROM bonus_award "
+        "GROUP BY reason ORDER BY approval_bp DESC, reason"
+    ),
+    alert=("nominated", 0),
+)
+
+report(
+    "bonus_nomination_ageing",
+    "finance",
+    "Nominated bonuses awaiting a decision",
+    (
+        "SELECT b.code AS code, a.name AS agent, b.reason AS reason, b.amount AS "
+        "amount_cents, b.awarded_on AS awarded_on, (unixepoch(:as_of) - "
+        "unixepoch(b.awarded_on)) / 86400 AS age_days, CASE WHEN (unixepoch(:as_of) - "
+        "unixepoch(b.awarded_on)) / 86400 <= 14 THEN 'fresh' WHEN (unixepoch(:as_of) - "
+        "unixepoch(b.awarded_on)) / 86400 <= 30 THEN 'ageing' ELSE 'stale' END AS age_band "
+        "FROM bonus_award b JOIN agent a ON a.id = b.agent WHERE b.status = 'nominated' "
+        "ORDER BY age_days DESC, code"
+    ),
+    alert=("age_days", 30),
+)
+
+report(
+    "referral_conversion_by_referrer",
+    "finance",
+    "Referral conversion by referrer",
+    (
+        "SELECT a.name AS referrer, COUNT(*) AS referrals, SUM(r.status = 'screening') AS "
+        "screening, SUM(r.status = 'hired') AS hired, SUM(r.status = 'bonus_paid') AS "
+        "bonus_paid, SUM(r.status = 'rejected') AS rejected, SUM(r.status IN "
+        "('hired','bonus_paid')) AS converted, SUM(r.status IN ('hired','bonus_paid')) * "
+        "10000 / MAX(SUM(r.status IN ('hired','bonus_paid','rejected')), 1) AS "
+        "conversion_bp, SUM(r.bonus) AS bonus_cents, SUM(CASE WHEN r.status = "
+        "'bonus_paid' THEN r.bonus ELSE 0 END) AS paid_bonus_cents, SUM(r.status IN "
+        "('submitted','screening')) AS pending FROM referral r JOIN agent a ON a.id = "
+        "r.referrer GROUP BY a.id, a.name ORDER BY conversion_bp DESC, referrer"
+    ),
+    alert=("pending", 0),
+)
+
+report(
+    "referral_bonus_exposure",
+    "finance",
+    "Referral bonus exposure by status",
+    (
+        "SELECT status, COUNT(*) AS referrals, SUM(bonus) AS bonus_cents, SUM(bonus) / "
+        "COUNT(*) AS avg_bonus_cents, SUM(bonus) * 10000 / MAX((SELECT SUM(bonus) FROM "
+        "referral), 1) AS share_bp, MAX(bonus) AS largest_cents FROM referral "
+        "GROUP BY status ORDER BY bonus_cents DESC, status"
+    ),
+    alert=("share_bp", 3000),
+)
