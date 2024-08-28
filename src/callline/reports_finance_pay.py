@@ -121,3 +121,46 @@ report(
     ),
     alert=("share_bp", 3000),
 )
+
+report(
+    "agent_earnings_mix",
+    "finance",
+    "Approved earnings mix by agent",
+    (
+        "WITH mix AS (SELECT a.name AS agent, COALESCE(e.cents, 0) AS expense_cents, "
+        "COALESCE(b.cents, 0) AS bonus_cents, COALESCE(r.cents, 0) AS referral_cents "
+        "FROM agent a LEFT JOIN (SELECT agent, SUM(amount) AS cents FROM expense_claim "
+        "WHERE status IN ('approved','paid') GROUP BY agent) e ON e.agent = a.id LEFT "
+        "JOIN (SELECT agent, SUM(amount) AS cents FROM bonus_award WHERE status IN "
+        "('approved','paid') GROUP BY agent) b ON b.agent = a.id LEFT JOIN (SELECT "
+        "referrer, SUM(bonus) AS cents FROM referral WHERE status = 'bonus_paid' GROUP "
+        "BY referrer) r ON r.referrer = a.id) SELECT agent, expense_cents, bonus_cents, "
+        "referral_cents, expense_cents + bonus_cents + referral_cents AS total_cents, "
+        "bonus_cents * 10000 / MAX(expense_cents + bonus_cents + referral_cents, 1) AS "
+        "bonus_share_bp FROM mix WHERE expense_cents + bonus_cents + referral_cents > 0 "
+        "ORDER BY total_cents DESC, agent"
+    ),
+    alert=("total_cents", 150000),
+)
+
+report(
+    "finance_open_liabilities",
+    "finance",
+    "Open finance liabilities by source",
+    (
+        "WITH owed AS (SELECT 'submitted_expenses' AS source, COUNT(*) AS items, "
+        "COALESCE(SUM(amount), 0) AS amount_cents FROM expense_claim WHERE status = "
+        "'submitted' UNION ALL SELECT 'approved_expenses', COUNT(*), COALESCE(SUM(amount), "
+        "0) FROM expense_claim WHERE status = 'approved' UNION ALL SELECT "
+        "'nominated_bonuses', COUNT(*), COALESCE(SUM(amount), 0) FROM bonus_award WHERE "
+        "status = 'nominated' UNION ALL SELECT 'approved_bonuses', COUNT(*), "
+        "COALESCE(SUM(amount), 0) FROM bonus_award WHERE status = 'approved' UNION ALL "
+        "SELECT 'hired_referral_bonuses', COUNT(*), COALESCE(SUM(bonus), 0) FROM referral "
+        "WHERE status = 'hired' UNION ALL SELECT 'approved_payroll', COUNT(*), "
+        "COALESCE(SUM(gross_total), 0) FROM payroll_run WHERE status = 'approved') "
+        "SELECT source, items, amount_cents, amount_cents / items AS avg_item_cents, "
+        "amount_cents * 10000 / SUM(amount_cents) OVER () AS share_bp FROM owed "
+        "WHERE items > 0 ORDER BY amount_cents DESC, source"
+    ),
+    alert=("share_bp", 5000),
+)
