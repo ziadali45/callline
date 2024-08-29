@@ -1,0 +1,225 @@
+"""Exact-figure scenarios for the finance-desk reports and actions.
+
+One table-driven scenario seeds three agents plus budgets, expense
+claims, payroll runs, timesheets, bonuses, and referrals. Reports
+assert whole ordered rows (every column named in the key string) and
+alert counts at 2026-02-15; money is integer cents and ratios are
+integer basis points. Action refusals assert nothing changed.
+"""
+
+import callline.actions_finance_desk
+import callline.reports_finance_desk
+import callline.reports_finance_pay  # noqa: F401  (registers the desk modules)
+from harness import (
+    assert_desk_registered,
+    assert_reports_empty_quiet,
+    expect_rows,
+    named_agent,
+    report_result,
+    walk_record,
+)
+
+AS_OF = "2026-02-15"
+REPORT_NAMES = [
+    "budget_expiry_risk",
+    "budget_owner_concentration",
+    "budget_period_overlap",
+    "expense_ageing_bands",
+    "expense_decision_rate_by_category",
+    "expense_claimant_load",
+    "expense_incurred_month_profile",
+    "payroll_cost_per_head",
+    "payroll_period_growth",
+    "payroll_timesheet_coverage",
+    "timesheet_overtime_share_by_agent",
+    "timesheet_period_load",
+    "timesheet_approval_backlog",
+    "bonus_decision_rate_by_reason",
+    "bonus_nomination_ageing",
+    "referral_conversion_by_referrer",
+    "referral_bonus_exposure",
+    "agent_earnings_mix",
+    "finance_open_liabilities",
+]
+ACTION_NAMES = [
+    "approve_expense_guard",
+    "pay_bonus_guard",
+    "close_budget_guard",
+    "pay_payroll_guard",
+    "pay_referral_bonus_guard",
+]
+PATHS = {
+    ("budget", "approved"): ("approved",),
+    ("budget", "active"): ("approved", "active"),
+    ("budget", "closed"): ("approved", "active", "closed"),
+    ("expense_claim", "approved"): ("approved",),
+    ("expense_claim", "rejected"): ("rejected",),
+    ("expense_claim", "paid"): ("rejected", "paid"),
+    ("payroll_run", "calculated"): ("calculated",),
+    ("payroll_run", "approved"): ("calculated", "approved"),
+    ("payroll_run", "paid"): ("calculated", "approved", "paid"),
+    ("timesheet", "submitted"): ("submitted",),
+    ("timesheet", "approved"): ("submitted", "approved"),
+    ("timesheet", "paid"): ("submitted", "approved", "paid"),
+    ("bonus_award", "approved"): ("approved",),
+    ("bonus_award", "paid"): ("approved", "paid"),
+    ("bonus_award", "rejected"): ("rejected",),
+    ("referral", "screening"): ("screening",),
+    ("referral", "hired"): ("screening", "hired"),
+    ("referral", "bonus_paid"): ("screening", "hired", "bonus_paid"),
+    ("referral", "rejected"): ("rejected",),
+}
+# Each row ends with the status to walk the record to.
+TABLES = [
+    (
+        "budget",
+        "name period_start period_end amount owner",
+        [
+            ("Q1 Ops", "2026-01-01", "2026-03-31", 1200000, "Maya", "active"),
+            ("Q1 Training", "2026-01-01", "2026-03-31", 300000, "Omar", "approved"),
+            ("Feb Overtime", "2026-02-01", "2026-02-28", 200000, "Maya", "active"),
+            ("Old Campaign", "2025-10-01", "2025-12-31", 500000, "Lena", "closed"),
+            ("Draft Travel", "2026-03-01", "2026-03-31", 150000, "Omar", "draft"),
+            ("Jan Support", "2026-01-01", "2026-01-31", 400000, "Lena", "active"),
+        ],
+    ),
+    (
+        "expense_claim",
+        "agent category amount incurred_on",
+        [
+            ("Maya", "travel", 45000, "2026-01-10", "submitted"),
+            ("Maya", "meals", 12000, "2026-02-01", "approved"),
+            ("Omar", "travel", 80000, "2026-01-20", "paid"),
+            ("Omar", "meals", 9000, "2026-02-10", "submitted"),
+            ("Lena", "travel", 60000, "2025-12-15", "rejected"),
+            ("Lena", "equipment", 25000, "2026-01-25", "approved"),
+            ("Maya", "equipment", 30000, "2026-02-12", "submitted"),
+            ("Omar", "equipment", 15000, "2026-01-05", "rejected"),
+            ("Lena", "meals", 8000, "2026-02-14", "submitted"),
+        ],
+    ),
+    (
+        "payroll_run",
+        "period_start period_end gross_total headcount",
+        [
+            ("2025-12-01", "2025-12-31", 900000, 10, "paid"),
+            ("2026-01-01", "2026-01-31", 990000, 11, "paid"),
+            ("2026-02-01", "2026-02-28", 1050000, 12, "approved"),
+            ("2026-03-01", "2026-03-31", 1100000, 12, "draft"),
+            ("2026-01-15", "2026-02-14", 200000, 2, "calculated"),
+        ],
+    ),
+    (
+        "timesheet",
+        "agent period_start period_end regular_hours overtime_hours",
+        [
+            ("Maya", "2026-01-01", "2026-01-31", 160, 20, "paid"),
+            ("Omar", "2026-01-01", "2026-01-31", 150, 10, "approved"),
+            ("Lena", "2026-01-01", "2026-01-31", 140, 0, "approved"),
+            ("Maya", "2026-02-01", "2026-02-28", 80, 12, "submitted"),
+            ("Omar", "2026-02-01", "2026-02-28", 85, 5, "open"),
+            ("Lena", "2025-12-01", "2025-12-31", 155, 15, "paid"),
+        ],
+    ),
+    (
+        "bonus_award",
+        "agent reason amount awarded_on",
+        [
+            ("Maya", "quality", 50000, "2026-01-15", "paid"),
+            ("Omar", "quality", 30000, "2026-02-01", "approved"),
+            ("Lena", "hiring", 20000, "2026-01-20", "nominated"),
+            ("Maya", "retention", 40000, "2025-12-10", "rejected"),
+            ("Omar", "retention", 35000, "2026-01-05", "paid"),
+            ("Lena", "quality", 25000, "2026-02-10", "nominated"),
+            ("Maya", "hiring", 15000, "2025-11-20", "nominated"),
+        ],
+    ),
+    (
+        "referral",
+        "referrer candidate_name bonus",
+        [
+            ("Maya", "Ana", 100000, "bonus_paid"),
+            ("Maya", "Ben", 100000, "hired"),
+            ("Omar", "Cid", 75000, "screening"),
+            ("Omar", "Dee", 75000, "rejected"),
+            ("Lena", "Eli", 50000, "submitted"),
+            ("Lena", "Fay", 50000, "bonus_paid"),
+        ],
+    ),
+]
+AGENT_REF = {"expense_claim": "agent", "timesheet": "agent", "bonus_award": "agent"}
+
+
+def scenario(store, seeder):
+    agents = {name: named_agent(seeder, name) for name in ("Maya", "Omar", "Lena")}
+    seeded = {}
+    for entity, keys, rows in TABLES:
+        made = []
+        for row in rows:
+            values = dict(zip(keys.split(), row[:-1], strict=True))
+            if entity in AGENT_REF:
+                values["agent"] = agents[values["agent"]]["id"]
+            elif entity == "referral":
+                values["referrer"] = agents[values["referrer"]]["id"]
+                values["candidate_email"] = f"{values['candidate_name'].lower()}@example.test"
+            if entity == "expense_claim":
+                values["description"] = f"claim {len(made)}"
+            record = seeder.seed(entity, **values)
+            steps = PATHS.get((entity, row[-1]), ())
+            made.append(walk_record(store, entity, record, *steps) if steps else record)
+        seeded[entity] = made
+    return agents, seeded
+
+
+def codes(records):
+    return [record["code"] for record in records]
+
+
+def test_finance_desk_registration_and_empty_quiet(store):
+    assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "finance")
+    assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 5
+    banded = {
+        "expense_ageing_bands": (
+            "band claims amount_cents largest_cents share_bp avg_age_days_x10",
+            [
+                ("0-7", 0, 0, 0, 0, 0),
+                ("8-30", 0, 0, 0, 0, 0),
+                ("31-60", 0, 0, 0, 0, 0),
+                ("61+", 0, 0, 0, 0, 0),
+            ],
+        )
+    }
+    assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF, banded=banded)
+
+
+def test_budget_reports_exact(store, seeder):
+    _, seeded = scenario(store, seeder)
+    budget = codes(seeded["budget"])
+    expiry = report_result(store, "budget_expiry_risk", as_of=AS_OF)
+    assert expiry["alerts"] == 1
+    keys = "code name owner status amount_cents window_days days_elapsed days_remaining"
+    expect_rows(
+        expiry,
+        keys + " overdue_days elapsed_bp",
+        (budget[5], "Jan Support", "Lena", "active", 400000, 31, 31, -15, 15, 10000),
+        (budget[2], "Feb Overtime", "Maya", "active", 200000, 28, 15, 13, 0, 5357),
+        (budget[0], "Q1 Ops", "Maya", "active", 1200000, 90, 46, 44, 0, 5111),
+        (budget[1], "Q1 Training", "Omar", "approved", 300000, 90, 46, 44, 0, 5111),
+    )
+    owners = report_result(store, "budget_owner_concentration")
+    assert owners["alerts"] == 1
+    keys = "owner budgets live_cents draft_cents closed_cents largest_live_cents live_share_bp"
+    expect_rows(
+        owners,
+        keys,
+        ("Maya", 2, 1400000, 0, 0, 1200000, 6666),
+        ("Lena", 2, 400000, 0, 500000, 400000, 1904),
+        ("Omar", 2, 300000, 150000, 0, 300000, 1428),
+    )
+    overlap = report_result(store, "budget_period_overlap")
+    assert overlap["alerts"] == 1
+    expect_rows(
+        overlap,
+        "owner first_budget second_budget overlap_days combined_cents",
+        ("Maya", "Q1 Ops", "Feb Overtime", 28, 1400000),
+    )
