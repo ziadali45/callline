@@ -134,3 +134,83 @@ def close_budget_guard(ctx: ActionContext) -> dict[str, Any]:
         "window_days": _age_days(str(budget["period_end"]), budget["period_start"]) + 1,
         "days_since_end": _age_days(as_of, budget["period_end"]),
     }
+
+
+@action(
+    "pay_payroll_guard",
+    "finance",
+    "Pay an approved payroll run with no overlapping paid run",
+    ref("run", "payroll_run"),
+    text("as_of"),
+    text("reason"),
+)
+def pay_payroll_guard(ctx: ActionContext) -> dict[str, Any]:
+    run = ctx.record("payroll_run", ctx.param("run"))
+    reason = _reason(ctx, "payroll_reason_short", "payment reason is too short")
+    ctx.require_status(run, ("approved",), "payroll_not_approved", "payroll run is not approved")
+    ctx.require(int(run["headcount"]) > 0, "payroll_headcount_zero", "payroll headcount is zero")
+    ctx.require(int(run["gross_total"]) > 0, "payroll_gross_zero", "payroll gross total is zero")
+    as_of = str(ctx.param("as_of"))
+    ctx.require(as_of >= str(run["period_end"]), "payroll_period_open", "payroll period is open")
+    ctx.require_zero(
+        "SELECT COUNT(*) FROM payroll_run WHERE id != ? AND status = 'paid' "
+        "AND period_start <= ? AND ? <= period_end",
+        (run["id"], run["period_end"], run["period_start"]),
+        "payroll_overlap_paid",
+        "an overlapping payroll run is already paid",
+    )
+    ctx.require_zero(
+        "SELECT COUNT(*) FROM timesheet WHERE status IN ('open','submitted') "
+        "AND period_start <= ? AND ? <= period_end",
+        (run["period_end"], run["period_start"]),
+        "payroll_timesheets_pending",
+        "unapproved timesheets overlap the payroll period",
+    )
+    done = ctx.move("payroll_run", run["id"], "paid", reason)
+    return {
+        "run": done["code"],
+        "period_start": done["period_start"],
+        "period_end": done["period_end"],
+        "gross_cents": done["gross_total"],
+        "headcount": done["headcount"],
+        "per_head_cents": int(done["gross_total"]) // int(done["headcount"]),
+        "period_days": _age_days(str(run["period_end"]), run["period_start"]) + 1,
+        "status": done["status"],
+    }
+
+
+@action(
+    "pay_referral_bonus_guard",
+    "finance",
+    "Pay the referral bonus for a hired candidate once",
+    ref("referral", "referral"),
+    text("reason"),
+)
+def pay_referral_bonus_guard(ctx: ActionContext) -> dict[str, Any]:
+    referral = ctx.record("referral", ctx.param("referral"))
+    reason = _reason(ctx, "referral_reason_short", "payment reason is too short")
+    ctx.require_status(referral, ("hired",), "referral_not_hired", "candidate is not hired")
+    ctx.require(int(referral["bonus"]) > 0, "referral_bonus_zero", "referral bonus is zero")
+    email = str(referral["candidate_email"]).strip().lower()
+    ctx.require("@" in email, "referral_email_invalid", "candidate email has no at sign")
+    referrer = ctx.record("agent", referral["referrer"])
+    ctx.require(
+        email != str(referrer["email"]).strip().lower(),
+        "referral_self_referral",
+        "candidate email matches the referrer",
+    )
+    ctx.require_zero(
+        "SELECT COUNT(*) FROM referral WHERE id != ? AND status = 'bonus_paid' "
+        "AND lower(candidate_email) = ?",
+        (referral["id"], email),
+        "referral_candidate_already_paid",
+        "this candidate already earned a referral bonus",
+    )
+    done = ctx.move("referral", referral["id"], "bonus_paid", reason)
+    return {
+        "referral": done["code"],
+        "referrer": referrer["name"],
+        "candidate_name": done["candidate_name"],
+        "bonus_cents": done["bonus"],
+        "status": done["status"],
+    }
