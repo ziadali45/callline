@@ -223,3 +223,96 @@ def test_budget_reports_exact(store, seeder):
         "owner first_budget second_budget overlap_days combined_cents",
         ("Maya", "Q1 Ops", "Feb Overtime", 28, 1400000),
     )
+
+
+def check(store, name, alerts, keys, *rows, **params):
+    result = report_result(store, name, **params)
+    assert result["alerts"] == alerts, name
+    expect_rows(result, keys, *rows)
+
+
+def test_expense_reports_exact(store, seeder):
+    scenario(store, seeder)
+    check(
+        store, "expense_ageing_bands", 2,
+        "band claims amount_cents largest_cents share_bp avg_age_days_x10",
+        ("0-7", 3, 47000, 30000, 7500, 30),
+        ("8-30", 0, 0, 0, 0, 0),
+        ("31-60", 1, 45000, 45000, 2500, 360),
+        ("61+", 0, 0, 0, 0, 0),
+        as_of=AS_OF,
+    )
+    check(
+        store, "expense_decision_rate_by_category", 2,
+        "category claims submitted approved paid rejected decided "
+        "approval_bp amount_cents approved_cents avg_claim_cents",
+        ("meals", 3, 2, 1, 0, 0, 1, 10000, 29000, 12000, 9666),
+        ("equipment", 3, 1, 1, 0, 1, 2, 5000, 70000, 25000, 23333),
+        ("travel", 3, 1, 0, 1, 1, 2, 5000, 185000, 80000, 61666),
+    )
+    check(
+        store, "expense_claimant_load", 1,
+        "agent claims submitted_cents approved_cents rejected_cents "
+        "total_cents largest_cents submitted_share_bp",
+        ("Maya", 3, 75000, 12000, 0, 87000, 45000, 6666),
+        ("Omar", 3, 9000, 80000, 15000, 104000, 80000, 3333),
+        ("Lena", 3, 8000, 25000, 60000, 93000, 60000, 3333),
+    )
+    check(
+        store, "expense_incurred_month_profile", 2,
+        "month claims submitted approved_or_paid rejected amount_cents "
+        "approved_cents approval_bp",
+        ("2025-12", 1, 0, 0, 1, 60000, 0, 0),
+        ("2026-01", 4, 1, 2, 1, 165000, 105000, 6666),
+        ("2026-02", 4, 3, 1, 0, 59000, 12000, 10000),
+    )
+
+
+def test_expense_ageing_band_boundaries(store, seeder):
+    maya = named_agent(seeder, "Maya")
+    # Ages at AS_OF: 7, 8, 30, 31, 60, 61 days; amounts name their band.
+    for incurred, amount in (
+        ("2026-02-08", 1000), ("2026-02-07", 2000), ("2026-01-16", 4000),
+        ("2026-01-15", 8000), ("2025-12-17", 16000), ("2025-12-16", 32000),
+    ):
+        seeder.seed("expense_claim", agent=maya["id"], category="travel", amount=amount,
+                    incurred_on=incurred, description="boundary claim")
+    check(
+        store, "expense_ageing_bands", 0,
+        "band claims amount_cents largest_cents share_bp avg_age_days_x10",
+        ("0-7", 1, 1000, 1000, 1666, 70),
+        ("8-30", 2, 6000, 4000, 3333, 190),
+        ("31-60", 2, 24000, 16000, 3333, 455),
+        ("61+", 1, 32000, 32000, 1666, 610),
+        as_of=AS_OF,
+    )
+
+
+def test_payroll_reports_exact(store, seeder):
+    _, seeded = scenario(store, seeder)
+    payroll = codes(seeded["payroll_run"])
+    check(
+        store, "payroll_cost_per_head", 1,
+        "period_start period_end status runs gross_cents headcount "
+        "per_head_cents period_days daily_gross_cents",
+        ("2025-12-01", "2025-12-31", "paid", 1, 900000, 10, 90000, 31, 29032),
+        ("2026-01-01", "2026-01-31", "paid", 1, 990000, 11, 90000, 31, 31935),
+        ("2026-01-15", "2026-02-14", "calculated", 1, 200000, 2, 100000, 31, 6451),
+        ("2026-02-01", "2026-02-28", "approved", 1, 1050000, 12, 87500, 28, 37500),
+        ("2026-03-01", "2026-03-31", "draft", 1, 1100000, 12, 91666, 31, 35483),
+    )
+    check(
+        store, "payroll_period_growth", 2,
+        "period_start runs gross_cents headcount per_head_cents prev_gross_cents growth_bp",
+        ("2025-12-01", 1, 900000, 10, 90000, 0, 0),
+        ("2026-01-01", 1, 990000, 11, 90000, 900000, 1000),
+        ("2026-02-01", 1, 1050000, 12, 87500, 990000, 606),
+    )
+    check(
+        store, "payroll_timesheet_coverage", 3,
+        "code period_start period_end status gross_cents headcount "
+        "timesheet_agents coverage_bp gap",
+        (payroll[0], "2025-12-01", "2025-12-31", "paid", 900000, 10, 1, 1000, 9),
+        (payroll[1], "2026-01-01", "2026-01-31", "paid", 990000, 11, 3, 2727, 8),
+        (payroll[2], "2026-02-01", "2026-02-28", "approved", 1050000, 12, 0, 0, 12),
+    )
