@@ -316,3 +316,91 @@ def test_payroll_reports_exact(store, seeder):
         (payroll[1], "2026-01-01", "2026-01-31", "paid", 990000, 11, 3, 2727, 8),
         (payroll[2], "2026-02-01", "2026-02-28", "approved", 1050000, 12, 0, 0, 12),
     )
+
+
+def test_timesheet_reports_exact(store, seeder):
+    scenario(store, seeder)
+    check(
+        store, "timesheet_overtime_share_by_agent", 1,
+        "agent sheets regular_hours overtime_hours total_hours overtime_bp "
+        "paid_sheets unapproved_sheets",
+        ("Maya", 2, 160, 20, 180, 1111, 1, 1),
+        ("Omar", 2, 150, 10, 160, 625, 0, 1),
+        ("Lena", 2, 295, 15, 310, 483, 1, 0),
+    )
+    check(
+        store, "timesheet_period_load", 2,
+        "period_start sheets agents regular_hours overtime_hours total_hours "
+        "avg_total_hours_x10 overtime_bp",
+        ("2025-12-01", 1, 1, 155, 15, 170, 1700, 882),
+        ("2026-01-01", 3, 3, 450, 30, 480, 1600, 625),
+        ("2026-02-01", 2, 2, 165, 17, 182, 910, 934),
+    )
+    check(
+        store, "timesheet_approval_backlog", 2,
+        "agent backlog_sheets oldest_period_start age_days regular_hours "
+        "overtime_hours total_hours",
+        ("Maya", 1, "2026-02-01", 14, 80, 12, 92),
+        ("Omar", 1, "2026-02-01", 14, 85, 5, 90),
+        as_of=AS_OF,
+    )
+
+
+def test_bonus_and_referral_reports_exact(store, seeder):
+    _, seeded = scenario(store, seeder)
+    bonus = codes(seeded["bonus_award"])
+    check(
+        store, "bonus_decision_rate_by_reason", 2,
+        "reason awards nominated approved paid rejected decided approval_bp "
+        "amount_cents paid_cents avg_award_cents",
+        ("quality", 3, 1, 1, 1, 0, 2, 10000, 105000, 50000, 35000),
+        ("retention", 2, 0, 0, 1, 1, 2, 5000, 75000, 35000, 37500),
+        ("hiring", 2, 2, 0, 0, 0, 0, 0, 35000, 0, 17500),
+    )
+    check(
+        store, "bonus_nomination_ageing", 1,
+        "code agent reason amount_cents awarded_on age_days age_band",
+        (bonus[6], "Maya", "hiring", 15000, "2025-11-20", 87, "stale"),
+        (bonus[2], "Lena", "hiring", 20000, "2026-01-20", 26, "ageing"),
+        (bonus[5], "Lena", "quality", 25000, "2026-02-10", 5, "fresh"),
+        as_of=AS_OF,
+    )
+    check(
+        store, "referral_conversion_by_referrer", 2,
+        "referrer referrals screening hired bonus_paid rejected converted "
+        "conversion_bp bonus_cents paid_bonus_cents pending",
+        ("Lena", 2, 0, 0, 1, 0, 1, 10000, 100000, 50000, 1),
+        ("Maya", 2, 0, 1, 1, 0, 2, 10000, 200000, 100000, 0),
+        ("Omar", 2, 1, 0, 0, 1, 0, 0, 150000, 0, 1),
+    )
+    check(
+        store, "referral_bonus_exposure", 1,
+        "status referrals bonus_cents avg_bonus_cents share_bp largest_cents",
+        ("bonus_paid", 2, 150000, 75000, 3333, 100000),
+        ("hired", 1, 100000, 100000, 2222, 100000),
+        ("rejected", 1, 75000, 75000, 1666, 75000),
+        ("screening", 1, 75000, 75000, 1666, 75000),
+        ("submitted", 1, 50000, 50000, 1111, 50000),
+    )
+
+
+def test_bonus_ageing_band_boundaries(store, seeder):
+    maya = named_agent(seeder, "Maya")
+    # Ages at AS_OF: 14 and 15 (fresh/ageing edge), 30 and 31 (ageing/stale).
+    made = [
+        seeder.seed("bonus_award", agent=maya["id"], reason="quality",
+                    amount=amount, awarded_on=awarded)
+        for awarded, amount in (
+            ("2026-02-01", 1000), ("2026-01-31", 2000),
+            ("2026-01-16", 4000), ("2026-01-15", 8000),
+        )
+    ]
+    check(
+        store, "bonus_nomination_ageing", 1,
+        "code agent reason amount_cents awarded_on age_days age_band",
+        (made[3]["code"], "Maya", "quality", 8000, "2026-01-15", 31, "stale"),
+        (made[2]["code"], "Maya", "quality", 4000, "2026-01-16", 30, "ageing"),
+        (made[1]["code"], "Maya", "quality", 2000, "2026-01-31", 15, "ageing"),
+        (made[0]["code"], "Maya", "quality", 1000, "2026-02-01", 14, "fresh"),
+        as_of=AS_OF,
+    )
