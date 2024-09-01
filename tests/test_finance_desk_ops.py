@@ -404,3 +404,80 @@ def test_bonus_ageing_band_boundaries(store, seeder):
         (made[0]["code"], "Maya", "quality", 1000, "2026-02-01", 14, "fresh"),
         as_of=AS_OF,
     )
+
+
+def test_earnings_and_liabilities_reports_exact(store, seeder):
+    scenario(store, seeder)
+    check(
+        store, "agent_earnings_mix", 1,
+        "agent expense_cents bonus_cents referral_cents total_cents bonus_share_bp",
+        ("Maya", 12000, 50000, 100000, 162000, 3086),
+        ("Omar", 80000, 65000, 0, 145000, 4482),
+        ("Lena", 25000, 0, 50000, 75000, 0),
+    )
+    check(
+        store, "finance_open_liabilities", 1,
+        "source items amount_cents avg_item_cents share_bp",
+        ("approved_payroll", 1, 1050000, 1050000, 7669),
+        ("hired_referral_bonuses", 1, 100000, 100000, 730),
+        ("submitted_expenses", 4, 92000, 23000, 672),
+        ("nominated_bonuses", 3, 60000, 20000, 438),
+        ("approved_expenses", 2, 37000, 18500, 270),
+        ("approved_bonuses", 1, 30000, 30000, 219),
+    )
+
+
+def test_payroll_growth_negative_and_flat(store, seeder):
+    for start, end, gross in (
+        ("2026-01-01", "2026-01-31", 1000000),
+        ("2026-02-01", "2026-02-28", 900000),
+        ("2026-03-01", "2026-03-31", 900000),
+    ):
+        run = seeder.seed("payroll_run", period_start=start, period_end=end,
+                          gross_total=gross, headcount=10)
+        walk_record(store, "payroll_run", run, "calculated", "approved")
+    check(
+        store, "payroll_period_growth", 0,
+        "period_start runs gross_cents headcount per_head_cents prev_gross_cents growth_bp",
+        ("2026-01-01", 1, 1000000, 10, 100000, 0, 0),
+        ("2026-02-01", 1, 900000, 10, 90000, 1000000, -1000),
+        ("2026-03-01", 1, 900000, 10, 90000, 900000, 0),
+    )
+
+
+def test_liabilities_single_source_and_earnings_exclusion(store, seeder):
+    maya = named_agent(seeder, "Maya")
+    seeder.seed("bonus_award", agent=maya["id"], reason="quality",
+                amount=25000, awarded_on="2026-02-01")
+    claim = seeder.seed("expense_claim", agent=maya["id"], category="meals", amount=9000,
+                        incurred_on="2026-02-01", description="rejected claim")
+    walk_record(store, "expense_claim", claim, "rejected")
+    check(
+        store, "agent_earnings_mix", 0,
+        "agent expense_cents bonus_cents referral_cents total_cents bonus_share_bp",
+    )
+    check(
+        store, "finance_open_liabilities", 1,
+        "source items amount_cents avg_item_cents share_bp",
+        ("nominated_bonuses", 1, 25000, 25000, 10000),
+    )
+
+
+def test_budget_expiry_window_boundaries(store, seeder):
+    made = []
+    for name, start, end, amount, owner, status in (
+        ("Ends Today", "2026-02-01", AS_OF, 100000, "Maya", "active"),
+        ("Starts Today", AS_OF, "2026-03-15", 200000, "Omar", "approved"),
+        ("Starts Later", "2026-03-01", "2026-03-31", 300000, "Lena", "approved"),
+    ):
+        budget = seeder.seed("budget", name=name, period_start=start, period_end=end,
+                             amount=amount, owner=owner)
+        made.append(walk_record(store, "budget", budget, *PATHS[("budget", status)]))
+    keys = "code name owner status amount_cents window_days days_elapsed days_remaining"
+    check(
+        store, "budget_expiry_risk", 0, keys + " overdue_days elapsed_bp",
+        (made[0]["code"], "Ends Today", "Maya", "active", 100000, 15, 15, 0, 0, 10000),
+        (made[1]["code"], "Starts Today", "Omar", "approved", 200000, 29, 1, 28, 0, 344),
+        (made[2]["code"], "Starts Later", "Lena", "approved", 300000, 31, 0, 44, 0, 0),
+        as_of=AS_OF,
+    )
