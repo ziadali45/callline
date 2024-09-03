@@ -11,11 +11,14 @@ import callline.actions_finance_desk
 import callline.reports_finance_desk
 import callline.reports_finance_pay  # noqa: F401  (registers the desk modules)
 from harness import (
+    act,
     assert_desk_registered,
     assert_reports_empty_quiet,
     expect_rows,
     named_agent,
+    refuse_action,
     report_result,
+    status_of,
     walk_record,
 )
 
@@ -481,3 +484,165 @@ def test_budget_expiry_window_boundaries(store, seeder):
         (made[2]["code"], "Starts Later", "Lena", "approved", 300000, 31, 0, 44, 0, 0),
         as_of=AS_OF,
     )
+
+
+REASON = "desk review complete"
+
+
+def seeded(seeder, store, entity, status, **values):
+    record = seeder.seed(entity, **values)
+    steps = PATHS.get((entity, status), ())
+    return walk_record(store, entity, record, *steps) if steps else record
+
+
+def refusals(store, name, watch, cases):
+    """Each refusal keeps every watched record at its watched status."""
+    for code, params in cases:
+        refuse_action(store, code, name, **params)
+        for entity, record, status in watch:
+            assert status_of(store, entity, record["code"]) == status, code
+
+
+def claim(seeder, store, agent, amount, incurred, status="submitted", category="travel"):
+    return seeded(seeder, store, "expense_claim", status, agent=agent["id"], category=category,
+                  amount=amount, incurred_on=incurred, description="desk claim")
+
+
+def test_approve_expense_guard(store, seeder):
+    maya = named_agent(seeder, "Maya")
+    main = claim(seeder, store, maya, 45000, "2026-01-10")
+    result = act(store, "approve_expense_guard", claim=main["code"], as_of=AS_OF, reason=REASON)
+    assert result == {
+        "claim": main["code"],
+        "agent": "Maya",
+        "category": "travel",
+        "amount_cents": 45000,
+        "status": "approved",
+        "age_days": 36,
+    }
+    assert status_of(store, "expense_claim", main["code"]) == "approved"
+    refuse_action(store, "expense_not_submitted", "approve_expense_guard",
+                  claim=main["code"], as_of=AS_OF, reason=REASON)
+    assert status_of(store, "expense_claim", main["code"]) == "approved"
+
+
+def test_approve_expense_guard_at_cap_and_age_limit(store, seeder):
+    maya = named_agent(seeder, "Maya")
+    # Exactly the 100000-cent cap, incurred exactly 90 days before AS_OF.
+    main = claim(seeder, store, maya, 100000, "2025-11-17", category="equipment")
+    result = act(store, "approve_expense_guard", claim=main["code"], as_of=AS_OF, reason=REASON)
+    assert result["amount_cents"] == 100000 and result["age_days"] == 90
+    assert result["status"] == "approved" and result["category"] == "equipment"
+    assert status_of(store, "expense_claim", main["code"]) == "approved"
+
+
+def test_approve_expense_refusals_unchanged(store, seeder):
+    maya = named_agent(seeder, "Maya")
+    main = claim(seeder, store, maya, 45000, "2026-01-10")
+    approved = claim(seeder, store, maya, 12000, "2026-02-01", "approved", "meals")
+    over_cap = claim(seeder, store, maya, 100001, "2026-02-01", category="equipment")
+    duplicate = claim(seeder, store, maya, 45000, "2026-01-10", "approved")
+    base = {"claim": main["code"], "as_of": AS_OF, "reason": REASON}
+    watch = [
+        ("expense_claim", main, "submitted"),
+        ("expense_claim", approved, "approved"),
+        ("expense_claim", over_cap, "submitted"),
+        ("expense_claim", duplicate, "approved"),
+    ]
+    refusals(store, "approve_expense_guard", watch, [
+        ("expense_reason_short", {**base, "reason": "short"}),
+        ("expense_not_submitted", {**base, "claim": approved["code"]}),
+        ("expense_over_approval_cap", {**base, "claim": over_cap["code"]}),
+        ("expense_incurred_in_future", {**base, "as_of": "2026-01-09"}),
+        ("expense_too_old_to_approve", {**base, "as_of": "2026-04-11"}),
+        ("expense_duplicate_approved", base),
+    ])
+
+
+def award(seeder, store, agent, amount, awarded, status="approved", reason="quality"):
+    return seeded(seeder, store, "bonus_award", status, agent=agent["id"], reason=reason,
+                  amount=amount, awarded_on=awarded)
+
+
+def test_pay_bonus_guard(store, seeder):
+    omar = named_agent(seeder, "Omar")
+    main = award(seeder, store, omar, 30000, "2026-02-01")
+    result = act(store, "pay_bonus_guard", award=main["code"], as_of=AS_OF, reason=REASON)
+    assert result == {
+        "award": main["code"],
+        "agent": "Omar",
+        "reason": "quality",
+        "amount_cents": 30000,
+        "status": "paid",
+        "days_since_award": 14,
+    }
+    assert status_of(store, "bonus_award", main["code"]) == "paid"
+    refuse_action(store, "bonus_not_approved", "pay_bonus_guard",
+                  award=main["code"], as_of=AS_OF, reason=REASON)
+    assert status_of(store, "bonus_award", main["code"]) == "paid"
+
+
+def test_pay_bonus_refusals_unchanged(store, seeder):
+    omar = named_agent(seeder, "Omar")
+    main = award(seeder, store, omar, 30000, "2026-02-01")
+    nominated = award(seeder, store, omar, 20000, "2026-01-20", "nominated", "hiring")
+    zero = award(seeder, store, omar, 0, "2026-02-01", reason="retention")
+    duplicate = award(seeder, store, omar, 30000, "2026-01-15", "paid")
+    base = {"award": main["code"], "as_of": AS_OF, "reason": REASON}
+    watch = [
+        ("bonus_award", main, "approved"),
+        ("bonus_award", nominated, "nominated"),
+        ("bonus_award", zero, "approved"),
+        ("bonus_award", duplicate, "paid"),
+    ]
+    refusals(store, "pay_bonus_guard", watch, [
+        ("bonus_reason_short", {**base, "reason": "short"}),
+        ("bonus_not_approved", {**base, "award": nominated["code"]}),
+        ("bonus_amount_zero", {**base, "award": zero["code"]}),
+        ("bonus_awarded_in_future", {**base, "as_of": "2026-01-31"}),
+        ("bonus_duplicate_paid", base),
+    ])
+
+
+def budget_rec(seeder, store, name, start, end, amount, owner, status="active"):
+    return seeded(seeder, store, "budget", status, name=name, period_start=start,
+                  period_end=end, amount=amount, owner=owner)
+
+
+def test_close_budget_guard(store, seeder):
+    main = budget_rec(seeder, store, "Jan Support", "2026-01-01", "2026-01-31", 400000, "Lena")
+    result = act(store, "close_budget_guard", budget=main["code"], as_of=AS_OF, reason=REASON)
+    assert result == {
+        "budget": main["code"],
+        "name": "Jan Support",
+        "owner": "Lena",
+        "amount_cents": 400000,
+        "status": "closed",
+        "window_days": 31,
+        "days_since_end": 15,
+    }
+    assert status_of(store, "budget", main["code"]) == "closed"
+    refuse_action(store, "budget_not_active", "close_budget_guard",
+                  budget=main["code"], as_of=AS_OF, reason=REASON)
+    assert status_of(store, "budget", main["code"]) == "closed"
+
+
+def test_close_budget_refusals_unchanged(store, seeder):
+    maya = named_agent(seeder, "Maya")
+    main = budget_rec(seeder, store, "Jan Support", "2026-01-01", "2026-01-31", 400000, "Lena")
+    approved = budget_rec(seeder, store, "Q1 Training", "2026-01-01", "2026-03-31",
+                          300000, "Omar", "approved")
+    pending = claim(seeder, store, maya, 9000, "2026-01-10", category="meals")
+    base = {"budget": main["code"], "as_of": AS_OF, "reason": REASON}
+    watch = [
+        ("budget", main, "active"),
+        ("budget", approved, "approved"),
+        ("expense_claim", pending, "submitted"),
+    ]
+    refusals(store, "close_budget_guard", watch, [
+        ("budget_reason_short", {**base, "reason": "short"}),
+        ("budget_not_active", {**base, "budget": approved["code"]}),
+        ("budget_not_started", {**base, "as_of": "2025-12-31"}),
+        ("budget_period_open", {**base, "as_of": "2026-01-30"}),
+        ("budget_has_pending_expenses", base),
+    ])
