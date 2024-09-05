@@ -646,3 +646,109 @@ def test_close_budget_refusals_unchanged(store, seeder):
         ("budget_period_open", {**base, "as_of": "2026-01-30"}),
         ("budget_has_pending_expenses", base),
     ])
+
+
+def payroll_rec(seeder, store, start, end, gross, headcount, status="approved"):
+    return seeded(seeder, store, "payroll_run", status, period_start=start, period_end=end,
+                  gross_total=gross, headcount=headcount)
+
+
+def test_pay_payroll_guard(store, seeder):
+    main = payroll_rec(seeder, store, "2026-02-01", "2026-02-28", 1050000, 12)
+    result = act(store, "pay_payroll_guard", run=main["code"], as_of="2026-02-28", reason=REASON)
+    assert result == {
+        "run": main["code"],
+        "period_start": "2026-02-01",
+        "period_end": "2026-02-28",
+        "gross_cents": 1050000,
+        "headcount": 12,
+        "per_head_cents": 87500,
+        "period_days": 28,
+        "status": "paid",
+    }
+    assert status_of(store, "payroll_run", main["code"]) == "paid"
+    refuse_action(store, "payroll_not_approved", "pay_payroll_guard",
+                  run=main["code"], as_of="2026-02-28", reason=REASON)
+    assert status_of(store, "payroll_run", main["code"]) == "paid"
+
+
+def test_pay_payroll_refusals_unchanged(store, seeder):
+    maya = named_agent(seeder, "Maya")
+    main = payroll_rec(seeder, store, "2026-02-01", "2026-02-28", 1050000, 12)
+    calculated = payroll_rec(seeder, store, "2026-03-01", "2026-03-31", 1100000, 12, "calculated")
+    no_heads = payroll_rec(seeder, store, "2026-04-01", "2026-04-30", 500000, 0)
+    no_gross = payroll_rec(seeder, store, "2026-05-01", "2026-05-31", 0, 5)
+    overlap = payroll_rec(seeder, store, "2026-01-15", "2026-02-14", 200000, 2, "paid")
+    june = payroll_rec(seeder, store, "2026-06-01", "2026-06-30", 600000, 6)
+    sheet = seeded(seeder, store, "timesheet", "submitted", agent=maya["id"],
+                   period_start="2026-06-01", period_end="2026-06-30",
+                   regular_hours=160, overtime_hours=10)
+    base = {"run": main["code"], "as_of": "2026-02-28", "reason": REASON}
+    watch = [
+        ("payroll_run", main, "approved"),
+        ("payroll_run", calculated, "calculated"),
+        ("payroll_run", no_heads, "approved"),
+        ("payroll_run", no_gross, "approved"),
+        ("payroll_run", overlap, "paid"),
+        ("payroll_run", june, "approved"),
+        ("timesheet", sheet, "submitted"),
+    ]
+    refusals(store, "pay_payroll_guard", watch, [
+        ("payroll_reason_short", {**base, "reason": "short"}),
+        ("payroll_not_approved", {**base, "run": calculated["code"], "as_of": "2026-03-31"}),
+        ("payroll_headcount_zero", {**base, "run": no_heads["code"], "as_of": "2026-04-30"}),
+        ("payroll_gross_zero", {**base, "run": no_gross["code"], "as_of": "2026-05-31"}),
+        ("payroll_period_open", {**base, "as_of": "2026-02-27"}),
+        ("payroll_overlap_paid", base),
+        ("payroll_timesheets_pending", {**base, "run": june["code"], "as_of": "2026-06-30"}),
+    ])
+
+
+def referral_rec(seeder, store, referrer, candidate, email, bonus, status="hired"):
+    return seeded(seeder, store, "referral", status, referrer=referrer["id"],
+                  candidate_name=candidate, candidate_email=email, bonus=bonus)
+
+
+def test_pay_referral_bonus_guard(store, seeder):
+    maya = named_agent(seeder, "Maya")
+    main = referral_rec(seeder, store, maya, "Ben", "ben@example.test", 100000)
+    result = act(store, "pay_referral_bonus_guard", referral=main["code"], reason=REASON)
+    assert result == {
+        "referral": main["code"],
+        "referrer": "Maya",
+        "candidate_name": "Ben",
+        "bonus_cents": 100000,
+        "status": "bonus_paid",
+    }
+    assert status_of(store, "referral", main["code"]) == "bonus_paid"
+    refuse_action(store, "referral_not_hired", "pay_referral_bonus_guard",
+                  referral=main["code"], reason=REASON)
+    assert status_of(store, "referral", main["code"]) == "bonus_paid"
+
+
+def test_pay_referral_bonus_refusals_unchanged(store, seeder):
+    maya = named_agent(seeder, "Maya")
+    omar = named_agent(seeder, "Omar")
+    main = referral_rec(seeder, store, maya, "Ben", "ben@example.test", 100000)
+    screening = referral_rec(seeder, store, omar, "Cid", "cid@example.test", 75000, "screening")
+    zero = referral_rec(seeder, store, omar, "Dee", "dee@example.test", 0)
+    bad_email = referral_rec(seeder, store, omar, "Eli", "eli.example.test", 50000)
+    self_ref = referral_rec(seeder, store, maya, "Maya", "Maya@example.test", 50000)
+    paid = referral_rec(seeder, store, omar, "Ben", "BEN@example.test", 100000, "bonus_paid")
+    base = {"referral": main["code"], "reason": REASON}
+    watch = [
+        ("referral", main, "hired"),
+        ("referral", screening, "screening"),
+        ("referral", zero, "hired"),
+        ("referral", bad_email, "hired"),
+        ("referral", self_ref, "hired"),
+        ("referral", paid, "bonus_paid"),
+    ]
+    refusals(store, "pay_referral_bonus_guard", watch, [
+        ("referral_reason_short", {**base, "reason": "short"}),
+        ("referral_not_hired", {**base, "referral": screening["code"]}),
+        ("referral_bonus_zero", {**base, "referral": zero["code"]}),
+        ("referral_email_invalid", {**base, "referral": bad_email["code"]}),
+        ("referral_self_referral", {**base, "referral": self_ref["code"]}),
+        ("referral_candidate_already_paid", base),
+    ])
