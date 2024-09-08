@@ -37,6 +37,31 @@ BANDED_EMPTY = {
 }
 
 
+def _banded(bands, columns):
+    return [
+        dict(zip(columns.split(), (band, *([0] * (len(columns.split()) - 1))), strict=True))
+        for band in bands
+    ]
+
+
+BANDED_EMPTY.update(
+    {
+        "expense_ageing_bands": _banded(
+            ("0-7", "8-30", "31-60", "61+"),
+            "band claims amount_cents largest_cents share_bp avg_age_days_x10",
+        ),
+        "headset_age_bands": _banded(
+            ("0-364", "365-729", "730-1094", "1095+"),
+            "band headsets issued repair retired cost_cents share_bp",
+        ),
+        "purchase_order_ageing_bands": _banded(
+            ("0-7", "8-30", "31-60", "61+"),
+            "band orders amount_cents overdue_expected draft approved received share_bp",
+        ),
+    }
+)
+
+
 @pytest.mark.parametrize("name", sorted(REPORTS))
 def test_report_runs_empty(store, name):
     result = run_report(store, name, default_params(REPORTS[name]))

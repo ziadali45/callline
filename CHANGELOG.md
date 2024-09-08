@@ -4,7 +4,7 @@
 
 - Billing desk reports and guarded actions (ageing bands, credit
   utilisation, void/partial-credit/suspension/renewal guards).
-- Catalogue now declares 262 reports and 74 actions (778 leaves).
+- Catalogue now declares 300 reports and 84 actions (826 leaves).
 
 ## 0.2.0
 
