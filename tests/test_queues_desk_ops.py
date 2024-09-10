@@ -1,0 +1,243 @@
+"""Exact-figure scenarios for the queues-desk reports and actions.
+
+One shared scenario seeds clients, queues, skills, queue skills, SLA
+policies, dispositions, wrapup codes, agents with skills, calls, and
+staffing plans. Reports assert whole ordered rows (every column, named
+in the key string) and alert counts; actions assert exact payloads and
+refusals assert the records are unchanged. Ages are whole days at
+2026-02-15 and ratios are integer basis points.
+"""
+
+import callline.reports_queues_desk  # noqa: F401  (registers the reports)
+from harness import (
+    assert_desk_registered,
+    assert_reports_empty_quiet,
+    expect_rows,
+    named_agent,
+    report_result,
+    walk_record,
+)
+
+AS_OF = "2026-02-15"
+REPORT_NAMES = [
+    "queue_skill_gap_by_queue",
+    "skill_demand_by_category",
+]
+ACTION_NAMES = []
+PATHS = {
+    ("queue", "active"): ("active",),
+    ("queue", "paused"): ("active", "paused"),
+    ("queue", "planned"): (),
+    ("queue", "retired"): ("active", "paused", "retired"),
+    ("skill", "active"): ("active",),
+    ("skill", "draft"): (),
+    ("skill", "retired"): ("active", "retired"),
+    ("queue_skill", "active"): (),
+    ("queue_skill", "retired"): ("retired",),
+    ("sla_policy", "draft"): (),
+    ("sla_policy", "active"): ("active",),
+    ("sla_policy", "superseded"): ("active", "superseded"),
+    ("disposition", "active"): (),
+    ("disposition", "retired"): ("retired",),
+    ("wrapup_code", "active"): (),
+    ("wrapup_code", "retired"): ("retired",),
+    ("agent", "active"): ("training", "active"),
+    ("agent", "training"): ("training",),
+    ("agent_skill", "active"): (),
+    ("agent_skill", "expired"): ("expired",),
+    ("agent_skill", "revoked"): ("revoked",),
+    ("call", "completed"): ("ringing", "answered", "completed"),
+    ("call", "abandoned"): ("abandoned",),
+    ("call", "ringing"): ("ringing",),
+    ("staffing_plan", "draft"): (),
+    ("staffing_plan", "approved"): ("approved",),
+    ("staffing_plan", "executed"): ("approved", "executed"),
+}
+QUEUES = [
+    ("Sales Chat", "Alpha", "chat", 2, 30, None, "active"),
+    ("Sales Voice", "Alpha", "voice", 1, 20, "Sales Chat", "active"),
+    ("Support Voice", "Beta", "voice", 1, 15, "Sales Voice", "paused"),
+    ("Billing Email", "Beta", "email", 3, 60, "Support Voice", "planned"),
+    ("Legacy Social", "Alpha", "social", 5, 90, None, "retired"),
+]
+SKILLS = [
+    ("Product Knowledge", "product", False, "active"),
+    ("Payments", "product", True, "active"),
+    ("Retention", "soft", False, "active"),
+    ("Compliance", "regulatory", True, "active"),
+    ("Typing", "digital", False, "active"),
+    ("Old CRM", "digital", True, "retired"),
+    ("New Channel", "digital", False, "draft"),
+]
+QUEUE_SKILLS = [
+    ("Sales Voice", "Product Knowledge", 3, 50, "active"),
+    ("Sales Voice", "Payments", 4, 30, "active"),
+    ("Sales Voice", "Retention", 2, 20, "active"),
+    ("Sales Chat", "Product Knowledge", 2, 40, "active"),
+    ("Sales Chat", "Typing", 5, 40, "active"),
+    ("Support Voice", "Retention", 4, 60, "active"),
+    ("Support Voice", "Compliance", 5, 60, "active"),
+    ("Billing Email", "Payments", 3, 70, "active"),
+    ("Billing Email", "Compliance", 2, 30, "active"),
+    ("Legacy Social", "Old CRM", 1, 10, "retired"),
+    ("Sales Chat", "Retention", 2, 10, "retired"),
+]
+SLA_POLICIES = [
+    ("Sales Voice", "Voice standard", 20, 90, 24, 500, "active"),
+    ("Sales Voice", "Voice legacy", 30, 80, 48, 300, "superseded"),
+    ("Sales Chat", "Chat standard", 45, 85, 72, 200, "active"),
+    ("Sales Chat", "Chat tightened", 30, 90, 24, 250, "draft"),
+    ("Support Voice", "Support draft", 10, 95, 4, 1000, "draft"),
+    ("Billing Email", "Billing standard", 60, 80, 120, 100, "active"),
+    ("Legacy Social", "Legacy standard", 90, 70, 168, 50, "superseded"),
+]
+DISPOSITIONS = [
+    ("Sale", "sales", False, True, "active"),
+    ("Callback Booked", "sales", True, False, "active"),
+    ("Resolved", "service", False, False, "active"),
+    ("Complaint", "service", True, False, "active"),
+    ("Wrong Number", "admin", False, False, "retired"),
+    ("Upsell", "sales", False, True, "active"),
+]
+WRAPUPS = [
+    ("Notes", "admin", 60, "active"),
+    ("Payment", "sales", 120, "active"),
+    ("Escalation", "service", 180, "active"),
+    ("Quick Close", "admin", 30, "active"),
+    ("Legacy", "admin", 300, "retired"),
+    ("Callback Setup", "sales", 45, "active"),
+]
+AGENT_SKILLS = [
+    ("Ana", "Product Knowledge", 5, "2025-01-01", "2027-01-01", "active"),
+    ("Ana", "Payments", 4, "2025-03-01", "2026-03-01", "active"),
+    ("Ana", "Retention", 3, None, None, "active"),
+    ("Ben", "Product Knowledge", 2, None, None, "active"),
+    ("Ben", "Typing", 4, "2025-05-01", "2026-05-01", "active"),
+    ("Ben", "Compliance", 3, "2025-01-01", "2026-01-01", "active"),
+    ("Cy", "Retention", 5, "2025-02-01", "2026-02-20", "active"),
+    ("Cy", "Compliance", 4, "2025-06-01", "2027-06-01", "active"),
+    ("Dee", "Payments", 2, "2024-01-01", "2026-06-01", "revoked"),
+    ("Dee", "Old CRM", 3, "2023-01-01", "2025-01-01", "expired"),
+]
+CALLS = [
+    ("Sales Voice", "Ana", "Sale", 10, 300, 45, "2026-02-14", "completed"),
+    (
+        "Sales Voice",
+        "Ana",
+        "Callback Booked",
+        25,
+        240,
+        75,
+        "2026-02-10",
+        "completed",
+    ),
+    ("Sales Voice", "Cy", "Complaint", 40, 600, 150, "2026-01-20", "completed"),
+    ("Sales Voice", None, None, 90, 0, 0, "2026-02-15", "abandoned"),
+    ("Sales Chat", "Ben", "Sale", 5, 180, 30, "2026-02-13", "completed"),
+    ("Sales Chat", "Ben", "Resolved", 15, 200, 90, "2026-02-12", "completed"),
+    ("Sales Chat", None, "Callback Booked", 35, 0, 0, "2026-02-15", "ringing"),
+    ("Support Voice", "Cy", "Complaint", 60, 900, 200, "2026-01-05", "completed"),
+    ("Support Voice", "Cy", None, 12, 100, 20, "2026-02-01", "completed"),
+    ("Sales Voice", "Dee", "Upsell", 20, 150, 65, "2026-02-11", "completed"),
+]
+STAFFING = [
+    ("Sales Voice", "2026-02-16", 5, 6, 10, "approved"),
+    ("Sales Voice", "2026-02-17", 4, 5, 0, "approved"),
+    ("Sales Chat", "2026-02-16", 3, 4, 25, "approved"),
+    ("Support Voice", "2026-02-16", 2, 3, 0, "draft"),
+    ("Sales Voice", "2026-02-01", 9, 10, 0, "executed"),
+    ("Sales Chat", "2026-02-20", 2, 2, 50, "draft"),
+]
+
+
+def put(store, seeder, entity, target, **values):
+    record = seeder.seed(entity, **values)
+    steps = PATHS[(entity, target)]
+    return walk_record(store, entity, record, *steps) if steps else record
+
+
+def load(store, seeder, seeded, entity, keys, rows, into=None):
+    """Seed table rows; ``field:ref`` keys resolve names through seeded dicts."""
+    made = []
+    for row in rows:
+        values = {}
+        for key, value in zip(keys.split(), row[:-1], strict=True):
+            field, _, ref = key.partition(":")
+            if value is not None:
+                values[field] = seeded[ref][value]["id"] if ref else value
+        record = put(store, seeder, entity, row[-1], **values)
+        made.append(record)
+        if into is not None:
+            into[row[0]] = record
+    return made
+
+
+def scenario(store, seeder):
+    seeded = {"client": {n: seeder.seed("client", name=n) for n in ("Alpha", "Beta")}}
+    seeded["queue"] = {}
+    keys = "name client:client channel priority target_answer_seconds overflow_queue:queue"
+    load(store, seeder, seeded, "queue", keys, QUEUES, into=seeded["queue"])
+    seeded["skill"] = {}
+    keys = "name category certification_required"
+    load(store, seeder, seeded, "skill", keys, SKILLS, into=seeded["skill"])
+    keys = "queue:queue skill:skill minimum_level weight"
+    seeded["queue_skill"] = load(store, seeder, seeded, "queue_skill", keys, QUEUE_SKILLS)
+    keys = "queue:queue name answer_within_seconds answer_pct resolution_hours penalty_per_point"
+    seeded["sla_policy"] = load(store, seeder, seeded, "sla_policy", keys, SLA_POLICIES)
+    seeded["disposition"] = {}
+    keys = "name category requires_callback counts_as_sale"
+    load(store, seeder, seeded, "disposition", keys, DISPOSITIONS, into=seeded["disposition"])
+    seeded["wrapup_code"] = {}
+    load(
+        store,
+        seeder,
+        seeded,
+        "wrapup_code",
+        "name category max_seconds",
+        WRAPUPS,
+        into=seeded["wrapup_code"],
+    )
+    agents = {}
+    for name in ("Ana", "Ben", "Cy", "Dee"):
+        agents[name] = walk_record(store, "agent", named_agent(seeder, name), "training", "active")
+    agents["Eli"] = walk_record(store, "agent", named_agent(seeder, "Eli"), "training")
+    seeded["agent"] = agents
+    keys = "agent:agent skill:skill level certified_on expires_on"
+    seeded["agent_skill"] = load(store, seeder, seeded, "agent_skill", keys, AGENT_SKILLS)
+    calls = [(*row[:7], f"caller-{i}", row[7]) for i, row in enumerate(CALLS)]
+    keys = "queue:queue agent:agent disposition:disposition wait_seconds talk_seconds"
+    seeded["call"] = load(
+        store, seeder, seeded, "call", keys + " wrapup_seconds started_at caller_number", calls
+    )
+    keys = "queue:queue plan_date required_agents planned_agents shrinkage_pct"
+    seeded["staffing_plan"] = load(store, seeder, seeded, "staffing_plan", keys, STAFFING)
+    return seeded
+
+
+def test_queues_desk_registration_and_empty_quiet(store):
+    assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "queues")
+    assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF)
+
+
+def test_queue_skill_gap_and_skill_demand_exact(store, seeder):
+    scenario(store, seeder)
+    gaps = report_result(store, "queue_skill_gap_by_queue")
+    assert gaps["alerts"] == 1
+    keys = "queue channel priority skills_required cert_skills total_weight avg_min_level_x10"
+    expect_rows(
+        gaps,
+        keys + " max_min_level uncovered_skills coverage_bp",
+        ("Sales Chat", "chat", 2, 2, 0, 80, 35, 5, 1, 5000),
+        ("Sales Voice", "voice", 1, 3, 1, 100, 30, 4, 0, 10000),
+    )
+    demand = report_result(store, "skill_demand_by_category")
+    assert demand["alerts"] == 2
+    keys = "category skills cert_required queues_using assignments total_weight avg_min_level_x10"
+    expect_rows(
+        demand,
+        keys + " uncovered_assignments demand_share_bp",
+        ("regulatory", 1, 1, 2, 2, 90, 35, 1, 2250),
+        ("digital", 1, 0, 1, 1, 40, 50, 1, 1000),
+        ("product", 2, 1, 3, 4, 190, 30, 0, 4750),
+        ("soft", 1, 0, 2, 2, 80, 30, 0, 2000),
+    )
