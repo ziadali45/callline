@@ -7,7 +7,6 @@ refused action leaves the ledger exactly as it found it.
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
@@ -15,16 +14,6 @@ from callline.specs import ref, text
 
 _EXPENSE_CAP_CENTS = 100000
 _EXPENSE_MAX_AGE_DAYS = 90
-
-
-def _reason(ctx: ActionContext, code: str, message: str) -> str:
-    reason = str(ctx.param("reason")).strip()
-    ctx.require(len(reason) >= 8, code, message)
-    return reason
-
-
-def _age_days(as_of: str, on: object) -> int:
-    return (date.fromisoformat(as_of) - date.fromisoformat(str(on))).days
 
 
 @action(
@@ -37,14 +26,14 @@ def _age_days(as_of: str, on: object) -> int:
 )
 def approve_expense_guard(ctx: ActionContext) -> dict[str, Any]:
     claim = ctx.record("expense_claim", ctx.param("claim"))
-    reason = _reason(ctx, "expense_reason_short", "approval reason is too short")
+    reason = ctx.reason("expense_reason_short", "approval reason is too short")
     ctx.require_status(claim, ("submitted",), "expense_not_submitted", "claim is not submitted")
     ctx.require(
         int(claim["amount"]) <= _EXPENSE_CAP_CENTS,
         "expense_over_approval_cap",
         "claim exceeds the desk approval cap",
     )
-    age = _age_days(str(ctx.param("as_of")), claim["incurred_on"])
+    age = ctx.age_days(str(ctx.param("as_of")), claim["incurred_on"])
     ctx.require(age >= 0, "expense_incurred_in_future", "claim was incurred after the as-of date")
     ctx.require(
         age <= _EXPENSE_MAX_AGE_DAYS,
@@ -79,10 +68,10 @@ def approve_expense_guard(ctx: ActionContext) -> dict[str, Any]:
 )
 def pay_bonus_guard(ctx: ActionContext) -> dict[str, Any]:
     award = ctx.record("bonus_award", ctx.param("award"))
-    reason = _reason(ctx, "bonus_reason_short", "payment reason is too short")
+    reason = ctx.reason("bonus_reason_short", "payment reason is too short")
     ctx.require_status(award, ("approved",), "bonus_not_approved", "bonus is not approved")
     ctx.require(int(award["amount"]) > 0, "bonus_amount_zero", "bonus amount is zero")
-    age = _age_days(str(ctx.param("as_of")), award["awarded_on"])
+    age = ctx.age_days(str(ctx.param("as_of")), award["awarded_on"])
     ctx.require(age >= 0, "bonus_awarded_in_future", "bonus was awarded after the as-of date")
     ctx.require_zero(
         "SELECT COUNT(*) FROM bonus_award WHERE id != ? AND agent = ? AND reason = ? "
@@ -112,7 +101,7 @@ def pay_bonus_guard(ctx: ActionContext) -> dict[str, Any]:
 )
 def close_budget_guard(ctx: ActionContext) -> dict[str, Any]:
     budget = ctx.record("budget", ctx.param("budget"))
-    reason = _reason(ctx, "budget_reason_short", "closure reason is too short")
+    reason = ctx.reason("budget_reason_short", "closure reason is too short")
     ctx.require_status(budget, ("active",), "budget_not_active", "only an active budget closes")
     as_of = str(ctx.param("as_of"))
     ctx.require(as_of >= str(budget["period_start"]), "budget_not_started", "budget not started")
@@ -131,8 +120,8 @@ def close_budget_guard(ctx: ActionContext) -> dict[str, Any]:
         "owner": done["owner"],
         "amount_cents": done["amount"],
         "status": done["status"],
-        "window_days": _age_days(str(budget["period_end"]), budget["period_start"]) + 1,
-        "days_since_end": _age_days(as_of, budget["period_end"]),
+        "window_days": ctx.age_days(str(budget["period_end"]), budget["period_start"]) + 1,
+        "days_since_end": ctx.age_days(as_of, budget["period_end"]),
     }
 
 
@@ -146,7 +135,7 @@ def close_budget_guard(ctx: ActionContext) -> dict[str, Any]:
 )
 def pay_payroll_guard(ctx: ActionContext) -> dict[str, Any]:
     run = ctx.record("payroll_run", ctx.param("run"))
-    reason = _reason(ctx, "payroll_reason_short", "payment reason is too short")
+    reason = ctx.reason("payroll_reason_short", "payment reason is too short")
     ctx.require_status(run, ("approved",), "payroll_not_approved", "payroll run is not approved")
     ctx.require(int(run["headcount"]) > 0, "payroll_headcount_zero", "payroll headcount is zero")
     ctx.require(int(run["gross_total"]) > 0, "payroll_gross_zero", "payroll gross total is zero")
@@ -174,7 +163,7 @@ def pay_payroll_guard(ctx: ActionContext) -> dict[str, Any]:
         "gross_cents": done["gross_total"],
         "headcount": done["headcount"],
         "per_head_cents": int(done["gross_total"]) // int(done["headcount"]),
-        "period_days": _age_days(str(run["period_end"]), run["period_start"]) + 1,
+        "period_days": ctx.age_days(str(run["period_end"]), run["period_start"]) + 1,
         "status": done["status"],
     }
 
@@ -188,7 +177,7 @@ def pay_payroll_guard(ctx: ActionContext) -> dict[str, Any]:
 )
 def pay_referral_bonus_guard(ctx: ActionContext) -> dict[str, Any]:
     referral = ctx.record("referral", ctx.param("referral"))
-    reason = _reason(ctx, "referral_reason_short", "payment reason is too short")
+    reason = ctx.reason("referral_reason_short", "payment reason is too short")
     ctx.require_status(referral, ("hired",), "referral_not_hired", "candidate is not hired")
     ctx.require(int(referral["bonus"]) > 0, "referral_bonus_zero", "referral bonus is zero")
     email = str(referral["candidate_email"]).strip().lower()
