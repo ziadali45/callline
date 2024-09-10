@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, NoReturn
 
 from callline import records
@@ -108,6 +109,16 @@ class ActionContext:
         self.require_status(record, allowed, code, message)
         previous = str(record["status"])
         return self.move(entity, record["id"], target, reason), previous
+
+    def reason(self, code: str, message: str, minimum: int = 8) -> str:
+        """The stripped reason parameter, refused when too short."""
+        reason = str(self.param("reason") or "").strip()
+        self.require(len(reason) >= minimum, code, message)
+        return reason
+
+    def age_days(self, as_of: object, on: object) -> int:
+        """Whole days from ``on`` to ``as_of`` (negative when future)."""
+        return (date.fromisoformat(str(as_of)) - date.fromisoformat(str(on))).days
 
     def require_status(
         self, record: Record, allowed: tuple[str, ...], code: str, message: str

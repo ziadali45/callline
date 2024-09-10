@@ -18,12 +18,6 @@ from callline.clock import parse_date
 from callline.specs import money, ref, text
 
 
-def _reason(ctx: ActionContext, code: str, message: str) -> str:
-    reason = str(ctx.param("reason")).strip()
-    ctx.require(len(reason) >= 8, code, message)
-    return reason
-
-
 @action(
     "assign_workstation_guard",
     "facilities",
@@ -35,7 +29,7 @@ def _reason(ctx: ActionContext, code: str, message: str) -> str:
 def assign_workstation_guard(ctx: ActionContext) -> dict[str, Any]:
     seat = ctx.record("workstation", ctx.param("workstation"))
     agent = ctx.record("agent", ctx.param("agent"))
-    reason = _reason(ctx, "workstation_reason_short", "assignment reason is too short")
+    reason = ctx.reason("workstation_reason_short", "assignment reason is too short")
     ctx.require_status(
         seat, ("available",), "workstation_not_available", "only an available seat assigns"
     )
@@ -73,7 +67,7 @@ def assign_workstation_guard(ctx: ActionContext) -> dict[str, Any]:
 )
 def retire_headset_guard(ctx: ActionContext) -> dict[str, Any]:
     headset = ctx.record("headset_asset", ctx.param("headset"))
-    reason = _reason(ctx, "headset_reason_short", "retirement reason is too short")
+    reason = ctx.reason("headset_reason_short", "retirement reason is too short")
     ctx.require_status(
         headset,
         ("in_stock", "repair"),
@@ -182,7 +176,7 @@ def renew_software_license(ctx: ActionContext) -> dict[str, Any]:
 )
 def receive_purchase_order_guard(ctx: ActionContext) -> dict[str, Any]:
     order = ctx.record("purchase_order", ctx.param("order"))
-    reason = _reason(ctx, "order_reason_short", "receipt reason is too short")
+    reason = ctx.reason("order_reason_short", "receipt reason is too short")
     ctx.require_status(
         order, ("approved",), "order_not_approved", "only an approved order can be received"
     )
@@ -222,7 +216,7 @@ def receive_purchase_order_guard(ctx: ActionContext) -> dict[str, Any]:
 )
 def close_site_guard(ctx: ActionContext) -> dict[str, Any]:
     site = ctx.record("site", ctx.param("site"))
-    reason = _reason(ctx, "site_reason_short", "closure reason is too short")
+    reason = ctx.reason("site_reason_short", "closure reason is too short")
     ctx.require_status(site, ("active",), "site_not_active", "only an active site closes")
     ctx.require_zero(
         "SELECT COUNT(*) FROM workstation WHERE site = ? AND status != 'retired'",

@@ -21,8 +21,7 @@ _NEXT_SEVERITY = {"low": "medium", "medium": "high", "high": "critical", "critic
 )
 def escalate_overdue_finding(ctx: ActionContext) -> dict[str, Any]:
     finding = ctx.record("audit_finding", ctx.param("finding"))
-    reason = str(ctx.param("reason")).strip()
-    ctx.require(len(reason) >= 8, "escalation_reason_short", "escalation reason is too short")
+    reason = ctx.reason("escalation_reason_short", "escalation reason is too short")
     ctx.require_status(
         finding, ("open", "in_progress"), "finding_not_open", "only an open finding escalates"
     )
@@ -61,8 +60,7 @@ def escalate_overdue_finding(ctx: ActionContext) -> dict[str, Any]:
 def close_data_request_guard(ctx: ActionContext) -> dict[str, Any]:
     request = ctx.record("data_request", ctx.param("request"))
     completed_on = str(ctx.param("completed_on"))
-    reason = str(ctx.param("reason")).strip()
-    ctx.require(len(reason) >= 8, "closure_reason_short", "closure reason is too short")
+    reason = ctx.reason("closure_reason_short", "closure reason is too short")
     ctx.require_status(
         request,
         ("in_progress",),
@@ -103,8 +101,7 @@ def close_data_request_guard(ctx: ActionContext) -> dict[str, Any]:
 )
 def withdraw_consent_cascade_guard(ctx: ActionContext) -> dict[str, Any]:
     consent = ctx.record("consent_record", ctx.param("consent"))
-    reason = str(ctx.param("reason")).strip()
-    ctx.require(len(reason) >= 8, "withdrawal_reason_short", "withdrawal reason is too short")
+    reason = ctx.reason("withdrawal_reason_short", "withdrawal reason is too short")
     ctx.require_status(
         consent, ("active",), "consent_not_active", "only active consent can be withdrawn"
     )

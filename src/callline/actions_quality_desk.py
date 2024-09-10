@@ -24,8 +24,7 @@ _COACHING_OUTCOMES = ("improved", "no_change", "escalated", "needs_follow_up")
 )
 def dispute_qa_with_reason(ctx: ActionContext) -> dict[str, Any]:
     evaluation = ctx.record("qa_evaluation", ctx.param("evaluation"))
-    reason = str(ctx.param("reason")).strip()
-    ctx.require(len(reason) >= 8, "dispute_reason_short", "dispute reason is too short")
+    reason = ctx.reason("dispute_reason_short", "dispute reason is too short")
     ctx.require(
         evaluation["status"] in ("submitted", "calibrated"),
         "qa_not_disputable",
