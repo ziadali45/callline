@@ -22,6 +22,8 @@ AS_OF = "2026-02-15"
 REPORT_NAMES = [
     "queue_skill_gap_by_queue",
     "skill_demand_by_category",
+    "queue_sla_coverage_by_queue",
+    "sla_policy_strictness_by_channel",
 ]
 ACTION_NAMES = []
 PATHS = {
@@ -240,4 +242,31 @@ def test_queue_skill_gap_and_skill_demand_exact(store, seeder):
         ("digital", 1, 0, 1, 1, 40, 50, 1, 1000),
         ("product", 2, 1, 3, 4, 190, 30, 0, 4750),
         ("soft", 1, 0, 2, 2, 80, 30, 0, 2000),
+    )
+
+
+def test_queue_sla_coverage_and_strictness_exact(store, seeder):
+    scenario(store, seeder)
+    coverage = report_result(store, "queue_sla_coverage_by_queue")
+    assert coverage["alerts"] == 1
+    keys = "queue status channel priority target_answer_seconds active_policies draft_policies"
+    expect_rows(
+        coverage,
+        keys + " strictest_within_seconds best_answer_pct longest_resolution_hours"
+        " penalty_per_point_total missing_active_policy",
+        ("Support Voice", "paused", "voice", 1, 15, 0, 1, 0, 0, 0, 0, 1),
+        ("Sales Voice", "active", "voice", 1, 20, 1, 0, 20, 90, 24, 500, 0),
+        ("Sales Chat", "active", "chat", 2, 30, 1, 1, 45, 85, 72, 200, 0),
+        ("Billing Email", "planned", "email", 3, 60, 1, 0, 60, 80, 120, 100, 0),
+    )
+    strict = report_result(store, "sla_policy_strictness_by_channel")
+    assert strict["alerts"] == 1
+    keys = "channel queues_with_policy active_policies avg_within_seconds_x10 min_within_seconds"
+    expect_rows(
+        strict,
+        keys + " avg_answer_pct_x10 max_penalty_per_point total_penalty_per_point"
+        " tighter_than_target looser_than_target",
+        ("chat", 1, 1, 450, 45, 850, 200, 200, 0, 1),
+        ("email", 1, 1, 600, 60, 800, 100, 100, 0, 0),
+        ("voice", 1, 1, 200, 20, 900, 500, 500, 0, 0),
     )
