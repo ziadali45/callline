@@ -51,3 +51,43 @@ report(
     ),
     alert=("uncovered_assignments", 0),
 )
+
+report(
+    "queue_sla_coverage_by_queue",
+    "queues",
+    "Active SLA policy coverage per live queue",
+    (
+        "SELECT q.name AS queue, q.status AS status, q.channel AS channel, q.priority AS "
+        "priority, q.target_answer_seconds AS target_answer_seconds, COALESCE(SUM(p.status = "
+        "'active'), 0) AS active_policies, COALESCE(SUM(p.status = 'draft'), 0) AS "
+        "draft_policies, COALESCE(MIN(CASE WHEN p.status = 'active' THEN "
+        "p.answer_within_seconds END), 0) AS strictest_within_seconds, COALESCE(MAX(CASE WHEN "
+        "p.status = 'active' THEN p.answer_pct END), 0) AS best_answer_pct, COALESCE(MAX(CASE "
+        "WHEN p.status = 'active' THEN p.resolution_hours END), 0) AS longest_resolution_hours, "
+        "COALESCE(SUM(CASE WHEN p.status = 'active' THEN p.penalty_per_point ELSE 0 END), 0) AS "
+        "penalty_per_point_total, (COALESCE(SUM(p.status = 'active'), 0) = 0) AS "
+        "missing_active_policy FROM queue q LEFT JOIN sla_policy p ON p.queue = q.id AND "
+        "p.status IN ('active', 'draft') WHERE q.status != 'retired' GROUP BY q.id, q.name, "
+        "q.status, q.channel, q.priority, q.target_answer_seconds ORDER BY "
+        "missing_active_policy DESC, q.priority, q.name"
+    ),
+    alert=("missing_active_policy", 0),
+)
+
+report(
+    "sla_policy_strictness_by_channel",
+    "queues",
+    "Active SLA strictness against queue targets by channel",
+    (
+        "SELECT q.channel AS channel, COUNT(DISTINCT q.id) AS queues_with_policy, COUNT(*) AS "
+        "active_policies, SUM(p.answer_within_seconds) * 10 / COUNT(*) AS avg_within_seconds_x10, "
+        "MIN(p.answer_within_seconds) AS min_within_seconds, SUM(p.answer_pct) * 10 / COUNT(*) "
+        "AS avg_answer_pct_x10, MAX(p.penalty_per_point) AS max_penalty_per_point, "
+        "SUM(p.penalty_per_point) AS total_penalty_per_point, SUM(p.answer_within_seconds < "
+        "q.target_answer_seconds) AS tighter_than_target, SUM(p.answer_within_seconds > "
+        "q.target_answer_seconds) AS looser_than_target FROM sla_policy p JOIN queue q ON q.id "
+        "= p.queue WHERE p.status = 'active' AND q.status != 'retired' GROUP BY q.channel "
+        "ORDER BY looser_than_target DESC, q.channel"
+    ),
+    alert=("looser_than_target", 0),
+)
