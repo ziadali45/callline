@@ -24,6 +24,8 @@ REPORT_NAMES = [
     "skill_demand_by_category",
     "queue_sla_coverage_by_queue",
     "sla_policy_strictness_by_channel",
+    "queue_outcome_mix_by_queue",
+    "disposition_outcome_by_category",
 ]
 ACTION_NAMES = []
 PATHS = {
@@ -269,4 +271,28 @@ def test_queue_sla_coverage_and_strictness_exact(store, seeder):
         ("chat", 1, 1, 450, 45, 850, 200, 200, 0, 1),
         ("email", 1, 1, 600, 60, 800, 100, 100, 0, 0),
         ("voice", 1, 1, 200, 20, 900, 500, 500, 0, 0),
+    )
+
+
+def test_queue_outcome_mix_and_disposition_category_exact(store, seeder):
+    scenario(store, seeder)
+    mix = report_result(store, "queue_outcome_mix_by_queue")
+    assert mix["alerts"] == 1
+    keys = "queue status channel calls completed abandoned ringing sale_calls callback_calls"
+    expect_rows(
+        mix,
+        keys + " complaint_calls avg_wait_seconds_x10 avg_talk_seconds_x10 abandon_bp",
+        ("Sales Voice", "active", "voice", 5, 4, 1, 0, 2, 2, 1, 370, 3225, 2000),
+        ("Sales Chat", "active", "chat", 3, 2, 0, 1, 1, 1, 0, 183, 1900, 0),
+        ("Support Voice", "paused", "voice", 2, 2, 0, 0, 0, 1, 1, 360, 5000, 0),
+    )
+    outcome = report_result(store, "disposition_outcome_by_category")
+    assert outcome["alerts"] == 1
+    keys = "category dispositions active_dispositions retired_dispositions sale_dispositions"
+    expect_rows(
+        outcome,
+        keys + " callback_dispositions calls completed_calls avg_talk_seconds_x10 call_share_bp",
+        ("sales", 3, 3, 0, 2, 1, 5, 4, 1740, 6250),
+        ("service", 2, 2, 0, 0, 1, 3, 3, 5666, 3750),
+        ("admin", 1, 0, 1, 0, 0, 0, 0, 0, 0),
     )
