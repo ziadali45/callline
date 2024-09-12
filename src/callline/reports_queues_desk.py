@@ -91,3 +91,42 @@ report(
     ),
     alert=("looser_than_target", 0),
 )
+
+report(
+    "queue_outcome_mix_by_queue",
+    "queues",
+    "Call outcome mix per queue with calls",
+    (
+        "SELECT q.name AS queue, q.status AS status, q.channel AS channel, COUNT(*) AS calls, "
+        "SUM(c.status = 'completed') AS completed, SUM(c.status = 'abandoned') AS abandoned, "
+        "SUM(c.status = 'ringing') AS ringing, COALESCE(SUM(d.counts_as_sale = 1), 0) AS "
+        "sale_calls, COALESCE(SUM(d.requires_callback = 1), 0) AS callback_calls, "
+        "COALESCE(SUM(d.name = 'Complaint'), 0) AS complaint_calls, SUM(c.wait_seconds) * 10 / "
+        "COUNT(*) AS avg_wait_seconds_x10, COALESCE(SUM(CASE WHEN c.status = 'completed' THEN "
+        "c.talk_seconds END), 0) * 10 / MAX(SUM(c.status = 'completed'), 1) AS "
+        "avg_talk_seconds_x10, SUM(c.status = 'abandoned') * 10000 / COUNT(*) AS abandon_bp "
+        "FROM call c JOIN queue q ON q.id = c.queue LEFT JOIN disposition d ON d.id = "
+        "c.disposition GROUP BY q.id, q.name, q.status, q.channel ORDER BY abandon_bp DESC, "
+        "calls DESC, q.name"
+    ),
+    alert=("abandon_bp", 1000),
+)
+
+report(
+    "disposition_outcome_by_category",
+    "queues",
+    "Disposition outcomes and call share by category",
+    (
+        "SELECT d.category AS category, COUNT(DISTINCT d.id) AS dispositions, COUNT(DISTINCT "
+        "CASE WHEN d.status = 'active' THEN d.id END) AS active_dispositions, COUNT(DISTINCT "
+        "CASE WHEN d.status = 'retired' THEN d.id END) AS retired_dispositions, COUNT(DISTINCT "
+        "CASE WHEN d.counts_as_sale = 1 THEN d.id END) AS sale_dispositions, COUNT(DISTINCT "
+        "CASE WHEN d.requires_callback = 1 THEN d.id END) AS callback_dispositions, COUNT(c.id) "
+        "AS calls, COALESCE(SUM(c.status = 'completed'), 0) AS completed_calls, "
+        "COALESCE(SUM(c.talk_seconds), 0) * 10 / MAX(COUNT(c.id), 1) AS avg_talk_seconds_x10, "
+        "COUNT(c.id) * 10000 / MAX((SELECT COUNT(*) FROM call WHERE disposition IS NOT NULL), 1) "
+        "AS call_share_bp FROM disposition d LEFT JOIN call c ON c.disposition = d.id GROUP BY "
+        "d.category ORDER BY calls DESC, d.category"
+    ),
+    alert=("retired_dispositions", 0),
+)
