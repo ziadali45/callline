@@ -26,6 +26,8 @@ REPORT_NAMES = [
     "sla_policy_strictness_by_channel",
     "queue_outcome_mix_by_queue",
     "disposition_outcome_by_category",
+    "wrapup_overrun_by_queue",
+    "wrapup_code_span_by_category",
 ]
 ACTION_NAMES = []
 PATHS = {
@@ -295,4 +297,28 @@ def test_queue_outcome_mix_and_disposition_category_exact(store, seeder):
         ("sales", 3, 3, 0, 2, 1, 5, 4, 1740, 6250),
         ("service", 2, 2, 0, 0, 1, 3, 3, 5666, 3750),
         ("admin", 1, 0, 1, 0, 0, 0, 0, 0, 0),
+    )
+
+
+def test_wrapup_overrun_and_code_span_exact(store, seeder):
+    scenario(store, seeder)
+    overrun = report_result(store, "wrapup_overrun_by_queue")
+    assert overrun["alerts"] == 2
+    keys = "queue completed_calls avg_wrapup_seconds_x10 max_wrapup_seconds over_60 over_120"
+    expect_rows(
+        overrun,
+        keys + " over_60_bp total_wrapup_seconds wrapup_share_of_handle_bp",
+        ("Support Voice", 2, 1100, 200, 1, 1, 5000, 220, 1803),
+        ("Sales Voice", 4, 837, 150, 3, 1, 7500, 335, 2061),
+        ("Sales Chat", 2, 600, 90, 1, 0, 5000, 120, 2400),
+    )
+    span = report_result(store, "wrapup_code_span_by_category")
+    assert span["alerts"] == 1
+    keys = "category codes active_codes retired_codes min_max_seconds avg_max_seconds_x10"
+    expect_rows(
+        span,
+        keys + " max_max_seconds tight_codes active_share_bp",
+        ("admin", 3, 2, 1, 30, 1300, 300, 1, 4000),
+        ("sales", 2, 2, 0, 45, 825, 120, 1, 4000),
+        ("service", 1, 1, 0, 180, 1800, 180, 0, 2000),
     )

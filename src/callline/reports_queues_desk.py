@@ -130,3 +130,36 @@ report(
     ),
     alert=("retired_dispositions", 0),
 )
+
+report(
+    "wrapup_overrun_by_queue",
+    "queues",
+    "Completed-call wrap-up overruns per queue",
+    (
+        "SELECT q.name AS queue, COUNT(*) AS completed_calls, SUM(c.wrapup_seconds) * 10 / "
+        "COUNT(*) AS avg_wrapup_seconds_x10, MAX(c.wrapup_seconds) AS max_wrapup_seconds, "
+        "SUM(c.wrapup_seconds > 60) AS over_60, SUM(c.wrapup_seconds > 120) AS over_120, "
+        "SUM(c.wrapup_seconds > 60) * 10000 / COUNT(*) AS over_60_bp, SUM(c.wrapup_seconds) AS "
+        "total_wrapup_seconds, SUM(c.wrapup_seconds) * 10000 / MAX(SUM(c.talk_seconds + "
+        "c.wrapup_seconds), 1) AS wrapup_share_of_handle_bp FROM call c JOIN queue q ON q.id = "
+        "c.queue WHERE c.status = 'completed' GROUP BY q.id, q.name ORDER BY over_120 DESC, "
+        "avg_wrapup_seconds_x10 DESC, q.name"
+    ),
+    alert=("over_120", 0),
+)
+
+report(
+    "wrapup_code_span_by_category",
+    "queues",
+    "Wrap-up code time-limit span by category",
+    (
+        "SELECT category, COUNT(*) AS codes, SUM(status = 'active') AS active_codes, "
+        "SUM(status = 'retired') AS retired_codes, MIN(max_seconds) AS min_max_seconds, "
+        "SUM(max_seconds) * 10 / COUNT(*) AS avg_max_seconds_x10, MAX(max_seconds) AS "
+        "max_max_seconds, SUM(status = 'active' AND max_seconds <= 45) AS tight_codes, "
+        "SUM(status = 'active') * 10000 / MAX((SELECT COUNT(*) FROM wrapup_code WHERE status = "
+        "'active'), 1) AS active_share_bp FROM wrapup_code GROUP BY category ORDER BY "
+        "retired_codes DESC, category"
+    ),
+    alert=("retired_codes", 0),
+)
