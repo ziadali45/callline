@@ -199,3 +199,44 @@ report(
     ),
     alert=("paused_queues", 0),
 )
+
+report(
+    "skill_certification_expiry_risk",
+    "queues",
+    "Active skill holders against certification expiry",
+    (
+        "SELECT s.name AS skill, s.category AS category, s.certification_required AS "
+        "certification_required, COUNT(a.id) AS holders, COALESCE(SUM(a.expires_on IS NOT NULL "
+        "AND (unixepoch(a.expires_on) - unixepoch(:as_of)) / 86400 BETWEEN 0 AND 30), 0) AS "
+        "expiring_30, COALESCE(SUM(a.expires_on IS NOT NULL AND a.expires_on < :as_of), 0) AS "
+        "past_expiry, COALESCE(SUM(a.id IS NOT NULL AND a.expires_on IS NULL), 0) AS no_expiry, "
+        "COALESCE(MIN((unixepoch(a.expires_on) - unixepoch(:as_of)) / 86400), 9999) AS "
+        "earliest_expiry_days, COALESCE(SUM(a.level), 0) * 10 / MAX(COUNT(a.id), 1) AS "
+        "avg_level_x10 FROM skill s LEFT JOIN agent_skill a ON a.skill = s.id AND a.status = "
+        "'active' WHERE s.status = 'active' GROUP BY s.id, s.name, s.category, "
+        "s.certification_required ORDER BY past_expiry DESC, expiring_30 DESC, "
+        "earliest_expiry_days, s.name"
+    ),
+    alert=("past_expiry", 0),
+)
+
+report(
+    "agent_skill_depth_by_agent",
+    "queues",
+    "Skill depth and expiry exposure per active agent",
+    (
+        "SELECT ag.name AS agent, COUNT(a.id) AS skills, COALESCE(SUM(s.certification_required "
+        "= 1), 0) AS cert_skills, COALESCE(SUM(a.level), 0) * 10 / MAX(COUNT(a.id), 1) AS "
+        "avg_level_x10, COALESCE(MAX(a.level), 0) AS max_level, COALESCE(SUM(a.expires_on IS "
+        "NOT NULL AND (unixepoch(a.expires_on) - unixepoch(:as_of)) / 86400 BETWEEN 0 AND 30), "
+        "0) AS expiring_30, COALESCE(SUM(a.expires_on IS NOT NULL AND a.expires_on < :as_of), 0) "
+        "AS past_expiry, COALESCE(SUM(a.id IS NOT NULL AND a.expires_on IS NULL), 0) AS "
+        "no_expiry, (SELECT COUNT(DISTINCT qs.queue) FROM queue_skill qs JOIN agent_skill x ON "
+        "x.skill = qs.skill AND x.agent = ag.id AND x.status = 'active' AND x.level >= "
+        "qs.minimum_level WHERE qs.status = 'active') AS queues_partially_qualified FROM agent "
+        "ag LEFT JOIN agent_skill a ON a.agent = ag.id AND a.status = 'active' LEFT JOIN skill "
+        "s ON s.id = a.skill WHERE ag.status = 'active' GROUP BY ag.id, ag.name ORDER BY "
+        "past_expiry DESC, expiring_30 DESC, ag.name"
+    ),
+    alert=("past_expiry", 0),
+)

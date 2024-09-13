@@ -30,6 +30,8 @@ REPORT_NAMES = [
     "wrapup_code_span_by_category",
     "overflow_depth_by_queue",
     "queue_priority_pressure_by_client",
+    "skill_certification_expiry_risk",
+    "agent_skill_depth_by_agent",
 ]
 ACTION_NAMES = []
 PATHS = {
@@ -347,4 +349,31 @@ def test_overflow_depth_and_client_pressure_exact(store, seeder):
         " active_channels",
         ("Alpha", 3, 2, 0, 0, 1, 2, 15, 250, 2),
         ("Beta", 2, 0, 1, 1, 0, 0, 0, 0, 0),
+    )
+
+
+def test_skill_expiry_risk_and_agent_depth_exact(store, seeder):
+    scenario(store, seeder)
+    risk = report_result(store, "skill_certification_expiry_risk", as_of=AS_OF)
+    assert risk["alerts"] == 1
+    keys = "skill category certification_required holders expiring_30 past_expiry no_expiry"
+    expect_rows(
+        risk,
+        keys + " earliest_expiry_days avg_level_x10",
+        ("Compliance", "regulatory", 1, 2, 0, 1, 0, -45, 35),
+        ("Retention", "soft", 0, 2, 1, 0, 1, 5, 40),
+        ("Payments", "product", 1, 1, 1, 0, 0, 14, 40),
+        ("Typing", "digital", 0, 1, 0, 0, 0, 75, 40),
+        ("Product Knowledge", "product", 0, 2, 0, 0, 1, 320, 35),
+    )
+    depth = report_result(store, "agent_skill_depth_by_agent", as_of=AS_OF)
+    assert depth["alerts"] == 1
+    keys = "agent skills cert_skills avg_level_x10 max_level expiring_30 past_expiry no_expiry"
+    expect_rows(
+        depth,
+        keys + " queues_partially_qualified",
+        ("Ben", 3, 1, 30, 4, 0, 1, 1, 2),
+        ("Ana", 3, 1, 40, 5, 1, 0, 1, 3),
+        ("Cy", 2, 1, 45, 5, 1, 0, 0, 3),
+        ("Dee", 0, 0, 0, 0, 0, 0, 0, 0),
     )
