@@ -163,3 +163,39 @@ report(
     ),
     alert=("retired_codes", 0),
 )
+
+report(
+    "overflow_depth_by_queue",
+    "queues",
+    "Overflow chain depth and terminal queue per live queue",
+    (
+        "SELECT q.name AS queue, q.status AS status, q.priority AS priority, o.name AS "
+        "overflow_to, o.status AS overflow_status, 1 + (o.overflow_queue IS NOT NULL) + "
+        "(o2.overflow_queue IS NOT NULL) AS chain_depth, COALESCE(o3.name, o2.name, o.name) AS "
+        "terminal_queue, (SELECT COUNT(*) FROM queue i WHERE i.overflow_queue = q.id AND "
+        "i.status != 'retired') AS inbound_overflow_queues, (o.status != 'active') AS "
+        "overflow_to_inactive FROM queue q JOIN queue o ON o.id = q.overflow_queue LEFT JOIN "
+        "queue o2 ON o2.id = o.overflow_queue LEFT JOIN queue o3 ON o3.id = o2.overflow_queue "
+        "WHERE q.status != 'retired' ORDER BY chain_depth DESC, q.name"
+    ),
+    alert=("overflow_to_inactive", 0),
+)
+
+report(
+    "queue_priority_pressure_by_client",
+    "queues",
+    "Queue status and priority pressure by client",
+    (
+        "SELECT cl.name AS client, COUNT(*) AS queues, SUM(q.status = 'active') AS "
+        "active_queues, SUM(q.status = 'paused') AS paused_queues, SUM(q.status = 'planned') AS "
+        "planned_queues, SUM(q.status = 'retired') AS retired_queues, SUM(q.status = 'active' "
+        "AND q.priority <= 2) AS high_priority_active, COALESCE(SUM(CASE WHEN q.status = "
+        "'active' THEN q.priority END), 0) * 10 / MAX(SUM(q.status = 'active'), 1) AS "
+        "avg_priority_active_x10, COALESCE(SUM(CASE WHEN q.status = 'active' THEN "
+        "q.target_answer_seconds END), 0) * 10 / MAX(SUM(q.status = 'active'), 1) AS "
+        "avg_target_active_x10, COUNT(DISTINCT CASE WHEN q.status = 'active' THEN q.channel END) "
+        "AS active_channels FROM queue q JOIN client cl ON cl.id = q.client GROUP BY cl.id, "
+        "cl.name ORDER BY active_queues DESC, cl.name"
+    ),
+    alert=("paused_queues", 0),
+)

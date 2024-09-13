@@ -28,6 +28,8 @@ REPORT_NAMES = [
     "disposition_outcome_by_category",
     "wrapup_overrun_by_queue",
     "wrapup_code_span_by_category",
+    "overflow_depth_by_queue",
+    "queue_priority_pressure_by_client",
 ]
 ACTION_NAMES = []
 PATHS = {
@@ -321,4 +323,28 @@ def test_wrapup_overrun_and_code_span_exact(store, seeder):
         ("admin", 3, 2, 1, 30, 1300, 300, 1, 4000),
         ("sales", 2, 2, 0, 45, 825, 120, 1, 4000),
         ("service", 1, 1, 0, 180, 1800, 180, 0, 2000),
+    )
+
+
+def test_overflow_depth_and_client_pressure_exact(store, seeder):
+    scenario(store, seeder)
+    depth = report_result(store, "overflow_depth_by_queue")
+    assert depth["alerts"] == 1
+    keys = "queue status priority overflow_to overflow_status chain_depth terminal_queue"
+    expect_rows(
+        depth,
+        keys + " inbound_overflow_queues overflow_to_inactive",
+        ("Billing Email", "planned", 3, "Support Voice", "paused", 3, "Sales Chat", 0, 1),
+        ("Support Voice", "paused", 1, "Sales Voice", "active", 2, "Sales Chat", 1, 0),
+        ("Sales Voice", "active", 1, "Sales Chat", "active", 1, "Sales Chat", 1, 0),
+    )
+    pressure = report_result(store, "queue_priority_pressure_by_client")
+    assert pressure["alerts"] == 1
+    keys = "client queues active_queues paused_queues planned_queues retired_queues"
+    expect_rows(
+        pressure,
+        keys + " high_priority_active avg_priority_active_x10 avg_target_active_x10"
+        " active_channels",
+        ("Alpha", 3, 2, 0, 0, 1, 2, 15, 250, 2),
+        ("Beta", 2, 0, 1, 1, 0, 0, 0, 0, 0),
     )
