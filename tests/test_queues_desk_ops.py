@@ -9,6 +9,7 @@ refusals assert the records are unchanged. Ages are whole days at
 """
 
 import callline.reports_queues_desk  # noqa: F401  (registers the reports)
+import callline.reports_queues_load  # noqa: F401
 from harness import (
     assert_desk_registered,
     assert_reports_empty_quiet,
@@ -32,6 +33,8 @@ REPORT_NAMES = [
     "queue_priority_pressure_by_client",
     "skill_certification_expiry_risk",
     "agent_skill_depth_by_agent",
+    "queue_staffing_depth_by_queue",
+    "staffing_plan_horizon_bands",
 ]
 ACTION_NAMES = []
 PATHS = {
@@ -226,7 +229,15 @@ def scenario(store, seeder):
 
 def test_queues_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "queues")
-    assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF)
+    banded = {
+        "staffing_plan_horizon_bands": (
+            "band plans approved draft required_agents planned_agents effective_agents"
+            " share_bp stale_approved",
+            [("past", 0, 0, 0, 0, 0, 0, 0, 0), ("0-7", 0, 0, 0, 0, 0, 0, 0, 0),
+             ("8-30", 0, 0, 0, 0, 0, 0, 0, 0), ("31+", 0, 0, 0, 0, 0, 0, 0, 0)],
+        )
+    }
+    assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF, banded)
 
 
 def test_queue_skill_gap_and_skill_demand_exact(store, seeder):
@@ -376,4 +387,30 @@ def test_skill_expiry_risk_and_agent_depth_exact(store, seeder):
         ("Ana", 3, 1, 40, 5, 1, 0, 1, 3),
         ("Cy", 2, 1, 45, 5, 1, 0, 0, 3),
         ("Dee", 0, 0, 0, 0, 0, 0, 0, 0),
+    )
+
+
+def test_queue_staffing_depth_and_horizon_bands_exact(store, seeder):
+    scenario(store, seeder)
+    depth = report_result(store, "queue_staffing_depth_by_queue", as_of=AS_OF)
+    assert depth["alerts"] == 2
+    keys = "queue status approved_future_plans next_plan_days required_total planned_total"
+    expect_rows(
+        depth,
+        keys + " effective_total coverage_bp avg_shrinkage_x10 draft_plans missing_future_plan",
+        ("Support Voice", "paused", 0, -1, 0, 0, 0, 0, 0, 1, 1),
+        ("Billing Email", "planned", 0, -1, 0, 0, 0, 0, 0, 0, 1),
+        ("Sales Voice", "active", 2, 1, 9, 11, 10, 11111, 50, 0, 0),
+        ("Sales Chat", "active", 1, 1, 3, 4, 3, 10000, 250, 1, 0),
+    )
+    bands = report_result(store, "staffing_plan_horizon_bands", as_of=AS_OF)
+    assert bands["alerts"] == 0
+    keys = "band plans approved draft required_agents planned_agents effective_agents share_bp"
+    expect_rows(
+        bands,
+        keys + " stale_approved",
+        ("past", 0, 0, 0, 0, 0, 0, 0, 0),
+        ("0-7", 5, 3, 2, 16, 20, 17, 10000, 0),
+        ("8-30", 0, 0, 0, 0, 0, 0, 0, 0),
+        ("31+", 0, 0, 0, 0, 0, 0, 0, 0),
     )
