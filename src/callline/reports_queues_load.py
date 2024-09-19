@@ -48,3 +48,42 @@ report(
     ),
     alert=("stale_approved", 0),
 )
+
+report(
+    "queue_answer_target_attainment",
+    "queues",
+    "Call waits against each queue answer target",
+    (
+        "SELECT q.name AS queue, q.target_answer_seconds AS target_answer_seconds, COUNT(*) AS "
+        "calls, SUM(c.wait_seconds <= q.target_answer_seconds) AS within_target, "
+        "SUM(c.wait_seconds > q.target_answer_seconds) AS over_target, SUM(c.wait_seconds > 2 * "
+        "q.target_answer_seconds) AS over_double_target, SUM(c.wait_seconds) * 10 / COUNT(*) AS "
+        "avg_wait_seconds_x10, MAX(c.wait_seconds) AS max_wait_seconds, SUM(c.wait_seconds <= "
+        "q.target_answer_seconds) * 10000 / COUNT(*) AS within_bp FROM call c JOIN queue q ON "
+        "q.id = c.queue GROUP BY q.id, q.name, q.target_answer_seconds ORDER BY within_bp, "
+        "q.name"
+    ),
+    alert=("over_double_target", 0),
+)
+
+report(
+    "sla_penalty_exposure_by_queue",
+    "queues",
+    "SLA penalty exposure from answered-within shortfall",
+    (
+        "WITH per_policy AS (SELECT q.name AS queue, p.name AS policy, p.answer_within_seconds "
+        "AS answer_within_seconds, p.answer_pct AS answer_pct, p.penalty_per_point AS "
+        "penalty_per_point, COUNT(c.id) AS calls, COALESCE(SUM(c.status = 'completed' AND "
+        "c.wait_seconds <= p.answer_within_seconds), 0) AS answered_within FROM sla_policy p "
+        "JOIN queue q ON q.id = p.queue LEFT JOIN call c ON c.queue = q.id WHERE p.status = "
+        "'active' AND q.status != 'retired' GROUP BY q.id, q.name, p.id, p.name, "
+        "p.answer_within_seconds, p.answer_pct, p.penalty_per_point) SELECT queue, policy, "
+        "answer_within_seconds, answer_pct, penalty_per_point, calls, answered_within, "
+        "answered_within * 10000 / MAX(calls, 1) AS actual_bp, CASE WHEN calls = 0 THEN 0 ELSE "
+        "MAX(answer_pct - answered_within * 100 / calls, 0) END AS shortfall_points, CASE WHEN "
+        "calls = 0 THEN 0 ELSE MAX(answer_pct - answered_within * 100 / calls, 0) END * "
+        "penalty_per_point AS penalty_exposure FROM per_policy ORDER BY penalty_exposure DESC, "
+        "queue"
+    ),
+    alert=("penalty_exposure", 0),
+)

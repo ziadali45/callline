@@ -8,7 +8,7 @@ refusals assert the records are unchanged. Ages are whole days at
 2026-02-15 and ratios are integer basis points.
 """
 
-import callline.reports_queues_desk  # noqa: F401  (registers the reports)
+import callline.reports_queues_desk
 import callline.reports_queues_load  # noqa: F401
 from harness import (
     assert_desk_registered,
@@ -35,6 +35,8 @@ REPORT_NAMES = [
     "agent_skill_depth_by_agent",
     "queue_staffing_depth_by_queue",
     "staffing_plan_horizon_bands",
+    "queue_answer_target_attainment",
+    "sla_penalty_exposure_by_queue",
 ]
 ACTION_NAMES = []
 PATHS = {
@@ -233,8 +235,12 @@ def test_queues_desk_registration_and_empty_quiet(store):
         "staffing_plan_horizon_bands": (
             "band plans approved draft required_agents planned_agents effective_agents"
             " share_bp stale_approved",
-            [("past", 0, 0, 0, 0, 0, 0, 0, 0), ("0-7", 0, 0, 0, 0, 0, 0, 0, 0),
-             ("8-30", 0, 0, 0, 0, 0, 0, 0, 0), ("31+", 0, 0, 0, 0, 0, 0, 0, 0)],
+            [
+                ("past", 0, 0, 0, 0, 0, 0, 0, 0),
+                ("0-7", 0, 0, 0, 0, 0, 0, 0, 0),
+                ("8-30", 0, 0, 0, 0, 0, 0, 0, 0),
+                ("31+", 0, 0, 0, 0, 0, 0, 0, 0),
+            ],
         )
     }
     assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF, banded)
@@ -413,4 +419,28 @@ def test_queue_staffing_depth_and_horizon_bands_exact(store, seeder):
         ("0-7", 5, 3, 2, 16, 20, 17, 10000, 0),
         ("8-30", 0, 0, 0, 0, 0, 0, 0, 0),
         ("31+", 0, 0, 0, 0, 0, 0, 0, 0),
+    )
+
+
+def test_answer_target_attainment_and_penalty_exposure_exact(store, seeder):
+    scenario(store, seeder)
+    attainment = report_result(store, "queue_answer_target_attainment")
+    assert attainment["alerts"] == 2
+    keys = "queue target_answer_seconds calls within_target over_target over_double_target"
+    expect_rows(
+        attainment,
+        keys + " avg_wait_seconds_x10 max_wait_seconds within_bp",
+        ("Sales Voice", 20, 5, 2, 3, 1, 370, 90, 4000),
+        ("Support Voice", 15, 2, 1, 1, 1, 360, 60, 5000),
+        ("Sales Chat", 30, 3, 2, 1, 0, 183, 35, 6666),
+    )
+    exposure = report_result(store, "sla_penalty_exposure_by_queue")
+    assert exposure["alerts"] == 2
+    keys = "queue policy answer_within_seconds answer_pct penalty_per_point calls"
+    expect_rows(
+        exposure,
+        keys + " answered_within actual_bp shortfall_points penalty_exposure",
+        ("Sales Voice", "Voice standard", 20, 90, 500, 5, 2, 4000, 50, 25000),
+        ("Sales Chat", "Chat standard", 45, 85, 200, 3, 2, 6666, 19, 3800),
+        ("Billing Email", "Billing standard", 60, 80, 100, 0, 0, 0, 0, 0),
     )
