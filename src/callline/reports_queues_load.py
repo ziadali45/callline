@@ -87,3 +87,62 @@ report(
     ),
     alert=("penalty_exposure", 0),
 )
+
+report(
+    "callback_disposition_ageing_by_queue",
+    "queues",
+    "Completed callback dispositions ageing per queue",
+    (
+        "SELECT q.name AS queue, COUNT(*) AS callback_calls, MAX((unixepoch(:as_of) - "
+        "unixepoch(c.started_at)) / 86400) AS oldest_days, SUM((unixepoch(:as_of) - "
+        "unixepoch(c.started_at)) / 86400) * 10 / COUNT(*) AS avg_age_days_x10, "
+        "SUM((unixepoch(:as_of) - unixepoch(c.started_at)) / 86400 <= 7) AS within_7, "
+        "SUM((unixepoch(:as_of) - unixepoch(c.started_at)) / 86400 > 14) AS over_14, "
+        "SUM(d.name = 'Complaint') AS complaint_callbacks FROM call c JOIN queue q ON q.id = "
+        "c.queue JOIN disposition d ON d.id = c.disposition WHERE c.status = 'completed' AND "
+        "d.requires_callback = 1 GROUP BY q.id, q.name ORDER BY oldest_days DESC, q.name"
+    ),
+    alert=("over_14", 0),
+)
+
+report(
+    "skill_level_supply_by_skill",
+    "queues",
+    "Agent level supply against the highest queue requirement",
+    (
+        "WITH demand AS (SELECT s.id AS skill_id, s.name AS skill, s.category AS category, "
+        "COUNT(qs.id) AS assignments, COALESCE(MAX(qs.minimum_level), 0) AS max_required FROM "
+        "skill s LEFT JOIN queue_skill qs ON qs.skill = s.id AND qs.status = 'active' WHERE "
+        "s.status = 'active' GROUP BY s.id, s.name, s.category) SELECT d.skill AS skill, "
+        "d.category AS category, d.assignments AS assignments, d.max_required AS max_required, "
+        "COUNT(a.id) AS holders, COALESCE(SUM(a.level >= d.max_required), 0) AS "
+        "agents_at_or_above_max, COALESCE(SUM(a.level < d.max_required), 0) AS "
+        "agents_below_max, COALESCE(SUM(a.level), 0) * 10 / MAX(COUNT(a.id), 1) AS "
+        "avg_holder_level_x10, COALESCE(SUM(a.certified_on IS NOT NULL), 0) AS cert_holders, "
+        "(COALESCE(SUM(a.level >= d.max_required), 0) = 0 AND d.assignments > 0) AS shortfall "
+        "FROM demand d LEFT JOIN agent_skill a ON a.skill = d.skill_id AND a.status = 'active' "
+        "GROUP BY d.skill_id, d.skill, d.category, d.assignments, d.max_required ORDER BY "
+        "shortfall DESC, d.max_required DESC, d.skill"
+    ),
+    alert=("shortfall", 0),
+)
+
+report(
+    "queue_qualified_agent_depth",
+    "queues",
+    "Agents meeting every skill requirement per active queue",
+    (
+        "WITH per_queue AS (SELECT q.id AS queue_id, q.name AS queue, q.priority AS priority, "
+        "COUNT(qs.id) AS skills_required, (SELECT COUNT(*) FROM agent ag WHERE ag.status = "
+        "'active' AND NOT EXISTS (SELECT 1 FROM queue_skill need WHERE need.queue = q.id AND "
+        "need.status = 'active' AND NOT EXISTS (SELECT 1 FROM agent_skill a WHERE a.agent = "
+        "ag.id AND a.skill = need.skill AND a.status = 'active' AND a.level >= "
+        "need.minimum_level))) AS qualified_agents, (SELECT COUNT(*) FROM agent WHERE status = "
+        "'active') AS active_agents FROM queue q LEFT JOIN queue_skill qs ON qs.queue = q.id "
+        "AND qs.status = 'active' WHERE q.status = 'active' GROUP BY q.id, q.name, q.priority) "
+        "SELECT queue, priority, skills_required, qualified_agents, active_agents, "
+        "qualified_agents * 10000 / MAX(active_agents, 1) AS depth_bp, (qualified_agents < 2) "
+        "AS thin_depth FROM per_queue ORDER BY qualified_agents, priority, queue"
+    ),
+    alert=("thin_depth", 0),
+)
