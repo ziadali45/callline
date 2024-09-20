@@ -37,6 +37,9 @@ REPORT_NAMES = [
     "staffing_plan_horizon_bands",
     "queue_answer_target_attainment",
     "sla_penalty_exposure_by_queue",
+    "callback_disposition_ageing_by_queue",
+    "skill_level_supply_by_skill",
+    "queue_qualified_agent_depth",
 ]
 ACTION_NAMES = []
 PATHS = {
@@ -443,4 +446,38 @@ def test_answer_target_attainment_and_penalty_exposure_exact(store, seeder):
         ("Sales Voice", "Voice standard", 20, 90, 500, 5, 2, 4000, 50, 25000),
         ("Sales Chat", "Chat standard", 45, 85, 200, 3, 2, 6666, 19, 3800),
         ("Billing Email", "Billing standard", 60, 80, 100, 0, 0, 0, 0, 0),
+    )
+
+
+def test_callback_ageing_supply_and_qualified_depth_exact(store, seeder):
+    scenario(store, seeder)
+    ageing = report_result(store, "callback_disposition_ageing_by_queue", as_of=AS_OF)
+    assert ageing["alerts"] == 2
+    keys = "queue callback_calls oldest_days avg_age_days_x10 within_7 over_14"
+    expect_rows(
+        ageing,
+        keys + " complaint_callbacks",
+        ("Support Voice", 1, 41, 410, 0, 1, 1),
+        ("Sales Voice", 2, 26, 155, 1, 1, 1),
+    )
+    supply = report_result(store, "skill_level_supply_by_skill")
+    assert supply["alerts"] == 2
+    keys = "skill category assignments max_required holders agents_at_or_above_max"
+    expect_rows(
+        supply,
+        keys + " agents_below_max avg_holder_level_x10 cert_holders shortfall",
+        ("Compliance", "regulatory", 2, 5, 2, 0, 2, 35, 2, 1),
+        ("Typing", "digital", 1, 5, 1, 0, 1, 40, 1, 1),
+        ("Payments", "product", 2, 4, 1, 1, 0, 40, 1, 0),
+        ("Retention", "soft", 2, 4, 2, 1, 1, 40, 1, 0),
+        ("Product Knowledge", "product", 2, 3, 2, 1, 1, 35, 1, 0),
+    )
+    depth = report_result(store, "queue_qualified_agent_depth")
+    assert depth["alerts"] == 2
+    keys = "queue priority skills_required qualified_agents active_agents depth_bp thin_depth"
+    expect_rows(
+        depth,
+        keys,
+        ("Sales Chat", 2, 2, 0, 4, 0, 1),
+        ("Sales Voice", 1, 3, 1, 4, 2500, 1),
     )
