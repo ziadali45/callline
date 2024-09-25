@@ -8,14 +8,18 @@ refusals assert the records are unchanged. Ages are whole days at
 2026-02-15 and ratios are integer basis points.
 """
 
+import callline.actions_queues_desk
 import callline.reports_queues_desk
 import callline.reports_queues_load  # noqa: F401
 from harness import (
+    act,
     assert_desk_registered,
     assert_reports_empty_quiet,
     expect_rows,
     named_agent,
+    refuse_action,
     report_result,
+    status_of,
     walk_record,
 )
 
@@ -41,7 +45,10 @@ REPORT_NAMES = [
     "skill_level_supply_by_skill",
     "queue_qualified_agent_depth",
 ]
-ACTION_NAMES = []
+ACTION_NAMES = [
+    "pause_queue_guard",
+    "activate_sla_policy_guard",
+]
 PATHS = {
     ("queue", "active"): ("active",),
     ("queue", "paused"): ("active", "paused"),
@@ -481,3 +488,87 @@ def test_callback_ageing_supply_and_qualified_depth_exact(store, seeder):
         ("Sales Chat", 2, 2, 0, 4, 0, 1),
         ("Sales Voice", 1, 3, 1, 4, 2500, 1),
     )
+
+
+def test_pause_queue_guard_exact_and_refusals(store, seeder):
+    seeded = scenario(store, seeder)
+    queues = seeded["queue"]
+    voice, chat, support = queues["Sales Voice"], queues["Sales Chat"], queues["Support Voice"]
+    refusals = [
+        ("queue_pause_reason_short", voice, "short"),
+        ("queue_not_active", support, "pause for maintenance"),
+        ("queue_has_open_calls", chat, "pause for maintenance"),
+    ]
+    for code, queue, reason in refusals:
+        refuse_action(store, code, "pause_queue_guard", queue=queue["code"], reason=reason)
+        assert status_of(store, "queue", queue["code"]) == queue["status"]
+    extra = seeder.seed(
+        "queue",
+        name="Overflow Inbound",
+        client=seeded["client"]["Alpha"]["id"],
+        channel="voice",
+        priority=4,
+        target_answer_seconds=25,
+        overflow_queue=voice["id"],
+    )
+    walk_record(store, "queue", extra, "active")
+    refuse_action(
+        store,
+        "queue_is_overflow_target",
+        "pause_queue_guard",
+        queue=voice["code"],
+        reason="pause for maintenance",
+    )
+    assert status_of(store, "queue", voice["code"]) == "active"
+    walk_record(store, "queue", extra, "paused")
+    result = act(store, "pause_queue_guard", queue=voice["code"], reason="pause for maintenance")
+    assert result == {
+        "queue": voice["code"],
+        "status_from": "active",
+        "status": "paused",
+        "active_skills": 3,
+        "active_policies": 1,
+        "inbound_overflow_queues": 2,
+    }
+    assert status_of(store, "queue", voice["code"]) == "paused"
+
+
+def test_activate_sla_policy_guard_exact_and_refusals(store, seeder):
+    seeded = scenario(store, seeder)
+    policies = seeded["sla_policy"]
+    standard, tightened, support_draft = policies[2], policies[3], policies[4]
+    weak = seeder.seed(
+        "sla_policy",
+        queue=seeded["queue"]["Sales Chat"]["id"],
+        name="Chat weak",
+        answer_within_seconds=60,
+        answer_pct=80,
+        resolution_hours=96,
+        penalty_per_point=50,
+    )
+    refusals = [
+        ("sla_activation_reason_short", tightened),
+        ("sla_policy_not_draft", standard),
+        ("sla_queue_not_active", support_draft),
+        ("sla_policy_weaker", weak),
+    ]
+    for code, policy in refusals:
+        reason = "short" if code.endswith("reason_short") else "tighten the chat SLA"
+        refuse_action(
+            store, code, "activate_sla_policy_guard", policy=policy["code"], reason=reason
+        )
+        assert status_of(store, "sla_policy", policy["code"]) == policy["status"]
+    assert status_of(store, "sla_policy", standard["code"]) == "active"
+    result = act(
+        store, "activate_sla_policy_guard", policy=tightened["code"], reason="tighten the chat SLA"
+    )
+    assert result == {
+        "policy": tightened["code"],
+        "queue": seeded["queue"]["Sales Chat"]["code"],
+        "status": "active",
+        "superseded": [standard["code"]],
+        "answer_within_seconds": 30,
+        "answer_pct": 90,
+    }
+    assert status_of(store, "sla_policy", standard["code"]) == "superseded"
+    assert status_of(store, "sla_policy", tightened["code"]) == "active"
