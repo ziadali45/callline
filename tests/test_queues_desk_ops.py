@@ -48,6 +48,8 @@ REPORT_NAMES = [
 ACTION_NAMES = [
     "pause_queue_guard",
     "activate_sla_policy_guard",
+    "retire_skill_guard",
+    "retire_disposition_guard",
 ]
 PATHS = {
     ("queue", "active"): ("active",),
@@ -572,3 +574,64 @@ def test_activate_sla_policy_guard_exact_and_refusals(store, seeder):
     }
     assert status_of(store, "sla_policy", standard["code"]) == "superseded"
     assert status_of(store, "sla_policy", tightened["code"]) == "active"
+
+
+def test_retire_skill_guard_exact_and_refusals(store, seeder):
+    seeded = scenario(store, seeder)
+    skills = seeded["skill"]
+    held = walk_record(
+        store, "skill", seeder.seed("skill", name="Fax Handling", category="digital"), "active"
+    )
+    seeder.seed("agent_skill", agent=seeded["agent"]["Ana"]["id"], skill=held["id"], level=2)
+    refusals = [
+        ("skill_retire_reason_short", skills["Typing"], "short"),
+        ("skill_not_active", skills["New Channel"], "retire the unused skill"),
+        ("skill_in_queue_use", skills["Typing"], "retire the unused skill"),
+        ("skill_has_holders", held, "retire the unused skill"),
+    ]
+    for code, skill, reason in refusals:
+        refuse_action(store, code, "retire_skill_guard", skill=skill["code"], reason=reason)
+        assert status_of(store, "skill", skill["code"]) == skill["status"]
+    fresh = walk_record(
+        store, "skill", seeder.seed("skill", name="Pager Handling", category="digital"), "active"
+    )
+    result = act(store, "retire_skill_guard", skill=fresh["code"], reason="retire the unused skill")
+    assert result == {
+        "skill": fresh["code"],
+        "status": "retired",
+        "queue_assignments": 0,
+        "agent_holders": 0,
+    }
+    assert status_of(store, "skill", fresh["code"]) == "retired"
+
+
+def test_retire_disposition_guard_exact_and_refusals(store, seeder):
+    seeded = scenario(store, seeder)
+    dispositions = seeded["disposition"]
+    refusals = [
+        ("disposition_retire_reason_short", dispositions["Sale"], "short"),
+        ("disposition_not_active", dispositions["Wrong Number"], "retire the stale disposition"),
+        ("disposition_has_open_callbacks", dispositions["Callback Booked"], "retire it now please"),
+        ("disposition_in_use", dispositions["Sale"], "retire the stale disposition"),
+    ]
+    for code, disposition, reason in refusals:
+        refuse_action(
+            store, code, "retire_disposition_guard", disposition=disposition["code"], reason=reason
+        )
+        assert status_of(store, "disposition", disposition["code"]) == disposition["status"]
+    fresh = seeder.seed(
+        "disposition", name="Survey Done", category="service", requires_callback=False
+    )
+    result = act(
+        store,
+        "retire_disposition_guard",
+        disposition=fresh["code"],
+        reason="retire the stale disposition",
+    )
+    assert result == {
+        "disposition": fresh["code"],
+        "category": "service",
+        "status": "retired",
+        "counts_as_sale": False,
+    }
+    assert status_of(store, "disposition", fresh["code"]) == "retired"
