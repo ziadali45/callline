@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
@@ -171,4 +172,47 @@ def retire_disposition_guard(ctx: ActionContext) -> dict[str, Any]:
         "category": done["category"],
         "status": done["status"],
         "counts_as_sale": bool(done["counts_as_sale"]),
+    }
+
+
+@action(
+    "approve_staffing_plan_guard",
+    "queues",
+    "Approve a draft staffing plan inside the planning horizon",
+    ref("plan", "staffing_plan"),
+    text("as_of"),
+    text("reason"),
+)
+def approve_staffing_plan_guard(ctx: ActionContext) -> dict[str, Any]:
+    plan = ctx.record("staffing_plan", ctx.param("plan"))
+    reason = _reason(ctx, "staffing_approval_reason_short", "approval reason is too short")
+    ctx.require_status(
+        plan, ("draft",), "staffing_plan_not_draft", "only a draft staffing plan approves"
+    )
+    days_until = (
+        date.fromisoformat(str(plan["plan_date"])) - date.fromisoformat(str(ctx.param("as_of")))
+    ).days
+    ctx.require(days_until >= 0, "staffing_plan_in_past", "staffing plan date has passed")
+    ctx.require(days_until <= 90, "staffing_plan_too_far", "staffing plan is beyond 90 days")
+    queue = ctx.record("queue", plan["queue"])
+    ctx.require_status(
+        queue, ("active",), "staffing_queue_not_active", "staffing plan queue is not active"
+    )
+    effective = int(plan["planned_agents"]) * (100 - int(plan["shrinkage_pct"])) // 100
+    ctx.require(
+        effective >= int(plan["required_agents"]),
+        "staffing_plan_understaffed",
+        "planned agents do not cover required seats after shrinkage",
+    )
+    done = ctx.move("staffing_plan", plan["id"], "approved", reason)
+    return {
+        "plan": done["code"],
+        "queue": queue["code"],
+        "status": done["status"],
+        "plan_date": done["plan_date"],
+        "days_until": days_until,
+        "required_agents": done["required_agents"],
+        "planned_agents": done["planned_agents"],
+        "effective_agents": effective,
+        "coverage_bp": effective * 10000 // max(int(plan["required_agents"]), 1),
     }

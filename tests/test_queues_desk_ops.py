@@ -50,6 +50,7 @@ ACTION_NAMES = [
     "activate_sla_policy_guard",
     "retire_skill_guard",
     "retire_disposition_guard",
+    "approve_staffing_plan_guard",
 ]
 PATHS = {
     ("queue", "active"): ("active",),
@@ -635,3 +636,58 @@ def test_retire_disposition_guard_exact_and_refusals(store, seeder):
         "counts_as_sale": False,
     }
     assert status_of(store, "disposition", fresh["code"]) == "retired"
+
+
+def test_approve_staffing_plan_guard_exact_and_refusals(store, seeder):
+    seeded = scenario(store, seeder)
+    plans = seeded["staffing_plan"]
+    voice = seeded["queue"]["Sales Voice"]["id"]
+
+    def draft(plan_date, required=4, planned=5, shrinkage=10):
+        return seeder.seed(
+            "staffing_plan",
+            queue=voice,
+            plan_date=plan_date,
+            required_agents=required,
+            planned_agents=planned,
+            shrinkage_pct=shrinkage,
+        )
+
+    refusals = [
+        ("staffing_approval_reason_short", plans[5], "short"),
+        ("staffing_plan_not_draft", plans[0], "approve the staffing plan"),
+        ("staffing_plan_in_past", draft("2026-02-10"), "approve the staffing plan"),
+        ("staffing_plan_too_far", draft("2026-06-01"), "approve the staffing plan"),
+        ("staffing_queue_not_active", plans[3], "approve the staffing plan"),
+        ("staffing_plan_understaffed", plans[5], "approve the staffing plan"),
+    ]
+    for code, plan, reason in refusals:
+        refuse_action(
+            store,
+            code,
+            "approve_staffing_plan_guard",
+            plan=plan["code"],
+            as_of=AS_OF,
+            reason=reason,
+        )
+        assert status_of(store, "staffing_plan", plan["code"]) == plan["status"]
+    fresh = draft("2026-02-18")
+    result = act(
+        store,
+        "approve_staffing_plan_guard",
+        plan=fresh["code"],
+        as_of=AS_OF,
+        reason="approve the staffing plan",
+    )
+    assert result == {
+        "plan": fresh["code"],
+        "queue": seeded["queue"]["Sales Voice"]["code"],
+        "status": "approved",
+        "plan_date": "2026-02-18",
+        "days_until": 3,
+        "required_agents": 4,
+        "planned_agents": 5,
+        "effective_agents": 4,
+        "coverage_bp": 10000,
+    }
+    assert status_of(store, "staffing_plan", fresh["code"]) == "approved"
