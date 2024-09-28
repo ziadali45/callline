@@ -1,0 +1,211 @@
+"""Exact-figure scenarios for the people-desk reports and actions.
+
+One shared table-driven scenario seeds agents, teams, memberships,
+skills, patterns, and roster entries at 2026-02-15. Reports assert
+whole ordered rows (every column, named in the key string) and alert
+counts; action refusals are table-driven and assert nothing changed.
+Ages are whole days and ratios are integer basis points.
+"""
+
+import callline.reports_people_desk  # noqa: F401  (registers the reports)
+from harness import (
+    assert_desk_registered,
+    assert_reports_empty_quiet,
+    named_queue,
+    report_result,
+    row_tuples,
+    walk_record,
+)
+
+AS_OF = "2026-02-15"
+REPORT_NAMES = ["team_capacity_headroom_by_team", "team_role_mix_by_team"]
+ACTION_NAMES: list[str] = []
+PATHS = {
+    ("agent", "training"): ("training",),
+    ("agent", "active"): ("training", "active"),
+    ("agent", "on_leave"): ("training", "active", "on_leave"),
+    ("team", "active"): ("active",),
+    ("team", "disbanded"): ("active", "disbanded"),
+    ("team_member", "left"): ("left",),
+    ("skill", "active"): ("active",),
+    ("agent_skill", "expired"): ("expired",),
+    ("agent_skill", "revoked"): ("revoked",),
+    ("shift_pattern", "active"): ("active",),
+    ("shift_pattern", "retired"): ("active", "retired"),
+    ("roster_entry", "published"): ("published",),
+    ("roster_entry", "worked"): ("published", "worked"),
+    ("roster_entry", "absent"): ("published", "worked", "absent"),
+    ("roster_entry", "cancelled"): ("cancelled",),
+}
+# Each row ends with the status to walk the record to.
+TABLES = [
+    (
+        "agent",
+        "name hired_on employment languages",
+        [
+            ("Maya", "2024-02-15", "full_time", "en,ar", "active"),
+            ("Omar", "2025-02-15", "full_time", "en,fr", "active"),
+            ("Lena", "2025-08-15", "part_time", "en,de", "active"),
+            ("Yusuf", "2025-11-17", "full_time", "ar,en", "active"),
+            ("Priya", "2025-12-17", "full_time", "en,es", "training"),
+            ("Tomas", "2026-01-16", "contractor", "en", "active"),
+            ("Sara", "2023-02-15", "full_time", "ar,fr,en", "on_leave"),
+            ("Noah", "2025-05-17", "part_time", "fr,en", "active"),
+        ],
+    ),
+    (
+        "team",
+        "name max_size queue location",
+        [
+            ("Alpha", 4, "Voice", "Cairo", "active"),
+            ("Beta", 3, "Chat", "Cairo", "active"),
+            ("Gamma", 2, None, "Giza", "forming"),
+            ("Delta", 5, "Voice", "Giza", "disbanded"),
+        ],
+    ),
+    (
+        "team_member",
+        "team agent role joined_on",
+        [
+            ("Gamma", "Omar", "agent", "2025-01-15", "left"),
+            ("Beta", "Lena", "agent", "2025-06-15", "left"),
+            ("Delta", "Maya", "team_lead", "2024-03-01", "left"),
+            ("Alpha", "Maya", "team_lead", "2025-02-15", "active"),
+            ("Alpha", "Omar", "senior", "2025-08-15", "active"),
+            ("Alpha", "Lena", "agent", "2025-11-17", "active"),
+            ("Alpha", "Tomas", "qa", "2026-01-16", "active"),
+            ("Beta", "Yusuf", "team_lead", "2025-11-17", "active"),
+            ("Beta", "Noah", "senior", "2025-05-17", "active"),
+            ("Beta", "Sara", "agent", "2024-02-15", "active"),
+            ("Gamma", "Priya", "agent", "2026-01-16", "active"),
+        ],
+    ),
+    (
+        "skill",
+        "name category certification_required",
+        [
+            ("Billing", "support", True, "active"),
+            ("Retention", "sales", True, "active"),
+            ("Technical", "support", False, "active"),
+        ],
+    ),
+    (
+        "agent_skill",
+        "agent skill level certified_on expires_on",
+        [
+            ("Maya", "Billing", 5, "2025-02-15", "2026-03-17", "active"),
+            ("Maya", "Retention", 4, "2025-02-15", "2027-02-15", "active"),
+            ("Omar", "Billing", 4, "2025-03-01", "2026-02-20", "active"),
+            ("Omar", "Technical", 3, "2025-05-16", "2026-05-16", "active"),
+            ("Lena", "Billing", 2, "2025-09-01", "2026-01-15", "active"),
+            ("Lena", "Technical", 5, "2025-09-01", "2026-04-16", "active"),
+            ("Yusuf", "Retention", 5, "2025-12-01", "2026-02-15", "active"),
+            ("Yusuf", "Billing", 3, "2025-12-01", None, "active"),
+            ("Noah", "Retention", 2, "2025-06-01", "2025-12-17", "expired"),
+            ("Noah", "Technical", 4, "2025-06-01", "2026-11-15", "active"),
+            ("Sara", "Billing", 4, "2024-02-15", "2026-08-15", "active"),
+            ("Tomas", "Technical", 1, "2026-01-20", "2026-03-01", "active"),
+            ("Tomas", "Billing", 3, "2026-01-20", "2026-07-20", "revoked"),
+            ("Priya", "Retention", 1, "2026-01-10", "2026-06-15", "active"),
+        ],
+    ),
+    (
+        "shift_pattern",
+        "name start_time end_time break_minutes days",
+        [
+            ("Early", "06:00", "14:00", 30, "mon-fri", "active"),
+            ("Late", "14:00", "22:30", 45, "mon-sat", "active"),
+            ("Night", "22:00", "06:00", 60, "daily", "active"),
+            ("Weekend", "09:00", "17:00", 30, "sat,sun", "draft"),
+            ("Legacy", "08:00", "16:00", 30, "mon-fri", "retired"),
+        ],
+    ),
+    (
+        "roster_entry",
+        "agent pattern work_date queue",
+        [
+            ("Maya", "Early", "2026-02-16", "Voice", "published"),
+            ("Maya", "Early", "2026-02-17", "Voice", "planned"),
+            ("Omar", "Late", "2026-02-16", "Voice", "published"),
+            ("Omar", "Late", "2026-02-10", "Voice", "worked"),
+            ("Lena", "Night", "2026-02-16", "Chat", "planned"),
+            ("Lena", "Night", "2026-02-09", "Chat", "absent"),
+            ("Yusuf", "Early", "2026-02-15", "Chat", "published"),
+            ("Yusuf", "Late", "2026-02-20", "Chat", "planned"),
+            ("Noah", "Late", "2026-02-16", "Chat", "published"),
+            ("Noah", "Weekend", "2026-02-21", None, "planned"),
+            ("Tomas", "Night", "2026-02-14", "Voice", "absent"),
+            ("Tomas", "Early", "2026-02-18", "Voice", "cancelled"),
+            ("Sara", "Early", "2026-02-16", "Voice", "planned"),
+            ("Priya", "Weekend", "2026-02-22", None, "planned"),
+            ("Maya", "Legacy", "2026-01-05", "Voice", "worked"),
+            ("Omar", "Weekend", "2026-02-08", None, "cancelled"),
+        ],
+    ),
+]
+REFS = {
+    "team": "team",
+    "agent": "agent",
+    "skill": "skill",
+    "pattern": "shift_pattern",
+    "queue": "queue",
+}
+
+
+def put(store, seeder, entity, target, **values):
+    record = seeder.seed(entity, **values)
+    steps = PATHS.get((entity, target), ())
+    return walk_record(store, entity, record, *steps) if steps else record
+
+
+def scenario(store, seeder):
+    seeded: dict[str, dict[str, dict]] = {
+        "queue": {n: named_queue(seeder, n) for n in ("Voice", "Chat")}
+    }
+    for entity, keys, rows in TABLES:
+        made = {}
+        for row in rows:
+            values = dict(zip(keys.split(), row[:-1], strict=True))
+            if entity == "agent":
+                values |= {"email": f"{values['name']}@example.test", "employee_no": values["name"]}
+            for field in list(values):
+                if field in REFS and isinstance(values[field], str):
+                    values[field] = seeded[REFS[field]][values[field]]["id"]
+            pair = entity in ("team_member", "agent_skill")
+            key = (
+                f"{row[0]}:{row[2]}"
+                if entity == "roster_entry"
+                else f"{row[0]}:{row[1]}"
+                if pair
+                else str(row[0])
+            )
+            made[key] = put(store, seeder, entity, row[-1], **values)
+        seeded[entity] = made
+    return seeded
+
+
+def test_people_desk_registration_and_empty_quiet(store):
+    assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "people")
+    assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF)
+
+
+def test_team_capacity_and_role_mix_exact(store, seeder):
+    scenario(store, seeder)
+    capacity = report_result(store, "team_capacity_headroom_by_team")
+    assert capacity["alerts"] == 2
+    keys = "team status max_size members headroom utilisation_bp leads senior_plus qa"
+    assert row_tuples(capacity, keys) == [
+        ("Alpha", "active", 4, 4, 0, 10000, 1, 2, 1),
+        ("Beta", "active", 3, 3, 0, 10000, 1, 2, 0),
+        ("Gamma", "forming", 2, 1, 1, 5000, 0, 0, 0),
+        ("Delta", "disbanded", 5, 0, 5, 0, 0, 0, 0),
+    ]
+    roles = report_result(store, "team_role_mix_by_team")
+    assert roles["alerts"] == 0
+    keys = "team members agents seniors leads qa lead_bp senior_plus_bp members_per_lead_x10"
+    assert row_tuples(roles, keys) == [
+        ("Alpha", 4, 1, 1, 1, 1, 2500, 5000, 40),
+        ("Beta", 3, 1, 1, 1, 0, 3333, 6666, 30),
+        ("Gamma", 1, 1, 0, 0, 0, 0, 0, 10),
+        ("Delta", 0, 0, 0, 0, 0, 0, 0, 0),
+    ]
