@@ -18,7 +18,12 @@ from harness import (
 )
 
 AS_OF = "2026-02-15"
-REPORT_NAMES = ["team_capacity_headroom_by_team", "team_role_mix_by_team"]
+REPORT_NAMES = [
+    "team_capacity_headroom_by_team",
+    "team_role_mix_by_team",
+    "team_membership_tenure_bands",
+    "team_churn_by_team",
+]
 ACTION_NAMES: list[str] = []
 PATHS = {
     ("agent", "training"): ("training",),
@@ -186,7 +191,18 @@ def scenario(store, seeder):
 
 def test_people_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "people")
-    assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF)
+    banded = {
+        "team_membership_tenure_bands": (
+            "band members teams agents leads share_bp",
+            [
+                ("0-89", 0, 0, 0, 0, 0),
+                ("90-364", 0, 0, 0, 0, 0),
+                ("365-729", 0, 0, 0, 0, 0),
+                ("730+", 0, 0, 0, 0, 0),
+            ],
+        )
+    }
+    assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF, banded)
 
 
 def test_team_capacity_and_role_mix_exact(store, seeder):
@@ -208,4 +224,25 @@ def test_team_capacity_and_role_mix_exact(store, seeder):
         ("Beta", 3, 1, 1, 1, 0, 3333, 6666, 30),
         ("Gamma", 1, 1, 0, 0, 0, 0, 0, 10),
         ("Delta", 0, 0, 0, 0, 0, 0, 0, 0),
+    ]
+
+
+def test_membership_tenure_and_churn_exact(store, seeder):
+    scenario(store, seeder)
+    bands = report_result(store, "team_membership_tenure_bands", as_of=AS_OF)
+    assert bands["alerts"] == 0
+    assert row_tuples(bands, "band members teams agents leads share_bp") == [
+        ("0-89", 2, 2, 2, 0, 2500),
+        ("90-364", 4, 2, 4, 1, 5000),
+        ("365-729", 1, 1, 1, 1, 1250),
+        ("730+", 1, 1, 1, 0, 1250),
+    ]
+    churn = report_result(store, "team_churn_by_team", as_of=AS_OF)
+    assert churn["alerts"] == 2
+    keys = "team status active left_members total left_bp avg_active_days_x10 oldest_active_days"
+    assert row_tuples(churn, keys) == [
+        ("Delta", "disbanded", 0, 1, 1, 10000, 0, 0),
+        ("Gamma", "forming", 1, 1, 2, 5000, 300, 30),
+        ("Beta", "active", 3, 1, 4, 2500, 3650, 731),
+        ("Alpha", "active", 4, 0, 4, 0, 1672, 365),
     ]

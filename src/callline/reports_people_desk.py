@@ -43,3 +43,38 @@ report(
     ),
     alert=("members_per_lead_x10", 100),
 )
+
+report(
+    "team_membership_tenure_bands",
+    "people",
+    "Active team membership by tenure band",
+    (
+        "WITH bands(band, lo, hi) AS (VALUES ('0-89', -100000, 89), ('90-364', 90, 364), "
+        "('365-729', 365, 729), ('730+', 730, 100000)) SELECT b.band AS band, COUNT(m.id) AS "
+        "members, COUNT(DISTINCT m.team) AS teams, COUNT(DISTINCT m.agent) AS agents, "
+        "COALESCE(SUM(m.role = 'team_lead'), 0) AS leads, COUNT(m.id) * 10000 / "
+        "MAX((SELECT COUNT(*) FROM team_member WHERE status = 'active'), 1) AS share_bp "
+        "FROM bands b LEFT JOIN team_member m ON m.status = 'active' AND "
+        "(unixepoch(:as_of) - unixepoch(m.joined_on)) / 86400 BETWEEN b.lo AND b.hi "
+        "GROUP BY b.band, b.lo ORDER BY b.lo"
+    ),
+    alert=("share_bp", 6000),
+)
+
+report(
+    "team_churn_by_team",
+    "people",
+    "Team membership churn and active tenure",
+    (
+        "SELECT t.name AS team, t.status, COALESCE(SUM(m.status = 'active'), 0) AS active, "
+        "COALESCE(SUM(m.status = 'left'), 0) AS left_members, COUNT(m.id) AS total, "
+        "COALESCE(SUM(m.status = 'left'), 0) * 10000 / MAX(COUNT(m.id), 1) AS left_bp, "
+        "COALESCE(SUM(CASE WHEN m.status = 'active' THEN (unixepoch(:as_of) - "
+        "unixepoch(m.joined_on)) / 86400 END), 0) * 10 / MAX(SUM(m.status = 'active'), 1) "
+        "AS avg_active_days_x10, COALESCE(MAX(CASE WHEN m.status = 'active' THEN "
+        "(unixepoch(:as_of) - unixepoch(m.joined_on)) / 86400 END), 0) AS oldest_active_days "
+        "FROM team t LEFT JOIN team_member m ON m.team = t.id GROUP BY t.id, t.name, t.status "
+        "ORDER BY left_bp DESC, team"
+    ),
+    alert=("left_bp", 3333),
+)
