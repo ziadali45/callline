@@ -23,6 +23,8 @@ REPORT_NAMES = [
     "team_role_mix_by_team",
     "team_membership_tenure_bands",
     "team_churn_by_team",
+    "skill_depth_by_skill",
+    "skill_expert_shortage_by_skill",
 ]
 ACTION_NAMES: list[str] = []
 PATHS = {
@@ -245,4 +247,22 @@ def test_membership_tenure_and_churn_exact(store, seeder):
         ("Gamma", "forming", 1, 1, 2, 5000, 300, 30),
         ("Beta", "active", 3, 1, 4, 2500, 3650, 731),
         ("Alpha", "active", 4, 0, 4, 0, 1672, 365),
+    ]
+
+
+def test_skill_depth_and_shortage_exact(store, seeder):
+    scenario(store, seeder)
+    depth = report_result(store, "skill_depth_by_skill", as_of=AS_OF)
+    assert depth["alerts"] == 3
+    keys = "skill category certified experts novices avg_level_x100 expert_bp expired revoked"
+    assert row_tuples(depth, keys + " expiring_30") == [
+        ("Technical", "support", 4, 2, 1, 325, 5000, 0, 0, 1),
+        ("Billing", "support", 5, 3, 1, 360, 6000, 0, 1, 2),
+        ("Retention", "sales", 3, 2, 1, 333, 6666, 1, 0, 1),
+    ]
+    shortage = report_result(store, "skill_expert_shortage_by_skill")
+    assert shortage["alerts"] == 2
+    assert row_tuples(shortage, "skill certified experts top_level expert_teams shortage") == [
+        ("Retention", 3, 2, 5, 2, 1),
+        ("Technical", 4, 2, 5, 2, 1),
     ]
