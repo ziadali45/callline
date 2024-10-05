@@ -78,3 +78,43 @@ report(
     ),
     alert=("left_bp", 3333),
 )
+
+report(
+    "skill_depth_by_skill",
+    "people",
+    "Skill depth, expert share, and near expiry",
+    (
+        "SELECT s.name AS skill, s.category, COALESCE(SUM(a.status = 'active'), 0) AS certified, "
+        "COALESCE(SUM(a.status = 'active' AND a.level >= 4), 0) AS experts, "
+        "COALESCE(SUM(a.status = 'active' AND a.level <= 2), 0) AS novices, "
+        "COALESCE(SUM(CASE WHEN a.status = 'active' THEN a.level END), 0) * 100 / "
+        "MAX(SUM(a.status = 'active'), 1) AS avg_level_x100, "
+        "COALESCE(SUM(a.status = 'active' AND a.level >= 4), 0) * 10000 / "
+        "MAX(SUM(a.status = 'active'), 1) AS expert_bp, COALESCE(SUM(a.status = 'expired'), 0) "
+        "AS expired, COALESCE(SUM(a.status = 'revoked'), 0) AS revoked, "
+        "COALESCE(SUM(a.status = 'active' AND a.expires_on IS NOT NULL AND "
+        "(unixepoch(a.expires_on) - unixepoch(:as_of)) / 86400 BETWEEN 0 AND 30), 0) "
+        "AS expiring_30 FROM skill s LEFT JOIN agent_skill a ON a.skill = s.id "
+        "GROUP BY s.id, s.name, s.category ORDER BY expert_bp, skill"
+    ),
+    alert=("expiring_30", 0),
+)
+
+report(
+    "skill_expert_shortage_by_skill",
+    "people",
+    "Skills below three active experts",
+    (
+        "WITH depth AS (SELECT s.id, s.name AS skill, COALESCE(SUM(a.status = 'active'), 0) "
+        "AS certified, COALESCE(SUM(a.status = 'active' AND a.level >= 4), 0) AS experts, "
+        "COALESCE(MAX(CASE WHEN a.status = 'active' THEN a.level END), 0) AS top_level "
+        "FROM skill s LEFT JOIN agent_skill a ON a.skill = s.id GROUP BY s.id, s.name), "
+        "cover AS (SELECT a.skill, COUNT(DISTINCT m.team) AS expert_teams FROM agent_skill a "
+        "JOIN team_member m ON m.agent = a.agent AND m.status = 'active' WHERE "
+        "a.status = 'active' AND a.level >= 4 GROUP BY a.skill) SELECT d.skill, d.certified, "
+        "d.experts, d.top_level, COALESCE(c.expert_teams, 0) AS expert_teams, "
+        "MAX(3 - d.experts, 0) AS shortage FROM depth d LEFT JOIN cover c ON c.skill = d.id "
+        "WHERE d.experts < 3 ORDER BY shortage DESC, d.skill"
+    ),
+    alert=("shortage", 0),
+)
