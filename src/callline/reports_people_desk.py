@@ -118,3 +118,41 @@ report(
     ),
     alert=("shortage", 0),
 )
+
+report(
+    "team_skill_depth_by_team",
+    "people",
+    "Team skill depth across active members",
+    (
+        "SELECT t.name AS team, COUNT(DISTINCT m.id) AS members, "
+        "COUNT(DISTINCT CASE WHEN a.id IS NOT NULL THEN m.agent END) AS skilled_members, "
+        "COUNT(a.id) AS skill_rows, COUNT(DISTINCT a.skill) AS distinct_skills, "
+        "COUNT(DISTINCT CASE WHEN a.level >= 4 THEN m.agent END) AS expert_members, "
+        "COALESCE(SUM(a.level), 0) * 100 / MAX(COUNT(a.id), 1) AS avg_level_x100, "
+        "COUNT(DISTINCT CASE WHEN a.id IS NOT NULL THEN m.agent END) * 10000 / "
+        "MAX(COUNT(DISTINCT m.id), 1) AS skilled_bp, COUNT(DISTINCT m.id) - "
+        "COUNT(DISTINCT CASE WHEN a.id IS NOT NULL THEN m.agent END) AS unskilled_members "
+        "FROM team t LEFT JOIN team_member m ON m.team = t.id AND m.status = 'active' "
+        "LEFT JOIN agent_skill a ON a.agent = m.agent AND a.status = 'active' "
+        "GROUP BY t.id, t.name ORDER BY skilled_bp, team"
+    ),
+    alert=("unskilled_members", 0),
+)
+
+report(
+    "agent_skill_breadth_bands",
+    "people",
+    "Active agents by certified skill breadth",
+    (
+        "WITH per_agent AS (SELECT ag.id, COUNT(a.id) AS skills, "
+        "COALESCE(SUM(a.level >= 4), 0) AS expert_skills FROM agent ag LEFT JOIN "
+        "agent_skill a ON a.agent = ag.id AND a.status = 'active' WHERE ag.status = 'active' "
+        "GROUP BY ag.id), bands(band, lo, hi) AS (VALUES ('0', 0, 0), ('1', 1, 1), "
+        "('2', 2, 2), ('3+', 3, 100000)) SELECT b.band AS band, COUNT(p.id) AS agents, "
+        "COALESCE(SUM(p.expert_skills > 0), 0) AS expert_agents, COUNT(p.id) * 10000 / "
+        "MAX((SELECT COUNT(*) FROM agent WHERE status = 'active'), 1) AS share_bp "
+        "FROM bands b LEFT JOIN per_agent p ON p.skills BETWEEN b.lo AND b.hi "
+        "GROUP BY b.band, b.lo ORDER BY b.lo"
+    ),
+    alert=("share_bp", 6000),
+)
