@@ -25,8 +25,16 @@ REPORT_NAMES = [
     "team_churn_by_team",
     "skill_depth_by_skill",
     "skill_expert_shortage_by_skill",
+    "team_skill_depth_by_team",
+    "agent_skill_breadth_bands",
 ]
 ACTION_NAMES: list[str] = []
+
+
+def banded_zero(columns, labels):
+    return columns, [(label,) + (0,) * (len(columns.split()) - 1) for label in labels]
+
+
 PATHS = {
     ("agent", "training"): ("training",),
     ("agent", "active"): ("training", "active"),
@@ -194,15 +202,12 @@ def scenario(store, seeder):
 def test_people_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "people")
     banded = {
-        "team_membership_tenure_bands": (
-            "band members teams agents leads share_bp",
-            [
-                ("0-89", 0, 0, 0, 0, 0),
-                ("90-364", 0, 0, 0, 0, 0),
-                ("365-729", 0, 0, 0, 0, 0),
-                ("730+", 0, 0, 0, 0, 0),
-            ],
-        )
+        "team_membership_tenure_bands": banded_zero(
+            "band members teams agents leads share_bp", ("0-89", "90-364", "365-729", "730+")
+        ),
+        "agent_skill_breadth_bands": banded_zero(
+            "band agents expert_agents share_bp", ("0", "1", "2", "3+")
+        ),
     }
     assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF, banded)
 
@@ -265,4 +270,25 @@ def test_skill_depth_and_shortage_exact(store, seeder):
     assert row_tuples(shortage, "skill certified experts top_level expert_teams shortage") == [
         ("Retention", 3, 2, 5, 2, 1),
         ("Technical", 4, 2, 5, 2, 1),
+    ]
+
+
+def test_team_skill_depth_and_breadth_exact(store, seeder):
+    scenario(store, seeder)
+    depth = report_result(store, "team_skill_depth_by_team")
+    assert depth["alerts"] == 0
+    keys = "team members skilled_members skill_rows distinct_skills expert_members avg_level_x100"
+    assert row_tuples(depth, keys + " skilled_bp unskilled_members") == [
+        ("Delta", 0, 0, 0, 0, 0, 0, 0, 0),
+        ("Alpha", 4, 4, 7, 3, 3, 342, 10000, 0),
+        ("Beta", 3, 3, 4, 3, 3, 400, 10000, 0),
+        ("Gamma", 1, 1, 1, 1, 0, 100, 10000, 0),
+    ]
+    breadth = report_result(store, "agent_skill_breadth_bands")
+    assert breadth["alerts"] == 1
+    assert row_tuples(breadth, "band agents expert_agents share_bp") == [
+        ("0", 0, 0, 0),
+        ("1", 2, 1, 3333),
+        ("2", 4, 4, 6666),
+        ("3+", 0, 0, 0),
     ]
