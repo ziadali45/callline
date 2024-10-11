@@ -7,7 +7,8 @@ counts; action refusals are table-driven and assert nothing changed.
 Ages are whole days and ratios are integer basis points.
 """
 
-import callline.reports_people_desk  # noqa: F401  (registers the reports)
+import callline.reports_people_depth
+import callline.reports_people_desk  # noqa: F401  (registers both modules)
 from harness import (
     assert_desk_registered,
     assert_reports_empty_quiet,
@@ -29,6 +30,8 @@ REPORT_NAMES = [
     "agent_skill_breadth_bands",
     "skill_expiry_window_by_skill",
     "language_coverage_by_language",
+    "language_coverage_by_team",
+    "pattern_load_by_pattern",
 ]
 ACTION_NAMES: list[str] = []
 
@@ -320,4 +323,28 @@ def test_skill_expiry_and_language_coverage_exact(store, seeder):
         ("ar", 2, 3333, 2, 2, 1, 0),
         ("fr", 2, 3333, 2, 2, 1, 0),
         ("en", 6, 10000, 2, 5, 1, 0),
+    ]
+
+
+def test_language_by_team_and_pattern_load_exact(store, seeder):
+    scenario(store, seeder)
+    teams = report_result(store, "language_coverage_by_team")
+    assert teams["alerts"] == 2
+    keys = "team members en ar fr es de multilingual multilingual_bp uncovered_languages"
+    assert row_tuples(teams, keys) == [
+        ("Delta", 0, 0, 0, 0, 0, 0, 0, 0, 5),
+        ("Gamma", 1, 1, 0, 0, 1, 0, 1, 10000, 3),
+        ("Beta", 3, 3, 2, 2, 0, 0, 3, 10000, 2),
+        ("Alpha", 4, 4, 1, 1, 0, 1, 3, 7500, 1),
+    ]
+    patterns = report_result(store, "pattern_load_by_pattern")
+    assert patterns["alerts"] == 1
+    keys = "pattern status start_time end_time break_minutes gross_minutes net_minutes"
+    keys += " roster_entries agents published worked absent cancelled absent_bp"
+    assert row_tuples(patterns, keys) == [
+        ("Early", "active", "06:00", "14:00", 30, 480, 450, 5, 4, 2, 0, 0, 1, 0),
+        ("Late", "active", "14:00", "22:30", 45, 510, 465, 4, 3, 2, 1, 0, 0, 0),
+        ("Night", "active", "22:00", "06:00", 60, 480, 420, 3, 2, 0, 0, 2, 0, 10000),
+        ("Weekend", "draft", "09:00", "17:00", 30, 480, 450, 3, 3, 0, 0, 0, 1, 0),
+        ("Legacy", "retired", "08:00", "16:00", 30, 480, 450, 1, 1, 0, 1, 0, 0, 0),
     ]
