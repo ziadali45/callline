@@ -156,3 +156,52 @@ report(
     ),
     alert=("share_bp", 6000),
 )
+
+report(
+    "skill_expiry_window_by_skill",
+    "people",
+    "Active skill expiry windows by skill",
+    (
+        "SELECT s.name AS skill, COALESCE(SUM(a.status = 'active'), 0) AS active, "
+        "COALESCE(SUM(a.status = 'active' AND a.expires_on < :as_of), 0) AS overdue_active, "
+        "COALESCE(SUM(a.status = 'active' AND (unixepoch(a.expires_on) - unixepoch(:as_of)) "
+        "/ 86400 BETWEEN 0 AND 30), 0) AS due_0_30, COALESCE(SUM(a.status = 'active' AND "
+        "(unixepoch(a.expires_on) - unixepoch(:as_of)) / 86400 BETWEEN 31 AND 90), 0) "
+        "AS due_31_90, COALESCE(SUM(a.status = 'active' AND (unixepoch(a.expires_on) - "
+        "unixepoch(:as_of)) / 86400 > 90), 0) AS due_after_90, "
+        "COALESCE(SUM(a.status = 'active' AND a.expires_on IS NULL), 0) AS no_expiry, "
+        "COALESCE(SUM(a.status = 'expired'), 0) AS expired_status, "
+        "(COALESCE(SUM(a.status = 'active' AND a.expires_on < :as_of), 0) + "
+        "COALESCE(SUM(a.status = 'active' AND (unixepoch(a.expires_on) - unixepoch(:as_of)) "
+        "/ 86400 BETWEEN 0 AND 30), 0)) * 10000 / MAX(SUM(a.status = 'active'), 1) "
+        "AS at_risk_bp FROM skill s LEFT JOIN agent_skill a ON a.skill = s.id "
+        "GROUP BY s.id, s.name ORDER BY at_risk_bp DESC, skill"
+    ),
+    alert=("overdue_active", 0),
+)
+
+report(
+    "language_coverage_by_language",
+    "people",
+    "Language coverage across active agents and teams",
+    (
+        "WITH langs(code) AS (VALUES ('en'), ('ar'), ('fr'), ('es'), ('de')) "
+        "SELECT l.code AS language, COUNT(DISTINCT CASE WHEN ag.status = 'active' "
+        "THEN ag.id END) AS speakers, COUNT(DISTINCT CASE WHEN ag.status = 'active' "
+        "THEN ag.id END) * 10000 / MAX((SELECT COUNT(*) FROM agent WHERE status = 'active'), 1) "
+        "AS share_bp, COUNT(DISTINCT CASE WHEN ag.status = 'active' THEN m.team END) "
+        "AS teams_covered, COUNT(DISTINCT CASE WHEN ag.status = 'active' AND a.id IS NOT NULL "
+        "THEN ag.id END) AS expert_speakers, COUNT(DISTINCT CASE WHEN ag.status = 'on_leave' "
+        "THEN ag.id END) AS on_leave_speakers, (SELECT COUNT(*) FROM team t WHERE "
+        "t.status = 'active' AND NOT EXISTS (SELECT 1 FROM team_member tm JOIN agent sa "
+        "ON sa.id = tm.agent AND sa.status = 'active' WHERE tm.team = t.id AND "
+        "tm.status = 'active' AND instr(',' || replace(lower(sa.languages), ' ', '') || ',', "
+        "',' || l.code || ',') > 0)) AS uncovered_teams FROM langs l LEFT JOIN agent ag "
+        "ON ag.status IN ('active','on_leave') AND instr(',' || "
+        "replace(lower(ag.languages), ' ', '') || ',', ',' || l.code || ',') > 0 "
+        "LEFT JOIN team_member m ON m.agent = ag.id AND m.status = 'active' "
+        "LEFT JOIN agent_skill a ON a.agent = ag.id AND a.status = 'active' AND a.level >= 4 "
+        "GROUP BY l.code ORDER BY share_bp, language"
+    ),
+    alert=("uncovered_teams", 0),
+)

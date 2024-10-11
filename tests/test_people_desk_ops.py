@@ -27,6 +27,8 @@ REPORT_NAMES = [
     "skill_expert_shortage_by_skill",
     "team_skill_depth_by_team",
     "agent_skill_breadth_bands",
+    "skill_expiry_window_by_skill",
+    "language_coverage_by_language",
 ]
 ACTION_NAMES: list[str] = []
 
@@ -208,6 +210,11 @@ def test_people_desk_registration_and_empty_quiet(store):
         "agent_skill_breadth_bands": banded_zero(
             "band agents expert_agents share_bp", ("0", "1", "2", "3+")
         ),
+        "language_coverage_by_language": banded_zero(
+            "language speakers share_bp teams_covered expert_speakers "
+            "on_leave_speakers uncovered_teams",
+            ("ar", "de", "en", "es", "fr"),
+        ),
     }
     assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF, banded)
 
@@ -291,4 +298,26 @@ def test_team_skill_depth_and_breadth_exact(store, seeder):
         ("1", 2, 1, 3333),
         ("2", 4, 4, 6666),
         ("3+", 0, 0, 0),
+    ]
+
+
+def test_skill_expiry_and_language_coverage_exact(store, seeder):
+    scenario(store, seeder)
+    expiry = report_result(store, "skill_expiry_window_by_skill", as_of=AS_OF)
+    assert expiry["alerts"] == 1
+    keys = "skill active overdue_active due_0_30 due_31_90 due_after_90 no_expiry expired_status"
+    assert row_tuples(expiry, keys + " at_risk_bp") == [
+        ("Billing", 5, 1, 2, 0, 1, 1, 0, 6000),
+        ("Retention", 3, 0, 1, 0, 2, 0, 1, 3333),
+        ("Technical", 4, 0, 1, 2, 1, 0, 0, 2500),
+    ]
+    langs = report_result(store, "language_coverage_by_language")
+    assert langs["alerts"] == 2
+    keys = "language speakers share_bp teams_covered expert_speakers on_leave_speakers"
+    assert row_tuples(langs, keys + " uncovered_teams") == [
+        ("es", 0, 0, 0, 0, 0, 2),
+        ("de", 1, 1666, 1, 1, 0, 1),
+        ("ar", 2, 3333, 2, 2, 1, 0),
+        ("fr", 2, 3333, 2, 2, 1, 0),
+        ("en", 6, 10000, 2, 5, 1, 0),
     ]
