@@ -55,3 +55,45 @@ report(
     ),
     alert=("absent_bp", 2000),
 )
+
+report(
+    "roster_load_by_weekday",
+    "people",
+    "Roster load and absence by weekday",
+    (
+        "WITH days(code, weekday) AS (VALUES ('0', 'sunday'), ('1', 'monday'), "
+        "('2', 'tuesday'), ('3', 'wednesday'), ('4', 'thursday'), ('5', 'friday'), "
+        "('6', 'saturday')) SELECT d.weekday AS weekday, COUNT(r.id) AS entries, "
+        "COUNT(DISTINCT r.agent) AS agents, COUNT(DISTINCT r.pattern) AS patterns, "
+        "COALESCE(SUM(r.status = 'planned'), 0) AS planned, "
+        "COALESCE(SUM(r.status = 'published'), 0) AS published, "
+        "COALESCE(SUM(r.status = 'worked'), 0) AS worked, "
+        "COALESCE(SUM(r.status = 'absent'), 0) AS absent, "
+        "COALESCE(SUM(r.status = 'cancelled'), 0) AS cancelled, "
+        "COALESCE(SUM(r.status = 'absent'), 0) * 10000 / "
+        "MAX(COALESCE(SUM(r.status IN ('worked','absent')), 0), 1) AS absent_bp, "
+        "COUNT(r.id) * 10000 / "
+        "MAX((SELECT COUNT(*) FROM roster_entry), 1) AS share_bp FROM days d "
+        "LEFT JOIN roster_entry r ON strftime('%w', r.work_date) = d.code "
+        "GROUP BY d.code, d.weekday ORDER BY entries DESC, d.code"
+    ),
+    alert=("absent_bp", 2000),
+)
+
+report(
+    "roster_load_by_agent_window",
+    "people",
+    "Planned and published roster load in the next fourteen days",
+    (
+        "SELECT ag.name AS agent, ag.status AS agent_status, COUNT(*) AS entries, "
+        "SUM(r.status = 'planned') AS planned, SUM(r.status = 'published') AS published, "
+        "COUNT(DISTINCT r.pattern) AS patterns, COUNT(DISTINCT r.queue) AS queues, "
+        "(unixepoch(MAX(r.work_date)) - unixepoch(MIN(r.work_date))) / 86400 AS span_days, "
+        "SUM(r.status = 'planned') * 10000 / COUNT(*) AS unpublished_bp "
+        "FROM roster_entry r JOIN agent ag ON ag.id = r.agent WHERE "
+        "r.status IN ('planned','published') AND "
+        "(unixepoch(r.work_date) - unixepoch(:as_of)) / 86400 BETWEEN 0 AND 13 "
+        "GROUP BY ag.id, ag.name, ag.status ORDER BY entries DESC, agent"
+    ),
+    alert=("planned", 0),
+)
