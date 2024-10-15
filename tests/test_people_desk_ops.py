@@ -32,6 +32,8 @@ REPORT_NAMES = [
     "language_coverage_by_language",
     "language_coverage_by_team",
     "pattern_load_by_pattern",
+    "roster_load_by_weekday",
+    "roster_load_by_agent_window",
 ]
 ACTION_NAMES: list[str] = []
 
@@ -218,6 +220,11 @@ def test_people_desk_registration_and_empty_quiet(store):
             "on_leave_speakers uncovered_teams",
             ("ar", "de", "en", "es", "fr"),
         ),
+        "roster_load_by_weekday": banded_zero(
+            "weekday entries agents patterns planned published worked "
+            "absent cancelled absent_bp share_bp",
+            ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"),
+        ),
     }
     assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF, banded)
 
@@ -347,4 +354,32 @@ def test_language_by_team_and_pattern_load_exact(store, seeder):
         ("Night", "active", "22:00", "06:00", 60, 480, 420, 3, 2, 0, 0, 2, 0, 10000),
         ("Weekend", "draft", "09:00", "17:00", 30, 480, 450, 3, 3, 0, 0, 0, 1, 0),
         ("Legacy", "retired", "08:00", "16:00", 30, 480, 450, 1, 1, 0, 1, 0, 0, 0),
+    ]
+
+
+def test_roster_weekday_and_window_load_exact(store, seeder):
+    scenario(store, seeder)
+    weekdays = report_result(store, "roster_load_by_weekday")
+    assert weekdays["alerts"] == 2
+    keys = "weekday entries agents patterns planned published worked absent cancelled"
+    assert row_tuples(weekdays, keys + " absent_bp share_bp") == [
+        ("monday", 7, 5, 4, 2, 3, 1, 1, 0, 5000, 4375),
+        ("sunday", 3, 3, 2, 1, 1, 0, 0, 1, 0, 1875),
+        ("tuesday", 2, 2, 2, 1, 0, 1, 0, 0, 0, 1250),
+        ("saturday", 2, 2, 2, 1, 0, 0, 1, 0, 10000, 1250),
+        ("wednesday", 1, 1, 1, 0, 0, 0, 0, 1, 0, 625),
+        ("friday", 1, 1, 1, 1, 0, 0, 0, 0, 0, 625),
+        ("thursday", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    ]
+    window = report_result(store, "roster_load_by_agent_window", as_of=AS_OF)
+    assert window["alerts"] == 6
+    keys = "agent agent_status entries planned published patterns queues span_days unpublished_bp"
+    assert row_tuples(window, keys) == [
+        ("Maya", "active", 2, 1, 1, 1, 1, 1, 5000),
+        ("Noah", "active", 2, 1, 1, 2, 1, 5, 5000),
+        ("Yusuf", "active", 2, 1, 1, 2, 1, 5, 5000),
+        ("Lena", "active", 1, 1, 0, 1, 1, 0, 10000),
+        ("Omar", "active", 1, 0, 1, 1, 1, 0, 0),
+        ("Priya", "training", 1, 1, 0, 1, 0, 0, 10000),
+        ("Sara", "on_leave", 1, 1, 0, 1, 1, 0, 10000),
     ]
