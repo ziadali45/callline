@@ -34,6 +34,8 @@ REPORT_NAMES = [
     "pattern_load_by_pattern",
     "roster_load_by_weekday",
     "roster_load_by_agent_window",
+    "agent_tenure_bands",
+    "tenure_mix_by_team",
 ]
 ACTION_NAMES: list[str] = []
 
@@ -225,6 +227,10 @@ def test_people_desk_registration_and_empty_quiet(store):
             "absent cancelled absent_bp share_bp",
             ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"),
         ),
+        "agent_tenure_bands": banded_zero(
+            "band agents active training on_leave share_bp avg_days_x10",
+            ("0-89", "90-364", "365-729", "730+"),
+        ),
     }
     assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF, banded)
 
@@ -382,4 +388,26 @@ def test_roster_weekday_and_window_load_exact(store, seeder):
         ("Omar", "active", 1, 0, 1, 1, 1, 0, 0),
         ("Priya", "training", 1, 1, 0, 1, 0, 0, 10000),
         ("Sara", "on_leave", 1, 1, 0, 1, 1, 0, 10000),
+    ]
+
+
+def test_agent_tenure_bands_and_team_mix_exact(store, seeder):
+    scenario(store, seeder)
+    bands = report_result(store, "agent_tenure_bands", as_of=AS_OF)
+    assert bands["alerts"] == 0
+    keys = "band agents active training on_leave share_bp avg_days_x10"
+    assert row_tuples(bands, keys) == [
+        ("0-89", 2, 1, 1, 0, 2500, 450),
+        ("90-364", 3, 3, 0, 0, 3750, 1826),
+        ("365-729", 1, 1, 0, 0, 1250, 3650),
+        ("730+", 2, 1, 0, 1, 2500, 9135),
+    ]
+    mix = report_result(store, "tenure_mix_by_team", as_of=AS_OF)
+    assert mix["alerts"] == 1
+    keys = "team members avg_tenure_days_x10 new_under_90 established_90_364 veteran_365_plus"
+    assert row_tuples(mix, keys + " new_bp veteran_bp oldest_days") == [
+        ("Gamma", 1, 600, 1, 0, 0, 10000, 0, 60),
+        ("Alpha", 4, 3275, 1, 1, 2, 2500, 5000, 731),
+        ("Beta", 3, 4866, 0, 2, 1, 0, 3333, 1096),
+        ("Delta", 0, 0, 0, 0, 0, 0, 0, 0),
     ]

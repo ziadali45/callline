@@ -97,3 +97,45 @@ report(
     ),
     alert=("planned", 0),
 )
+
+report(
+    "agent_tenure_bands",
+    "people",
+    "Agents by tenure band",
+    (
+        "WITH bands(band, lo, hi) AS (VALUES ('0-89', -100000, 89), ('90-364', 90, 364), "
+        "('365-729', 365, 729), ('730+', 730, 100000)) SELECT b.band AS band, COUNT(ag.id) AS "
+        "agents, COALESCE(SUM(ag.status = 'active'), 0) AS active, "
+        "COALESCE(SUM(ag.status = 'training'), 0) AS training, "
+        "COALESCE(SUM(ag.status = 'on_leave'), 0) AS on_leave, COUNT(ag.id) * 10000 / "
+        "MAX((SELECT COUNT(*) FROM agent WHERE status != 'exited'), 1) AS share_bp, "
+        "COALESCE(SUM((unixepoch(:as_of) - unixepoch(ag.hired_on)) / 86400), 0) * 10 / "
+        "MAX(COUNT(ag.id), 1) AS avg_days_x10 FROM bands b LEFT JOIN agent ag ON "
+        "ag.status != 'exited' AND (unixepoch(:as_of) - unixepoch(ag.hired_on)) / 86400 "
+        "BETWEEN b.lo AND b.hi GROUP BY b.band, b.lo ORDER BY b.lo"
+    ),
+    alert=("share_bp", 4000),
+)
+
+report(
+    "tenure_mix_by_team",
+    "people",
+    "Tenure mix within each team",
+    (
+        "SELECT t.name AS team, COUNT(m.id) AS members, "
+        "COALESCE(SUM((unixepoch(:as_of) - unixepoch(ag.hired_on)) / 86400), 0) * 10 / "
+        "MAX(COUNT(m.id), 1) AS avg_tenure_days_x10, COALESCE(SUM((unixepoch(:as_of) - "
+        "unixepoch(ag.hired_on)) / 86400 < 90), 0) AS new_under_90, "
+        "COALESCE(SUM((unixepoch(:as_of) - unixepoch(ag.hired_on)) / 86400 BETWEEN 90 AND 364), "
+        "0) AS established_90_364, COALESCE(SUM((unixepoch(:as_of) - unixepoch(ag.hired_on)) "
+        "/ 86400 >= 365), 0) AS veteran_365_plus, COALESCE(SUM((unixepoch(:as_of) - "
+        "unixepoch(ag.hired_on)) / 86400 < 90), 0) * 10000 / MAX(COUNT(m.id), 1) AS new_bp, "
+        "COALESCE(SUM((unixepoch(:as_of) - unixepoch(ag.hired_on)) / 86400 >= 365), 0) * 10000 / "
+        "MAX(COUNT(m.id), 1) AS veteran_bp, COALESCE(MAX((unixepoch(:as_of) - "
+        "unixepoch(ag.hired_on)) / 86400), 0) AS oldest_days FROM team t "
+        "LEFT JOIN team_member m ON m.team = t.id AND m.status = 'active' "
+        "LEFT JOIN agent ag ON ag.id = m.agent GROUP BY t.id, t.name "
+        "ORDER BY new_bp DESC, team"
+    ),
+    alert=("new_bp", 5000),
+)
