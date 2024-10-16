@@ -36,6 +36,8 @@ REPORT_NAMES = [
     "roster_load_by_agent_window",
     "agent_tenure_bands",
     "tenure_mix_by_team",
+    "tenure_mix_by_employment",
+    "hiring_cohort_tenure_by_year",
 ]
 ACTION_NAMES: list[str] = []
 
@@ -410,4 +412,25 @@ def test_agent_tenure_bands_and_team_mix_exact(store, seeder):
         ("Alpha", 4, 3275, 1, 1, 2, 2500, 5000, 731),
         ("Beta", 3, 4866, 0, 2, 1, 0, 3333, 1096),
         ("Delta", 0, 0, 0, 0, 0, 0, 0, 0),
+    ]
+
+
+def test_tenure_by_employment_and_cohort_exact(store, seeder):
+    scenario(store, seeder)
+    employment = report_result(store, "tenure_mix_by_employment", as_of=AS_OF)
+    assert employment["alerts"] == 1
+    keys = "employment agents active training on_leave avg_days_x10 new_under_90"
+    assert row_tuples(employment, keys + " veteran_365_plus new_bp veteran_bp") == [
+        ("full_time", 5, 3, 1, 1, 4684, 1, 3, 2000, 6000),
+        ("part_time", 2, 2, 0, 0, 2290, 0, 0, 0, 0),
+        ("contractor", 1, 1, 0, 0, 300, 1, 0, 10000, 0),
+    ]
+    cohorts = report_result(store, "hiring_cohort_tenure_by_year", as_of=AS_OF)
+    assert cohorts["alerts"] == 1
+    keys = "cohort agents active training on_leave exited avg_days_x10 share_bp"
+    assert row_tuples(cohorts, keys) == [
+        ("2023", 1, 0, 0, 1, 0, 10960, 1250),
+        ("2024", 1, 1, 0, 0, 0, 7310, 1250),
+        ("2025", 5, 4, 1, 0, 0, 1946, 6250),
+        ("2026", 1, 1, 0, 0, 0, 300, 1250),
     ]

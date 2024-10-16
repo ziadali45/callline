@@ -139,3 +139,36 @@ report(
     ),
     alert=("new_bp", 5000),
 )
+
+report(
+    "tenure_mix_by_employment",
+    "people",
+    "Tenure mix by employment type",
+    (
+        "SELECT employment, COUNT(*) AS agents, SUM(status = 'active') AS active, "
+        "SUM(status = 'training') AS training, SUM(status = 'on_leave') AS on_leave, "
+        "SUM((unixepoch(:as_of) - unixepoch(hired_on)) / 86400) * 10 / COUNT(*) "
+        "AS avg_days_x10, SUM((unixepoch(:as_of) - unixepoch(hired_on)) / 86400 < 90) "
+        "AS new_under_90, SUM((unixepoch(:as_of) - unixepoch(hired_on)) / 86400 >= 365) "
+        "AS veteran_365_plus, SUM((unixepoch(:as_of) - unixepoch(hired_on)) / 86400 < 90) "
+        "* 10000 / COUNT(*) AS new_bp, SUM((unixepoch(:as_of) - unixepoch(hired_on)) / 86400 "
+        ">= 365) * 10000 / COUNT(*) AS veteran_bp FROM agent WHERE status != 'exited' "
+        "GROUP BY employment ORDER BY agents DESC, employment"
+    ),
+    alert=("new_bp", 5000),
+)
+
+report(
+    "hiring_cohort_tenure_by_year",
+    "people",
+    "Hiring cohort size and tenure by year",
+    (
+        "SELECT substr(hired_on, 1, 4) AS cohort, COUNT(*) AS agents, "
+        "SUM(status = 'active') AS active, SUM(status = 'training') AS training, "
+        "SUM(status = 'on_leave') AS on_leave, SUM(status = 'exited') AS exited, "
+        "SUM((unixepoch(:as_of) - unixepoch(hired_on)) / 86400) * 10 / COUNT(*) "
+        "AS avg_days_x10, COUNT(*) * 10000 / MAX((SELECT COUNT(*) FROM agent), 1) AS share_bp "
+        "FROM agent GROUP BY cohort ORDER BY cohort"
+    ),
+    alert=("share_bp", 5000),
+)
