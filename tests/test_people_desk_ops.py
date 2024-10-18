@@ -7,14 +7,18 @@ counts; action refusals are table-driven and assert nothing changed.
 Ages are whole days and ratios are integer basis points.
 """
 
+import callline.actions_people_desk
 import callline.reports_people_depth
 import callline.reports_people_desk  # noqa: F401  (registers both modules)
 from harness import (
+    act,
     assert_desk_registered,
     assert_reports_empty_quiet,
     named_queue,
+    refuse_action,
     report_result,
     row_tuples,
+    status_of,
     walk_record,
 )
 
@@ -40,7 +44,7 @@ REPORT_NAMES = [
     "hiring_cohort_tenure_by_year",
     "team_queue_capacity_by_queue",
 ]
-ACTION_NAMES: list[str] = []
+ACTION_NAMES = ["assign_agent_to_team_guard", "promote_team_member_guard"]
 
 
 def banded_zero(columns, labels):
@@ -447,3 +451,115 @@ def test_team_queue_capacity_exact(store, seeder):
         ("Voice", 2, 1, 4, 4, 0, 10000, 1),
         ("unassigned", 1, 0, 2, 1, 1, 5000, 0),
     ]
+
+
+def fresh_agent(store, seeder, name, hired_on="2025-06-01"):
+    who = seeder.seed(
+        "agent",
+        name=name,
+        email=f"{name}@example.test",
+        employee_no=name,
+        hired_on=hired_on,
+        languages="en",
+        employment="full_time",
+    )
+    return walk_record(store, "agent", who, "training", "active")
+
+
+def fresh_team(store, seeder, name, max_size=3):
+    team = seeder.seed("team", name=name, max_size=max_size)
+    return walk_record(store, "team", team, "active")
+
+
+def member_role(store, code):
+    row = store.conn.execute("SELECT role FROM team_member WHERE code = ?", (code,)).fetchone()
+    return row[0]
+
+
+def test_assign_agent_to_team_guard_and_refusals(store, seeder):
+    seeded = scenario(store, seeder)
+    nia, ola = fresh_agent(store, seeder, "Nia"), fresh_agent(store, seeder, "Ola")
+    epsilon = fresh_team(store, seeder, "Epsilon", max_size=2)
+    base = {
+        "agent": nia["code"],
+        "team": epsilon["code"],
+        "role": "senior",
+        "joined_on": AS_OF,
+        "reason": "cover the voice queue",
+    }
+    refusals = [
+        ("assignment_reason_short", {**base, "reason": "short"}),
+        ("assignment_role_unknown", {**base, "role": "manager"}),
+        ("agent_not_active", {**base, "agent": seeded["agent"]["Priya"]["code"]}),
+        ("team_not_active", {**base, "team": seeded["team"]["Gamma"]["code"]}),
+        ("joined_before_hired", {**base, "joined_on": "2025-01-01"}),
+        ("agent_already_in_team", {**base, "agent": seeded["agent"]["Maya"]["code"]}),
+        (
+            "team_at_capacity",
+            {**base, "agent": ola["code"], "team": seeded["team"]["Alpha"]["code"]},
+        ),
+    ]
+    for code, params in refusals:
+        refuse_action(store, code, "assign_agent_to_team_guard", **params)
+    count = store.conn.execute("SELECT COUNT(*) FROM team_member").fetchone()[0]
+    assert count == 11
+    result = act(store, "assign_agent_to_team_guard", **base)
+    assert result == {
+        "member": "TMB-0012",
+        "agent": nia["code"],
+        "team": epsilon["code"],
+        "role": "senior",
+        "members_after": 1,
+        "headroom_after": 1,
+        "leads_after": 0,
+    }
+    assert status_of(store, "team_member", result["member"]) == "active"
+
+
+def test_promote_team_member_guard_and_refusals(store, seeder):
+    seeded = scenario(store, seeder)
+    ruth, epsilon = fresh_agent(store, seeder, "Ruth"), fresh_team(store, seeder, "Epsilon")
+    ruth_member = seeder.seed(
+        "team_member", team=epsilon["id"], agent=ruth["id"], role="senior", joined_on="2025-01-01"
+    )
+    members = seeded["team_member"]
+    base = {
+        "member": members["Alpha:Omar"]["code"],
+        "new_role": "team_lead",
+        "as_of": AS_OF,
+        "reason": "ready to lead the team",
+    }
+    refusals = [
+        ("promotion_reason_short", {**base, "reason": "short"}),
+        ("promotion_role_unknown", {**base, "new_role": "manager"}),
+        ("member_not_active", {**base, "member": members["Gamma:Omar"]["code"]}),
+        ("team_not_active", {**base, "member": members["Gamma:Priya"]["code"], "new_role": "qa"}),
+        (
+            "agent_not_active",
+            {**base, "member": members["Beta:Sara"]["code"], "new_role": "senior"},
+        ),
+        (
+            "promotion_not_an_increase",
+            {**base, "member": members["Alpha:Maya"]["code"], "new_role": "senior"},
+        ),
+        ("promotion_step_too_large", {**base, "member": members["Alpha:Lena"]["code"]}),
+        (
+            "promotion_tenure_short",
+            {**base, "member": members["Alpha:Tomas"]["code"], "new_role": "senior"},
+        ),
+        ("promotion_needs_expert_skill", {**base, "member": ruth_member["code"]}),
+    ]
+    for code, params in refusals:
+        refuse_action(store, code, "promote_team_member_guard", **params)
+    assert member_role(store, base["member"]) == "senior"
+    result = act(store, "promote_team_member_guard", **base)
+    assert result == {
+        "member": base["member"],
+        "agent": seeded["agent"]["Omar"]["code"],
+        "team": seeded["team"]["Alpha"]["code"],
+        "role_from": "senior",
+        "role_to": "team_lead",
+        "days_in_team": 184,
+        "leads_after": 2,
+    }
+    assert member_role(store, base["member"]) == "team_lead"
