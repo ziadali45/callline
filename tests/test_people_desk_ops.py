@@ -38,6 +38,7 @@ REPORT_NAMES = [
     "tenure_mix_by_team",
     "tenure_mix_by_employment",
     "hiring_cohort_tenure_by_year",
+    "team_queue_capacity_by_queue",
 ]
 ACTION_NAMES: list[str] = []
 
@@ -433,4 +434,16 @@ def test_tenure_by_employment_and_cohort_exact(store, seeder):
         ("2024", 1, 1, 0, 0, 0, 7310, 1250),
         ("2025", 5, 4, 1, 0, 0, 1946, 6250),
         ("2026", 1, 1, 0, 0, 0, 300, 1250),
+    ]
+
+
+def test_team_queue_capacity_exact(store, seeder):
+    scenario(store, seeder)
+    result = report_result(store, "team_queue_capacity_by_queue")
+    assert result["alerts"] == 2
+    keys = "queue teams active_teams capacity members headroom utilisation_bp leads"
+    assert row_tuples(result, keys) == [
+        ("Chat", 1, 1, 3, 3, 0, 10000, 1),
+        ("Voice", 2, 1, 4, 4, 0, 10000, 1),
+        ("unassigned", 1, 0, 2, 1, 1, 5000, 0),
     ]

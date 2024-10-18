@@ -172,3 +172,25 @@ report(
     ),
     alert=("share_bp", 5000),
 )
+
+report(
+    "team_queue_capacity_by_queue",
+    "people",
+    "Team capacity grouped by linked queue",
+    (
+        "WITH per_team AS (SELECT t.id, t.queue, t.status, t.max_size, COUNT(m.id) AS members, "
+        "COALESCE(SUM(m.role = 'team_lead'), 0) AS leads FROM team t LEFT JOIN team_member m "
+        "ON m.team = t.id AND m.status = 'active' AND t.status != 'disbanded' "
+        "GROUP BY t.id, t.queue, t.status, t.max_size) "
+        "SELECT COALESCE(q.name, 'unassigned') AS queue, COUNT(*) AS teams, "
+        "SUM(p.status = 'active') AS active_teams, "
+        "SUM(CASE WHEN p.status != 'disbanded' THEN p.max_size ELSE 0 END) AS capacity, "
+        "SUM(p.members) AS members, SUM(CASE WHEN p.status != 'disbanded' THEN p.max_size "
+        "ELSE 0 END) - SUM(p.members) AS headroom, SUM(p.members) * 10000 / "
+        "MAX(SUM(CASE WHEN p.status != 'disbanded' THEN p.max_size ELSE 0 END), 1) "
+        "AS utilisation_bp, SUM(p.leads) AS leads FROM per_team p "
+        "LEFT JOIN queue q ON q.id = p.queue GROUP BY q.id, q.name "
+        "ORDER BY utilisation_bp DESC, queue"
+    ),
+    alert=("utilisation_bp", 8999),
+)
