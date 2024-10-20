@@ -12,7 +12,7 @@ from datetime import date
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ref, text
+from callline.specs import count, ref, text
 
 _RANKS = {"agent": 0, "qa": 1, "senior": 2, "team_lead": 3}
 
@@ -127,4 +127,105 @@ def promote_team_member_guard(ctx: ActionContext) -> dict[str, Any]:
         "role_to": new_role,
         "days_in_team": days_in_team,
         "leads_after": leads,
+    }
+
+
+@action(
+    "renew_agent_skill_guard",
+    "people",
+    "Renew an active agent skill without downgrading it",
+    ref("agent_skill", "agent_skill"),
+    count("level", minimum=1, maximum=5),
+    text("certified_on"),
+    text("expires_on"),
+    text("reason"),
+)
+def renew_agent_skill_guard(ctx: ActionContext) -> dict[str, Any]:
+    _reason(ctx, "renewal_reason_short")
+    level = int(ctx.param("level"))
+    ctx.require(1 <= level <= 5, "renewal_level_out_of_range", "level must be between 1 and 5")
+    record = ctx.record("agent_skill", ctx.param("agent_skill"))
+    ctx.require_status(record, ("active",), "skill_not_active", "only an active skill renews")
+    agent = ctx.record("agent", record["agent"])
+    skill = ctx.record("skill", record["skill"])
+    ctx.require_status(agent, ("active",), "agent_not_active", "only an active agent renews")
+    ctx.require(
+        level >= int(record["level"]),
+        "renewal_level_downgrade",
+        "renewal must not lower the certified level",
+    )
+    certified_on, expires_on = str(ctx.param("certified_on")), str(ctx.param("expires_on"))
+    if record["certified_on"]:
+        ctx.require(
+            certified_on > str(record["certified_on"]),
+            "renewal_not_newer",
+            "certification must be newer than the current one",
+        )
+    ctx.require(
+        expires_on > certified_on,
+        "renewal_expiry_not_after_certification",
+        "expiry must follow certification",
+    )
+    validity_days = _days(certified_on, expires_on)
+    ctx.require(validity_days <= 730, "renewal_window_too_long", "validity exceeds two years")
+    if record["expires_on"]:
+        ctx.require(
+            expires_on > str(record["expires_on"]),
+            "renewal_expiry_not_extended",
+            "renewal must extend the current expiry",
+        )
+    updated = ctx.update(
+        "agent_skill",
+        record["id"],
+        {"level": level, "certified_on": certified_on, "expires_on": expires_on},
+    )
+    return {
+        "agent_skill": updated["code"],
+        "agent": agent["code"],
+        "skill": skill["code"],
+        "level_from": record["level"],
+        "level_to": level,
+        "certified_on": certified_on,
+        "expires_on": expires_on,
+        "validity_days": validity_days,
+    }
+
+
+@action(
+    "retire_shift_pattern_guard",
+    "people",
+    "Retire a shift pattern with no future roster load",
+    ref("pattern", "shift_pattern"),
+    text("as_of"),
+    text("reason"),
+)
+def retire_shift_pattern_guard(ctx: ActionContext) -> dict[str, Any]:
+    reason = _reason(ctx, "retirement_reason_short")
+    pattern = ctx.record("shift_pattern", ctx.param("pattern"))
+    ctx.require_status(
+        pattern,
+        ("draft", "active"),
+        "pattern_already_retired",
+        "pattern is already retired",
+    )
+    future = ctx.tally(
+        "SELECT COUNT(*) FROM roster_entry WHERE pattern = ? AND work_date >= ? "
+        "AND status IN ('planned','published')",
+        (pattern["id"], ctx.param("as_of")),
+    )
+    ctx.require(future == 0, "pattern_has_future_roster", "future roster entries use this pattern")
+    past = ctx.tally(
+        "SELECT COUNT(*) FROM roster_entry WHERE pattern = ? AND work_date < ?",
+        (pattern["id"], ctx.param("as_of")),
+    )
+    agents = ctx.tally(
+        "SELECT COUNT(DISTINCT agent) FROM roster_entry WHERE pattern = ?", (pattern["id"],)
+    )
+    done = ctx.move_through("shift_pattern", pattern, "active", "retired", reason)
+    return {
+        "pattern": done["code"],
+        "status": done["status"],
+        "future_entries": future,
+        "past_entries": past,
+        "agents": agents,
     }

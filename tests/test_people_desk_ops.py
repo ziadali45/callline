@@ -44,7 +44,12 @@ REPORT_NAMES = [
     "hiring_cohort_tenure_by_year",
     "team_queue_capacity_by_queue",
 ]
-ACTION_NAMES = ["assign_agent_to_team_guard", "promote_team_member_guard"]
+ACTION_NAMES = [
+    "assign_agent_to_team_guard",
+    "promote_team_member_guard",
+    "renew_agent_skill_guard",
+    "retire_shift_pattern_guard",
+]
 
 
 def banded_zero(columns, labels):
@@ -563,3 +568,88 @@ def test_promote_team_member_guard_and_refusals(store, seeder):
         "leads_after": 2,
     }
     assert member_role(store, base["member"]) == "team_lead"
+
+
+def test_renew_agent_skill_guard_and_refusals(store, seeder):
+    seeded = scenario(store, seeder)
+    skills = seeded["agent_skill"]
+    base = {
+        "agent_skill": skills["Maya:Billing"]["code"],
+        "level": 5,
+        "certified_on": AS_OF,
+        "expires_on": "2027-02-15",
+        "reason": "annual recertification passed",
+    }
+    refusals = [
+        ("renewal_reason_short", {**base, "reason": "short"}),
+        ("renewal_level_out_of_range", {**base, "level": 0}),
+        ("skill_not_active", {**base, "agent_skill": skills["Noah:Retention"]["code"]}),
+        ("agent_not_active", {**base, "agent_skill": skills["Sara:Billing"]["code"]}),
+        (
+            "renewal_level_downgrade",
+            {**base, "agent_skill": skills["Omar:Billing"]["code"], "level": 3},
+        ),
+        ("renewal_not_newer", {**base, "certified_on": "2025-02-15"}),
+        ("renewal_expiry_not_after_certification", {**base, "expires_on": AS_OF}),
+        ("renewal_window_too_long", {**base, "expires_on": "2028-03-01"}),
+        ("renewal_expiry_not_extended", {**base, "expires_on": "2026-03-01"}),
+    ]
+    for code, params in refusals:
+        refuse_action(store, code, "renew_agent_skill_guard", **params)
+    row = store.conn.execute(
+        "SELECT level, certified_on, expires_on FROM agent_skill WHERE code = ?",
+        (base["agent_skill"],),
+    ).fetchone()
+    assert tuple(row) == (5, "2025-02-15", "2026-03-17")
+    result = act(store, "renew_agent_skill_guard", **base)
+    assert result == {
+        "agent_skill": base["agent_skill"],
+        "agent": seeded["agent"]["Maya"]["code"],
+        "skill": seeded["skill"]["Billing"]["code"],
+        "level_from": 5,
+        "level_to": 5,
+        "certified_on": AS_OF,
+        "expires_on": "2027-02-15",
+        "validity_days": 365,
+    }
+
+
+def test_retire_shift_pattern_guard_and_refusals(store, seeder):
+    seeded = scenario(store, seeder)
+    split = seeder.seed(
+        "shift_pattern",
+        name="Split",
+        start_time="10:00",
+        end_time="18:00",
+        break_minutes=30,
+        days="mon-fri",
+    )
+    split = walk_record(store, "shift_pattern", split, "active")
+    entry = seeder.seed(
+        "roster_entry",
+        agent=seeded["agent"]["Maya"]["id"],
+        pattern=split["id"],
+        work_date="2026-02-10",
+    )
+    walk_record(store, "roster_entry", entry, "published", "worked")
+    base = {"pattern": split["code"], "as_of": AS_OF, "reason": "pattern no longer offered"}
+    refusals = [
+        ("retirement_reason_short", {**base, "reason": "short"}),
+        ("pattern_already_retired", {**base, "pattern": seeded["shift_pattern"]["Legacy"]["code"]}),
+        (
+            "pattern_has_future_roster",
+            {**base, "pattern": seeded["shift_pattern"]["Early"]["code"]},
+        ),
+    ]
+    for code, params in refusals:
+        refuse_action(store, code, "retire_shift_pattern_guard", **params)
+    assert status_of(store, "shift_pattern", split["code"]) == "active"
+    assert status_of(store, "shift_pattern", seeded["shift_pattern"]["Early"]["code"]) == "active"
+    result = act(store, "retire_shift_pattern_guard", **base)
+    assert result == {
+        "pattern": split["code"],
+        "status": "retired",
+        "future_entries": 0,
+        "past_entries": 1,
+        "agents": 1,
+    }
