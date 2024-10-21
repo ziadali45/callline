@@ -1,11 +1,8 @@
 """People-desk reports: team capacity, skill depth, and language cover.
 
-Ages are whole days from ``unixepoch`` differences divided by 86400 and
-ratios are integer basis points (multiplication before division), so
-every figure is exact; ``:as_of`` is caller-supplied. An expert holds an
-active skill at level 4 or 5. Language cover reads the comma-separated
-codes on each agent, matched whole so ``en`` never matches inside a
-longer code.
+Ages are whole days from ``unixepoch`` differences; ratios are integer
+basis points. An expert holds an active skill at level 4 or 5, and
+language codes match whole, never inside a longer code.
 """
 
 from callline.reports_engine import report

@@ -1,8 +1,7 @@
-"""People-depth reports: language cover by team and pattern load.
+"""People-depth reports: language by team, pattern load, and tenure.
 
-Pattern duration is wall-clock minutes from the ``HH:MM`` start and end,
-wrapping past midnight when the end is not after the start; net minutes
-deduct the declared break. Ratios are integer basis points.
+Pattern duration wraps past midnight; net minutes deduct the break.
+Ratios are integer basis points.
 """
 
 from callline.reports_engine import report

@@ -1,9 +1,6 @@
 """People-desk actions: stable-code refusals before any write.
 
-Each handler rechecks the records around the one it changes -- team
-capacity and lead cover, skill expiry, future roster load -- and
-refuses with a stable code before writing, so a refusal leaves every
-record exactly as it was. Roles rank agent, qa, senior, team_lead.
+Roles rank agent, qa, senior, team_lead; a refusal writes nothing.
 """
 
 from __future__ import annotations
@@ -25,6 +22,11 @@ def _reason(ctx: ActionContext, code: str) -> str:
 
 def _days(start: object, end: object) -> int:
     return (date.fromisoformat(str(end)) - date.fromisoformat(str(start))).days
+
+
+def _leads(ctx: ActionContext, team_id: object) -> int:
+    sql = "SELECT COUNT(*) FROM team_member WHERE team = ? AND status = 'active' AND role = ?"
+    return ctx.tally(sql, (team_id, "team_lead"))
 
 
 @action(
@@ -66,11 +68,7 @@ def assign_agent_to_team_guard(ctx: ActionContext) -> dict[str, Any]:
         "team_member",
         {"team": team["id"], "agent": agent["id"], "role": role, "joined_on": joined_on},
     )
-    leads = ctx.tally(
-        "SELECT COUNT(*) FROM team_member WHERE team = ? AND status = 'active' "
-        "AND role = 'team_lead'",
-        (team["id"],),
-    )
+    leads = _leads(ctx, team["id"])
     return {
         "member": member["code"],
         "agent": agent["code"],
@@ -114,11 +112,7 @@ def promote_team_member_guard(ctx: ActionContext) -> dict[str, Any]:
         )
         ctx.require(experts > 0, "promotion_needs_expert_skill", "a lead needs an expert skill")
     updated = ctx.update("team_member", member["id"], {"role": new_role})
-    leads = ctx.tally(
-        "SELECT COUNT(*) FROM team_member WHERE team = ? AND status = 'active' "
-        "AND role = 'team_lead'",
-        (team["id"],),
-    )
+    leads = _leads(ctx, team["id"])
     return {
         "member": updated["code"],
         "agent": agent["code"],
@@ -203,10 +197,7 @@ def retire_shift_pattern_guard(ctx: ActionContext) -> dict[str, Any]:
     reason = _reason(ctx, "retirement_reason_short")
     pattern = ctx.record("shift_pattern", ctx.param("pattern"))
     ctx.require_status(
-        pattern,
-        ("draft", "active"),
-        "pattern_already_retired",
-        "pattern is already retired",
+        pattern, ("draft", "active"), "pattern_already_retired", "pattern is already retired"
     )
     future = ctx.tally(
         "SELECT COUNT(*) FROM roster_entry WHERE pattern = ? AND work_date >= ? "
