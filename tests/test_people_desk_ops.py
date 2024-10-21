@@ -1,10 +1,7 @@
 """Exact-figure scenarios for the people-desk reports and actions.
 
-One shared table-driven scenario seeds agents, teams, memberships,
-skills, patterns, and roster entries at 2026-02-15. Reports assert
-whole ordered rows (every column, named in the key string) and alert
-counts; action refusals are table-driven and assert nothing changed.
-Ages are whole days and ratios are integer basis points.
+One table-driven scenario at 2026-02-15; whole ordered rows, alert
+counts, and table-driven refusals that assert nothing changed.
 """
 
 import callline.actions_people_desk
