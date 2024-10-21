@@ -49,6 +49,7 @@ ACTION_NAMES = [
     "promote_team_member_guard",
     "renew_agent_skill_guard",
     "retire_shift_pattern_guard",
+    "disband_team_guard",
 ]
 
 
@@ -222,6 +223,10 @@ def scenario(store, seeder):
 
 def test_people_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "people")
+    assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 5
+    from callline.reports_engine import REPORTS
+
+    assert all("CAST(" not in REPORTS[name].sql.upper() for name in REPORT_NAMES)
     banded = {
         "team_membership_tenure_bands": banded_zero(
             "band members teams agents leads share_bp", ("0-89", "90-364", "365-729", "730+")
@@ -653,3 +658,35 @@ def test_retire_shift_pattern_guard_and_refusals(store, seeder):
         "past_entries": 1,
         "agents": 1,
     }
+
+
+def test_disband_team_guard_and_refusals(store, seeder):
+    seeded = scenario(store, seeder)
+    nia, ola = fresh_agent(store, seeder, "Nia"), fresh_agent(store, seeder, "Ola")
+    epsilon, zeta = fresh_team(store, seeder, "Epsilon"), fresh_team(store, seeder, "Zeta")
+    lead = seeder.seed(
+        "team_member", team=epsilon["id"], agent=nia["id"], role="team_lead", joined_on="2025-06-01"
+    )
+    seeder.seed(
+        "team_member", team=zeta["id"], agent=ola["id"], role="agent", joined_on="2025-06-01"
+    )
+    base = {"team": epsilon["code"], "as_of": AS_OF, "reason": "queue moved to another site"}
+    refusals = [
+        ("disband_reason_short", {**base, "reason": "short"}),
+        ("team_already_disbanded", {**base, "team": seeded["team"]["Delta"]["code"]}),
+        ("disband_blocked_by_future_roster", {**base, "team": seeded["team"]["Alpha"]["code"]}),
+        ("disband_needs_lead", {**base, "team": zeta["code"]}),
+    ]
+    for code, params in refusals:
+        refuse_action(store, code, "disband_team_guard", **params)
+    assert status_of(store, "team", epsilon["code"]) == "active"
+    assert status_of(store, "team", zeta["code"]) == "active"
+    result = act(store, "disband_team_guard", **base)
+    assert result == {
+        "team": epsilon["code"],
+        "status": "disbanded",
+        "members_left": 1,
+        "member_codes": [lead["code"]],
+        "leads_left": 1,
+    }
+    assert status_of(store, "team_member", lead["code"]) == "left"

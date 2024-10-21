@@ -229,3 +229,41 @@ def retire_shift_pattern_guard(ctx: ActionContext) -> dict[str, Any]:
         "past_entries": past,
         "agents": agents,
     }
+
+
+@action(
+    "disband_team_guard",
+    "people",
+    "Disband a team once future roster load clears",
+    ref("team", "team"),
+    text("as_of"),
+    text("reason"),
+)
+def disband_team_guard(ctx: ActionContext) -> dict[str, Any]:
+    reason = _reason(ctx, "disband_reason_short")
+    team = ctx.record("team", ctx.param("team"))
+    ctx.require_status(team, ("forming", "active"), "team_already_disbanded", "team is disbanded")
+    future = ctx.tally(
+        "SELECT COUNT(*) FROM roster_entry r JOIN team_member m ON m.agent = r.agent "
+        "AND m.team = ? AND m.status = 'active' WHERE r.work_date >= ? "
+        "AND r.status IN ('planned','published')",
+        (team["id"], ctx.param("as_of")),
+    )
+    ctx.require(future == 0, "disband_blocked_by_future_roster", "members hold future roster")
+    rows = ctx.store.conn.execute(
+        "SELECT id, code, role FROM team_member WHERE team = ? AND status = 'active' ORDER BY code",
+        (team["id"],),
+    ).fetchall()
+    leads = sum(row["role"] == "team_lead" for row in rows)
+    ctx.require(not rows or leads > 0, "disband_needs_lead", "a staffed team needs a lead to close")
+    codes = [str(row["code"]) for row in rows]
+    for row in rows:
+        ctx.move("team_member", int(row["id"]), "left", reason)
+    done = ctx.move_through("team", team, "active", "disbanded", reason)
+    return {
+        "team": done["code"],
+        "status": done["status"],
+        "members_left": len(codes),
+        "member_codes": codes,
+        "leads_left": leads,
+    }
