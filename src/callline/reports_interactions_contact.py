@@ -50,10 +50,10 @@ report(
     (
         "SELECT a.name AS agent, COALESCE(c.completed_calls, 0) AS completed_calls, "
         "COALESCE(s.linked, 0) AS linked_responses, COALESCE(s.unlinked, 0) AS "
-        "unlinked_responses, COALESCE(s.linked, 0) * 10000 / MAX(COALESCE(c.completed_calls, 0), 1) "
-        "AS response_bp, COALESCE(s.score_total, 0) * 100 / MAX(COALESCE(s.linked, 0) + "
-        "COALESCE(s.unlinked, 0), "
-        "1) AS avg_score_x100, COALESCE(s.promoters, 0) AS promoters, COALESCE(s."
+        "unlinked_responses, COALESCE(s.linked, 0) * 10000 / MAX(COALESCE(c."
+        "completed_calls, 0), 1) AS response_bp, COALESCE(s.score_total, 0) * 100 / "
+        "MAX(COALESCE(s.linked, 0) + COALESCE(s.unlinked, 0), 1) AS avg_score_x100, "
+        "COALESCE(s.promoters, 0) AS promoters, COALESCE(s."
         "detractors, 0) AS detractors FROM agent a LEFT JOIN (SELECT agent, COUNT(*) AS "
         "completed_calls FROM call WHERE status = 'completed' AND agent IS NOT NULL "
         "GROUP BY agent) c ON c.agent = a.id LEFT JOIN (SELECT agent, SUM(call IS NOT "
@@ -63,4 +63,35 @@ report(
         "NULL ORDER BY response_bp, a.name"
     ),
     alert=("detractors", 0),
+)
+
+report(
+    "survey_score_by_queue",
+    "interactions",
+    "Survey score balance by queue of the linked call",
+    (
+        "SELECT q.name AS queue, COUNT(*) AS responses, SUM(s.score) * 100 / COUNT(*) AS "
+        "avg_score_x100, SUM(s.score = 5) AS promoters, SUM(s.score IN (3,4)) AS "
+        "mid_scores, SUM(s.score <= 2) AS detractors, (SUM(s.score = 5) - SUM(s.score "
+        "<= 2)) * 10000 / COUNT(*) AS net_bp, SUM(s.status = 'received') AS unreviewed, "
+        "SUM(s.status = 'reviewed') AS reviewed, SUM(s.status = 'actioned') AS actioned "
+        "FROM survey_response s JOIN call c ON c.id = s.call JOIN queue q ON q.id = "
+        "c.queue GROUP BY q.name ORDER BY net_bp, q.name"
+    ),
+    alert=("unreviewed", 0),
+)
+
+report(
+    "survey_comment_coverage_by_score",
+    "interactions",
+    "Survey comment coverage by score",
+    (
+        "SELECT score, COUNT(*) AS responses, SUM(comment IS NOT NULL AND comment != '') "
+        "AS with_comment, SUM(comment IS NOT NULL AND comment != '') * 10000 / COUNT(*) "
+        "AS comment_bp, SUM(status = 'received') AS unreviewed, SUM(status = 'reviewed') "
+        "AS reviewed, SUM(status = 'actioned') AS actioned, SUM(score <= 2 AND status = "
+        "'received') AS unreviewed_low FROM survey_response GROUP BY score ORDER BY score "
+        "DESC"
+    ),
+    alert=("unreviewed_low", 0),
 )
