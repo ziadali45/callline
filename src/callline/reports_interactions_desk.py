@@ -78,7 +78,7 @@ report(
         "= 'completed' AND c.talk_seconds + c.wrapup_seconds BETWEEN b.lo AND b.hi GROUP "
         "BY b.band, b.lo ORDER BY b.lo"
     ),
-    alert=("calls", 1000000),
+    alert=("share_bp", 5000),
 )
 
 report(
@@ -116,4 +116,72 @@ report(
         "'completed' GROUP BY a.name ORDER BY spread_seconds DESC, a.name"
     ),
     alert=("long_bp", 2500),
+)
+
+report(
+    "call_outcome_mix_by_queue",
+    "interactions",
+    "Call outcome mix by queue",
+    (
+        "SELECT q.name AS queue, COUNT(*) AS offered, SUM(c.status = 'completed') AS "
+        "completed, SUM(c.status = 'abandoned') AS abandoned, SUM(c.status IN ('queued',"
+        "'ringing','answered')) AS in_flight, SUM(c.status = 'completed') * 10000 / "
+        "COUNT(*) AS completed_bp, SUM(c.status = 'abandoned') * 10000 / COUNT(*) AS "
+        "abandon_bp, SUM(c.agent IS NULL) AS unassigned, SUM(c.disposition IS NOT NULL) "
+        "AS dispositioned FROM call c JOIN queue q ON q.id = c.queue GROUP BY q.name "
+        "ORDER BY abandon_bp DESC, q.name"
+    ),
+    alert=("abandon_bp", 1000),
+)
+
+report(
+    "callback_promise_outcomes_by_queue",
+    "interactions",
+    "Callback promise keeping by queue",
+    (
+        "SELECT q.name AS queue, COUNT(*) AS promises, SUM(c.status = 'completed') AS "
+        "completed, SUM(c.status = 'failed') AS failed, SUM(c.status = 'cancelled') AS "
+        "cancelled, SUM(c.status IN ('scheduled','due') AND c.due_at < :as_of) AS "
+        "open_overdue, SUM(c.status IN ('scheduled','due') AND c.due_at >= :as_of) AS "
+        "open_not_due, SUM(c.status = 'completed') * 10000 / MAX(SUM(c.status IN "
+        "('completed','failed')), 1) AS completion_bp, SUM(c.status = 'completed') * "
+        "10000 / MAX(SUM(c.status IN ('completed','failed')) + SUM(c.status IN "
+        "('scheduled','due') AND c.due_at < :as_of), 1) AS kept_bp, SUM(c.attempts) AS "
+        "attempts_total, SUM(c.attempts) * 100 / COUNT(*) AS avg_attempts_x100 FROM "
+        "callback c JOIN queue q ON q.id = c.queue GROUP BY q.name ORDER BY kept_bp, "
+        "q.name"
+    ),
+    alert=("open_overdue", 0),
+)
+
+report(
+    "callback_promise_by_reason",
+    "interactions",
+    "Callback promise keeping by reason",
+    (
+        "SELECT reason, COUNT(*) AS promises, SUM(status = 'completed') AS completed, "
+        "SUM(status = 'failed') AS failed, SUM(status = 'cancelled') AS cancelled, "
+        "SUM(status IN ('scheduled','due') AND due_at < :as_of) AS open_overdue, "
+        "SUM(status = 'completed' AND attempts <= 1) AS first_attempt_completed, "
+        "SUM(status = 'completed') * 10000 / MAX(SUM(status IN ('completed','failed')) + "
+        "SUM(status IN ('scheduled','due') AND due_at < :as_of), 1) AS kept_bp, "
+        "SUM(attempts) * 100 / COUNT(*) AS avg_attempts_x100 FROM callback GROUP BY "
+        "reason ORDER BY kept_bp, reason"
+    ),
+    alert=("open_overdue", 0),
+)
+
+report(
+    "callback_attempt_outcomes",
+    "interactions",
+    "Callback outcomes by attempt count",
+    (
+        "SELECT attempts, COUNT(*) AS callbacks, SUM(status = 'completed') AS completed, "
+        "SUM(status = 'failed') AS failed, SUM(status IN ('scheduled','due')) AS still_"
+        "open, SUM(status = 'cancelled') AS cancelled, SUM(status = 'completed') * "
+        "10000 / MAX(SUM(status IN ('completed','failed')), 1) AS completion_bp, "
+        "SUM(status IN ('scheduled','due') AND due_at < :as_of) AS open_overdue FROM "
+        "callback GROUP BY attempts ORDER BY attempts"
+    ),
+    alert=("open_overdue", 0),
 )
