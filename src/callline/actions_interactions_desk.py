@@ -108,3 +108,88 @@ def acknowledge_escalation_guard(ctx: ActionContext) -> dict[str, Any]:
         "ticket": ticket["code"],
         "acknowledged_by": agent["code"],
     }
+
+
+@action(
+    "resolve_escalation_guard",
+    "interactions",
+    "Resolve an acknowledged escalation on a finished ticket",
+    ref("escalation", "escalation"),
+    text("reason"),
+)
+def resolve_escalation_guard(ctx: ActionContext) -> dict[str, Any]:
+    escalation = ctx.record("escalation", ctx.param("escalation"))
+    reason = _reason(ctx, "escalation_reason_short")
+    ctx.require_status(
+        escalation,
+        ("acknowledged",),
+        "escalation_not_acknowledged",
+        "only an acknowledged escalation resolves",
+    )
+    ctx.require_zero(
+        "SELECT COUNT(*) FROM escalation WHERE ticket = ? AND id != ? "
+        "AND status != 'resolved' AND level > ?",
+        (escalation["ticket"], escalation["id"], escalation["level"]),
+        "escalation_higher_open",
+        "a higher open escalation still covers this ticket",
+    )
+    ticket = ctx.record("ticket", escalation["ticket"])
+    ctx.require(
+        ticket["status"] in ("resolved", "closed"),
+        "escalation_ticket_open",
+        "the ticket behind this escalation is still open",
+    )
+    done = ctx.move("escalation", escalation["id"], "resolved", reason)
+    remaining = ctx.tally(
+        "SELECT COUNT(*) FROM escalation WHERE ticket = ? AND status != 'resolved'",
+        (escalation["ticket"],),
+    )
+    return {
+        "escalation": done["code"],
+        "status": done["status"],
+        "level": done["level"],
+        "ticket": ticket["code"],
+        "remaining_open": remaining,
+    }
+
+
+@action(
+    "close_interaction_guard",
+    "interactions",
+    "Close a resolved digital interaction with no open ticket",
+    ref("interaction", "interaction"),
+    text("reason"),
+)
+def close_interaction_guard(ctx: ActionContext) -> dict[str, Any]:
+    interaction = ctx.record("interaction", ctx.param("interaction"))
+    reason = _reason(ctx, "interaction_reason_short")
+    ctx.require_status(
+        interaction,
+        ("open", "pending"),
+        "interaction_already_finished",
+        "only an open or pending interaction closes here",
+    )
+    ctx.require(
+        int(interaction["resolved"]) == 1,
+        "interaction_not_resolved",
+        "an unresolved interaction cannot be closed",
+    )
+    ctx.require(
+        interaction["first_response_seconds"] is not None,
+        "interaction_unanswered",
+        "an unanswered interaction cannot be closed as resolved",
+    )
+    ctx.require_zero(
+        "SELECT COUNT(*) FROM ticket WHERE queue = ? AND customer_ref = ? "
+        "AND status NOT IN ('resolved','closed')",
+        (interaction["queue"], interaction["customer_ref"]),
+        "interaction_open_ticket",
+        "an open ticket still covers this customer on the queue",
+    )
+    done = ctx.move_through("interaction", interaction, "resolved", "closed", reason)
+    return {
+        "interaction": done["code"],
+        "status": done["status"],
+        "channel": done["channel"],
+        "customer_ref": done["customer_ref"],
+    }
