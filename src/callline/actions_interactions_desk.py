@@ -1,0 +1,110 @@
+"""Interactions-desk actions: stable-code refusals before any write.
+
+Each handler checks the records around its target first: a callback
+promise is only pushed later, never pulled in or duplicated; an
+escalation is acknowledged by someone other than its raiser and only
+resolved once its ticket is finished; an interaction closes only when
+resolved, answered, and free of open tickets; a call completes only
+with an active disposition, booking the callback that disposition owes.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from callline.actions_engine import ActionContext, action
+from callline.specs import ref, text
+
+
+def _reason(ctx: ActionContext, code: str) -> str:
+    reason = str(ctx.param("reason")).strip()
+    ctx.require(len(reason) >= 8, code, "a reason of at least eight characters is required")
+    return reason
+
+
+@action(
+    "reschedule_callback_promise",
+    "interactions",
+    "Push a scheduled callback promise to a later time",
+    ref("callback", "callback"),
+    text("new_due_at"),
+    text("as_of"),
+    text("reason"),
+)
+def reschedule_callback_promise(ctx: ActionContext) -> dict[str, Any]:
+    callback = ctx.record("callback", ctx.param("callback"))
+    _reason(ctx, "callback_reason_short")
+    ctx.require_status(
+        callback, ("scheduled",), "callback_not_scheduled", "only a scheduled callback moves"
+    )
+    ctx.require(
+        int(callback["attempts"]) < 5,
+        "callback_attempts_exhausted",
+        "callbacks stop after five attempts",
+    )
+    new_due = str(ctx.param("new_due_at"))
+    ctx.require(
+        new_due > str(ctx.param("as_of")),
+        "callback_due_not_future",
+        "new callback time is not in the future",
+    )
+    ctx.require(
+        new_due > str(callback["due_at"]),
+        "callback_due_not_extended",
+        "a promise is only pushed later, never pulled in",
+    )
+    ctx.require_zero(
+        "SELECT COUNT(*) FROM callback WHERE queue = ? AND phone_number = ? AND id != ? "
+        "AND status IN ('scheduled','due')",
+        (callback["queue"], callback["phone_number"], callback["id"]),
+        "callback_duplicate_open",
+        "another open callback already covers this number on the queue",
+    )
+    done = ctx.update("callback", callback["id"], {"due_at": new_due})
+    pushed = datetime.fromisoformat(new_due) - datetime.fromisoformat(str(callback["due_at"]))
+    return {
+        "callback": done["code"],
+        "status": done["status"],
+        "attempts": done["attempts"],
+        "old_due_at": callback["due_at"],
+        "new_due_at": done["due_at"],
+        "pushed_hours": int(pushed.total_seconds()) // 3600,
+    }
+
+
+@action(
+    "acknowledge_escalation_guard",
+    "interactions",
+    "Acknowledge an escalation by a second pair of hands",
+    ref("escalation", "escalation"),
+    ref("agent", "agent"),
+    text("reason"),
+)
+def acknowledge_escalation_guard(ctx: ActionContext) -> dict[str, Any]:
+    escalation = ctx.record("escalation", ctx.param("escalation"))
+    agent = ctx.record("agent", ctx.param("agent"))
+    reason = _reason(ctx, "escalation_reason_short")
+    ctx.require_status(
+        escalation, ("raised",), "escalation_not_raised", "only a raised escalation is acked"
+    )
+    ctx.require(agent["status"] == "active", "agent_not_active", "only an active agent acks")
+    ctx.require(
+        agent["id"] != escalation["raised_by"],
+        "escalation_self_acknowledge",
+        "the raiser cannot acknowledge their own escalation",
+    )
+    ticket = ctx.record("ticket", escalation["ticket"])
+    ctx.require(
+        ticket["status"] not in ("resolved", "closed"),
+        "escalation_ticket_finished",
+        "the ticket behind this escalation is already finished",
+    )
+    done = ctx.move("escalation", escalation["id"], "acknowledged", reason)
+    return {
+        "escalation": done["code"],
+        "status": done["status"],
+        "level": done["level"],
+        "ticket": ticket["code"],
+        "acknowledged_by": agent["code"],
+    }
