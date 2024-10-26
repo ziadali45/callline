@@ -95,3 +95,69 @@ report(
     ),
     alert=("unreviewed_low", 0),
 )
+
+report(
+    "escalation_reasons",
+    "interactions",
+    "Escalations by stated reason",
+    (
+        "SELECT reason, COUNT(*) AS escalations, COUNT(*) * 10000 / (SELECT COUNT(*) "
+        "FROM escalation) AS share_bp, SUM(status = 'raised') AS raised, SUM(status = "
+        "'acknowledged') AS acknowledged, SUM(status != 'resolved') AS still_open, "
+        "SUM(status = 'resolved') AS resolved, SUM(level = 3) AS level_3, SUM(level = 3 "
+        "AND status != 'resolved') AS level_3_open, SUM(level) * 100 / COUNT(*) AS "
+        "avg_level_x100, COALESCE(MAX(CASE WHEN status != 'resolved' THEN (unixepoch("
+        ":as_of) - unixepoch(raised_at)) / 3600 END), 0) AS oldest_open_hours FROM "
+        "escalation GROUP BY reason ORDER BY level_3_open DESC, escalations DESC, reason"
+    ),
+    alert=("level_3_open", 0),
+)
+
+report(
+    "escalation_reason_by_level",
+    "interactions",
+    "Escalation reasons split by level",
+    (
+        "SELECT reason, level, COUNT(*) AS escalations, COUNT(*) * 10000 / SUM(COUNT(*)) "
+        "OVER (PARTITION BY reason) AS share_within_reason_bp, SUM(status != 'resolved') "
+        "AS still_open, SUM(status = 'resolved') AS resolved, SUM(status = 'resolved') "
+        "* 10000 / COUNT(*) AS resolved_bp, COUNT(DISTINCT ticket) AS tickets FROM "
+        "escalation GROUP BY reason, level ORDER BY reason, level"
+    ),
+    alert=("still_open", 1),
+)
+
+report(
+    "escalation_repeat_tickets",
+    "interactions",
+    "Tickets escalated more than once",
+    (
+        "SELECT t.code AS ticket, q.name AS queue, t.priority, t.status, COUNT(*) AS "
+        "escalations, MAX(e.level) AS max_level, SUM(e.status != 'resolved') AS "
+        "open_escalations, COUNT(DISTINCT e.reason) AS distinct_reasons, MIN(e.raised_at) "
+        "AS first_raised_at, MAX(e.raised_at) AS last_raised_at, COALESCE(MAX(CASE WHEN "
+        "e.status != 'resolved' THEN (unixepoch(:as_of) - unixepoch(e.raised_at)) / 3600 "
+        "END), 0) AS oldest_open_hours FROM escalation e JOIN ticket t ON t.id = e.ticket "
+        "JOIN queue q ON q.id = t.queue GROUP BY t.id, t.code, q.name, t.priority, "
+        "t.status HAVING COUNT(*) >= 2 ORDER BY open_escalations DESC, escalations DESC, "
+        "t.code"
+    ),
+    alert=("open_escalations", 1),
+)
+
+report(
+    "interaction_backlog_by_channel",
+    "interactions",
+    "Open digital backlog age by channel",
+    (
+        "SELECT channel, COUNT(*) AS backlog, SUM(status = 'open') AS untouched, "
+        "SUM(status = 'pending') AS pending, SUM(first_response_seconds IS NULL) AS "
+        "unanswered, SUM((unixepoch(:as_of) - unixepoch(started_at)) / 3600 >= 24) AS "
+        "stale_24h, MAX((unixepoch(:as_of) - unixepoch(started_at)) / 3600) AS "
+        "oldest_age_hours, SUM((unixepoch(:as_of) - unixepoch(started_at)) / 3600) * 10 "
+        "/ COUNT(*) AS avg_age_hours_x10, SUM(resolved) AS resolved_flag_open FROM "
+        "interaction WHERE status IN ('open','pending') GROUP BY channel ORDER BY "
+        "stale_24h DESC, oldest_age_hours DESC, channel"
+    ),
+    alert=("stale_24h", 0),
+)
