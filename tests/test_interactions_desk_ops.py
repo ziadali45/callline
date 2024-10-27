@@ -324,3 +324,76 @@ def test_handle_time_and_outcome_reports_exact(store, seeder):
         ("Digital", 4, 2, 1, 1, 5000, 2500, 2, 2),
         ("Support", 8, 5, 1, 2, 6250, 1250, 2, 5),
     ]
+
+
+def test_callback_promise_reports_exact(store, seeder):
+    scenario(store, seeder)
+    queues = report_result(store, "callback_promise_outcomes_by_queue", as_of=AS_OF)
+    assert queues["alerts"] == 2
+    keys = "queue promises completed failed cancelled open_overdue open_not_due"
+    assert row_tuples(queues, keys + " completion_bp kept_bp attempts_total avg_attempts_x100") == [
+        ("Support", 5, 1, 2, 0, 1, 1, 3333, 2500, 9, 180),
+        ("Digital", 4, 1, 0, 1, 1, 1, 10000, 5000, 7, 175),
+    ]
+    reasons = report_result(store, "callback_promise_by_reason", as_of=AS_OF)
+    assert reasons["alerts"] == 2
+    keys = "reason promises completed failed cancelled open_overdue first_attempt_completed"
+    assert row_tuples(reasons, keys + " kept_bp avg_attempts_x100") == [
+        ("retention", 1, 0, 0, 1, 0, 0, 0, 0),
+        ("billing", 4, 1, 1, 0, 1, 1, 3333, 100),
+        ("technical", 4, 1, 1, 0, 1, 0, 3333, 300),
+    ]
+    attempts = report_result(store, "callback_attempt_outcomes", as_of=AS_OF)
+    assert attempts["alerts"] == 2
+    keys = "attempts callbacks completed failed still_open cancelled completion_bp open_overdue"
+    assert row_tuples(attempts, keys) == [
+        (0, 3, 0, 0, 2, 1, 0, 0),
+        (1, 2, 1, 0, 1, 0, 10000, 1),
+        (2, 1, 0, 1, 0, 0, 0, 0),
+        (3, 1, 1, 0, 0, 0, 10000, 0),
+        (4, 1, 0, 0, 1, 0, 0, 1),
+        (5, 1, 0, 1, 0, 0, 0, 0),
+    ]
+    agents = report_result(store, "callback_agent_promise_load", as_of=AS_OF)
+    assert agents["alerts"] == 2
+    keys = "agent promises completed failed cancelled open_overdue open_not_due kept_bp"
+    assert row_tuples(agents, keys + " attempts_total") == [
+        ("Omar", 4, 0, 0, 1, 1, 2, 0, 1),
+        ("unassigned", 1, 0, 0, 0, 1, 0, 0, 4),
+        ("Maya", 4, 2, 2, 0, 0, 0, 5000, 11),
+    ]
+
+
+def test_survey_response_reports_exact(store, seeder):
+    scenario(store, seeder)
+    queues = report_result(store, "survey_response_rate_by_queue")
+    assert queues["alerts"] == 1
+    keys = "queue completed_calls responses response_bp without_response avg_score_x100"
+    assert row_tuples(queues, keys + " promoters detractors") == [
+        ("Support", 5, 3, 6000, 2, 366, 1, 1),
+        ("Digital", 2, 2, 10000, 0, 400, 1, 0),
+    ]
+    agents = report_result(store, "survey_response_rate_by_agent")
+    assert agents["alerts"] == 2
+    keys = "agent completed_calls linked_responses unlinked_responses response_bp"
+    assert row_tuples(agents, keys + " avg_score_x100 promoters detractors") == [
+        ("Omar", 4, 2, 1, 5000, 266, 0, 1),
+        ("Maya", 3, 3, 0, 10000, 400, 2, 1),
+    ]
+    scores = report_result(store, "survey_score_by_queue")
+    assert scores["alerts"] == 1
+    keys = "queue responses avg_score_x100 promoters mid_scores detractors net_bp"
+    assert row_tuples(scores, keys + " unreviewed reviewed actioned") == [
+        ("Support", 3, 366, 1, 1, 1, 0, 1, 1, 1),
+        ("Digital", 2, 400, 1, 1, 0, 5000, 0, 1, 1),
+    ]
+    comments = report_result(store, "survey_comment_coverage_by_score")
+    assert comments["alerts"] == 2
+    keys = "score responses with_comment comment_bp unreviewed reviewed actioned unreviewed_low"
+    assert row_tuples(comments, keys) == [
+        (5, 2, 2, 10000, 0, 0, 2, 0),
+        (4, 1, 0, 0, 0, 1, 0, 0),
+        (3, 1, 1, 10000, 0, 1, 0, 0),
+        (2, 1, 1, 10000, 1, 0, 0, 1),
+        (1, 1, 1, 10000, 1, 0, 0, 1),
+    ]
