@@ -1,0 +1,326 @@
+"""Exact-figure scenarios for the interactions-desk reports and actions.
+
+One shared scenario seeds queues, agents, dispositions, calls,
+interactions, callbacks, tickets, escalations, and surveys. Report
+assertions are whole ordered rows (every column named in the key
+string) plus alert counts, hand-computed at ``AS_OF``; ratios are
+integer basis points. Action payloads are exact dicts and refusal
+tables assert the stable code with records unchanged.
+"""
+
+import callline.actions_interactions_desk
+import callline.reports_interactions_contact
+import callline.reports_interactions_desk  # noqa: F401  (registers the desk)
+from harness import (
+    assert_desk_registered,
+    assert_reports_empty_quiet,
+    named_agent,
+    report_result,
+    row_tuples,
+    walk_record,
+)
+
+AS_OF = "2026-02-15T12:00:00+00:00"
+REPORT_NAMES = [
+    "channel_mix_by_queue",
+    "channel_mix_overall",
+    "voice_vs_digital_mix_by_queue",
+    "handle_time_bands",
+    "handle_time_distribution_by_queue",
+    "handle_time_by_agent_spread",
+    "call_outcome_mix_by_queue",
+    "callback_promise_outcomes_by_queue",
+    "callback_promise_by_reason",
+    "callback_attempt_outcomes",
+    "callback_agent_promise_load",
+    "survey_response_rate_by_queue",
+    "survey_response_rate_by_agent",
+    "survey_score_by_queue",
+    "survey_comment_coverage_by_score",
+    "escalation_reasons",
+    "escalation_reason_by_level",
+    "escalation_repeat_tickets",
+    "interaction_backlog_by_channel",
+]
+ACTION_NAMES = [
+    "reschedule_callback_promise",
+    "acknowledge_escalation_guard",
+    "resolve_escalation_guard",
+    "close_interaction_guard",
+    "complete_call_disposition_guard",
+]
+PATHS = {
+    ("call", "ringing"): ("ringing",),
+    ("call", "answered"): ("ringing", "answered"),
+    ("call", "completed"): ("ringing", "answered", "completed"),
+    ("call", "abandoned"): ("abandoned",),
+    ("interaction", "pending"): ("pending",),
+    ("interaction", "resolved"): ("pending", "resolved"),
+    ("interaction", "closed"): ("pending", "resolved", "closed"),
+    ("callback", "due"): ("due",),
+    ("callback", "completed"): ("due", "completed"),
+    ("callback", "failed"): ("due", "failed"),
+    ("callback", "cancelled"): ("cancelled",),
+    ("ticket", "assigned"): ("assigned",),
+    ("ticket", "in_progress"): ("assigned", "in_progress"),
+    ("ticket", "resolved"): ("assigned", "in_progress", "waiting", "resolved"),
+    ("escalation", "acknowledged"): ("acknowledged",),
+    ("escalation", "resolved"): ("acknowledged", "resolved"),
+    ("survey_response", "reviewed"): ("reviewed",),
+    ("survey_response", "actioned"): ("reviewed", "actioned"),
+}
+# queue, agent, status, wait, talk, wrapup, disposition
+CALLS = [
+    ("Support", "Maya", "completed", 20, 180, 60, "Resolved"),
+    ("Support", "Maya", "completed", 45, 600, 120, "Sale"),
+    ("Support", "Omar", "completed", 10, 90, 30, "Callback owed"),
+    ("Support", "Omar", "completed", 90, 1500, 300, "Resolved"),
+    ("Digital", "Maya", "completed", 15, 240, 60, "Resolved"),
+    ("Digital", "Omar", "completed", 5, 60, 60, "Callback owed"),
+    ("Support", None, "abandoned", 120, 0, 0, None),
+    ("Digital", None, "abandoned", 60, 0, 0, None),
+    ("Support", "Maya", "answered", 30, 100, 0, None),
+    ("Digital", None, "ringing", 25, 0, 0, None),
+    ("Support", None, "queued", 0, 0, 0, None),
+    ("Support", "Omar", "completed", 12, 120, 0, "Resolved"),
+]
+# queue, agent, channel, customer, started_at, first_response, resolved, status
+INTERACTIONS = [
+    ("Digital", "Maya", "chat", "cust-a", "2026-02-14T09:00:00+00:00", 30, True, "closed"),
+    ("Digital", "Omar", "chat", "cust-b", "2026-02-14T12:00:00+00:00", 90, False, "pending"),
+    ("Digital", "Maya", "email", "cust-c", "2026-02-13T09:00:00+00:00", 600, True, "resolved"),
+    ("Digital", None, "email", "cust-d", "2026-02-15T06:00:00+00:00", None, False, "open"),
+    ("Support", "Omar", "sms", "cust-e", "2026-02-14T09:00:00+00:00", 45, True, "closed"),
+    ("Support", "Maya", "social", "cust-f", "2026-02-13T12:00:00+00:00", 400, False, "pending"),
+    ("Digital", "Omar", "sms", "cust-g", "2026-02-14T10:00:00+00:00", 20, True, "resolved"),
+    ("Digital", "Maya", "chat", "cust-a", "2026-02-15T11:00:00+00:00", 150, False, "open"),
+]
+# queue, agent, reason, due_at, attempts, status
+CALLBACKS = [
+    ("Support", "Maya", "billing", "2026-02-14T12:00:00+00:00", 1, "completed"),
+    ("Support", "Maya", "billing", "2026-02-13T12:00:00+00:00", 2, "failed"),
+    ("Support", "Omar", "billing", "2026-02-15T06:00:00+00:00", 1, "due"),
+    ("Support", "Omar", "technical", "2026-02-16T12:00:00+00:00", 0, "scheduled"),
+    ("Digital", "Maya", "technical", "2026-02-10T12:00:00+00:00", 3, "completed"),
+    ("Digital", None, "technical", "2026-02-12T12:00:00+00:00", 4, "due"),
+    ("Digital", "Omar", "billing", "2026-02-20T12:00:00+00:00", 0, "scheduled"),
+    ("Support", "Maya", "technical", "2026-02-01T12:00:00+00:00", 5, "failed"),
+    ("Digital", "Omar", "retention", "2026-02-14T12:00:00+00:00", 0, "cancelled"),
+]
+# queue, agent, priority, customer, status
+TICKETS = [
+    ("Support", "Maya", "urgent", "cust-a", "in_progress"),
+    ("Support", "Omar", "high", "cust-b", "assigned"),
+    ("Digital", "Maya", "normal", "cust-c", "resolved"),
+    ("Digital", "Omar", "low", "cust-d", "open"),
+]
+# ticket index, raiser, level, reason, raised_at, status
+ESCALATIONS = [
+    (0, "Maya", 2, "sla_risk", "2026-02-14T12:00:00+00:00", "acknowledged"),
+    (0, "Omar", 3, "sla_risk", "2026-02-15T06:00:00+00:00", "raised"),
+    (1, "Omar", 1, "billing_dispute", "2026-02-10T12:00:00+00:00", "resolved"),
+    (2, "Maya", 2, "billing_dispute", "2026-02-12T12:00:00+00:00", "resolved"),
+    (3, "Omar", 1, "technical_blocker", "2026-02-13T12:00:00+00:00", "raised"),
+    (1, "Maya", 2, "sla_risk", "2026-02-11T12:00:00+00:00", "acknowledged"),
+]
+# call index or None, agent, score, comment or None, status
+SURVEYS = [
+    (0, "Maya", 5, "great", "actioned"),
+    (1, "Maya", 2, "slow", "received"),
+    (2, "Omar", 4, None, "reviewed"),
+    (4, "Maya", 5, "great", "actioned"),
+    (None, "Omar", 1, "rude", "received"),
+    (5, "Omar", 3, "okay", "reviewed"),
+]
+
+
+def put(store, seeder, entity, target, **values):
+    record = seeder.seed(entity, **values)
+    steps = PATHS.get((entity, target), ())
+    return walk_record(store, entity, record, *steps) if steps else record
+
+
+def scenario(store, seeder):
+    queues = {
+        n: seeder.seed("queue", name=n, channel=c)
+        for n, c in [("Support", "voice"), ("Digital", "chat")]
+    }
+    agents = {}
+    for name in ("Maya", "Omar"):
+        agents[name] = walk_record(store, "agent", named_agent(seeder, name), "training", "active")
+    dispositions = {}
+    for name, owed, sale in [
+        ("Resolved", False, False),
+        ("Callback owed", True, False),
+        ("Sale", False, True),
+    ]:
+        dispositions[name] = seeder.seed(
+            "disposition",
+            name=name,
+            category="outcome",
+            requires_callback=owed,
+            counts_as_sale=sale,
+        )
+    calls = []
+    for i, (queue, agent, status, wait, talk, wrap, disp) in enumerate(CALLS):
+        values = {
+            "queue": queues[queue]["id"],
+            "caller_number": f"+100{i}",
+            "started_at": "2026-02-15T09:00:00+00:00",
+            "wait_seconds": wait,
+            "talk_seconds": talk,
+            "wrapup_seconds": wrap,
+        }
+        if agent:
+            values["agent"] = agents[agent]["id"]
+        if disp:
+            values["disposition"] = dispositions[disp]["id"]
+        calls.append(put(store, seeder, "call", status, **values))
+    for queue, agent, channel, customer, started, first, resolved, status in INTERACTIONS:
+        values = {
+            "queue": queues[queue]["id"],
+            "channel": channel,
+            "customer_ref": customer,
+            "started_at": started,
+            "resolved": resolved,
+        }
+        if agent:
+            values["agent"] = agents[agent]["id"]
+        if first is not None:
+            values["first_response_seconds"] = first
+        put(store, seeder, "interaction", status, **values)
+    for i, (queue, agent, reason, due, attempts, status) in enumerate(CALLBACKS):
+        values = {
+            "queue": queues[queue]["id"],
+            "phone_number": f"+200{i}",
+            "due_at": due,
+            "attempts": attempts,
+            "reason": reason,
+        }
+        if agent:
+            values["agent"] = agents[agent]["id"]
+        put(store, seeder, "callback", status, **values)
+    tickets = []
+    for i, (queue, agent, priority, customer, status) in enumerate(TICKETS):
+        tickets.append(
+            put(
+                store,
+                seeder,
+                "ticket",
+                status,
+                queue=queues[queue]["id"],
+                agent=agents[agent]["id"],
+                subject=f"Ticket {i}",
+                priority=priority,
+                opened_at="2026-02-10T09:00:00+00:00",
+                due_at="2026-02-20T09:00:00+00:00",
+                customer_ref=customer,
+            )
+        )
+    for ticket, raiser, level, reason, raised, status in ESCALATIONS:
+        put(
+            store,
+            seeder,
+            "escalation",
+            status,
+            ticket=tickets[ticket]["id"],
+            raised_by=agents[raiser]["id"],
+            level=level,
+            reason=reason,
+            raised_at=raised,
+        )
+    for call, agent, score, comment, status in SURVEYS:
+        values = {
+            "agent": agents[agent]["id"],
+            "score": score,
+            "received_at": "2026-02-15T10:00:00+00:00",
+        }
+        if call is not None:
+            values["call"] = calls[call]["id"]
+        if comment:
+            values["comment"] = comment
+        put(store, seeder, "survey_response", status, **values)
+    return {"ticket_codes": [t["code"] for t in tickets]}
+
+
+def test_interactions_desk_registration_and_empty_quiet(store):
+    assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "interactions")
+    assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 5
+    banded = {
+        "handle_time_bands": (
+            "band calls share_bp talk_seconds wrapup_seconds avg_handle_x100",
+            [
+                ("0-119", 0, 0, 0, 0, 0),
+                ("120-299", 0, 0, 0, 0, 0),
+                ("300-599", 0, 0, 0, 0, 0),
+                ("600-1199", 0, 0, 0, 0, 0),
+                ("1200+", 0, 0, 0, 0, 0),
+            ],
+        )
+    }
+    assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF, banded)
+
+
+def test_channel_mix_reports_exact(store, seeder):
+    scenario(store, seeder)
+    by_queue = report_result(store, "channel_mix_by_queue")
+    assert by_queue["alerts"] == 1
+    keys = "queue channel interactions share_bp resolved_flag still_open unanswered"
+    assert row_tuples(by_queue, keys + " avg_first_response_x100") == [
+        ("Digital", "chat", 3, 5000, 1, 2, 0, 9000),
+        ("Digital", "email", 2, 3333, 1, 1, 1, 60000),
+        ("Digital", "sms", 1, 1666, 1, 0, 0, 2000),
+        ("Support", "sms", 1, 5000, 1, 0, 0, 4500),
+        ("Support", "social", 1, 5000, 0, 1, 0, 40000),
+    ]
+    overall = report_result(store, "channel_mix_overall")
+    assert overall["alerts"] == 1
+    keys = "channel interactions share_bp customers resolved_flag finished still_open"
+    assert row_tuples(overall, keys + " finished_bp unanswered avg_first_response_x100") == [
+        ("chat", 3, 3750, 2, 1, 1, 2, 3333, 0, 9000),
+        ("email", 2, 2500, 2, 1, 1, 1, 5000, 1, 60000),
+        ("sms", 2, 2500, 2, 2, 2, 0, 10000, 0, 3250),
+        ("social", 1, 1250, 1, 0, 0, 1, 0, 0, 40000),
+    ]
+    mix = report_result(store, "voice_vs_digital_mix_by_queue")
+    assert mix["alerts"] == 2
+    keys = "queue voice_calls digital total_contacts voice_bp digital_bp abandoned abandon_bp"
+    assert row_tuples(mix, keys) == [
+        ("Digital", 4, 6, 10, 4000, 6000, 1, 2500),
+        ("Support", 8, 2, 10, 8000, 2000, 1, 1250),
+    ]
+
+
+def test_handle_time_and_outcome_reports_exact(store, seeder):
+    scenario(store, seeder)
+    bands = report_result(store, "handle_time_bands")
+    assert bands["alerts"] == 1
+    keys = "band calls share_bp talk_seconds wrapup_seconds avg_handle_x100"
+    assert row_tuples(bands, keys) == [
+        ("0-119", 0, 0, 0, 0, 0),
+        ("120-299", 4, 5714, 450, 150, 15000),
+        ("300-599", 1, 1428, 240, 60, 30000),
+        ("600-1199", 1, 1428, 600, 120, 72000),
+        ("1200+", 1, 1428, 1500, 300, 180000),
+    ]
+    queues = report_result(store, "handle_time_distribution_by_queue")
+    assert queues["alerts"] == 1
+    keys = "queue calls min_handle max_handle avg_handle_x100 short_calls long_calls long_bp"
+    assert row_tuples(queues, keys + " talk_seconds wrapup_seconds wrapup_share_bp") == [
+        ("Support", 5, 120, 1800, 60000, 2, 2, 4000, 2490, 510, 1700),
+        ("Digital", 2, 120, 300, 21000, 1, 0, 0, 300, 120, 2857),
+    ]
+    agents = report_result(store, "handle_time_by_agent_spread")
+    assert agents["alerts"] == 1
+    keys = "agent calls min_handle max_handle spread_seconds avg_handle_x100 long_calls"
+    assert row_tuples(agents, keys + " long_bp wrapup_share_bp") == [
+        ("Omar", 4, 120, 1800, 1680, 54000, 1, 2500, 1805),
+        ("Maya", 3, 240, 720, 480, 42000, 1, 3333, 1904),
+    ]
+    outcomes = report_result(store, "call_outcome_mix_by_queue")
+    assert outcomes["alerts"] == 2
+    keys = "queue offered completed abandoned in_flight completed_bp abandon_bp"
+    assert row_tuples(outcomes, keys + " unassigned dispositioned") == [
+        ("Digital", 4, 2, 1, 1, 5000, 2500, 2, 2),
+        ("Support", 8, 5, 1, 2, 6250, 1250, 2, 5),
+    ]
