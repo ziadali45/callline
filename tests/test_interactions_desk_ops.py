@@ -397,3 +397,65 @@ def test_survey_response_reports_exact(store, seeder):
         (2, 1, 1, 10000, 1, 0, 0, 1),
         (1, 1, 1, 10000, 1, 0, 0, 1),
     ]
+
+
+def test_escalation_and_backlog_reports_exact(store, seeder):
+    codes = scenario(store, seeder)["ticket_codes"]
+    reasons = report_result(store, "escalation_reasons", as_of=AS_OF)
+    assert reasons["alerts"] == 1
+    keys = "reason escalations share_bp raised acknowledged still_open resolved level_3"
+    assert row_tuples(reasons, keys + " level_3_open avg_level_x100 oldest_open_hours") == [
+        ("sla_risk", 3, 5000, 1, 2, 3, 0, 1, 1, 233, 96),
+        ("billing_dispute", 2, 3333, 0, 0, 0, 2, 0, 0, 150, 0),
+        ("technical_blocker", 1, 1666, 1, 0, 1, 0, 0, 0, 100, 48),
+    ]
+    levels = report_result(store, "escalation_reason_by_level")
+    assert levels["alerts"] == 1
+    keys = "reason level escalations share_within_reason_bp still_open resolved resolved_bp"
+    assert row_tuples(levels, keys + " tickets") == [
+        ("billing_dispute", 1, 1, 5000, 0, 1, 10000, 1),
+        ("billing_dispute", 2, 1, 5000, 0, 1, 10000, 1),
+        ("sla_risk", 2, 2, 6666, 2, 0, 0, 2),
+        ("sla_risk", 3, 1, 3333, 1, 0, 0, 1),
+        ("technical_blocker", 1, 1, 10000, 1, 0, 0, 1),
+    ]
+    repeats = report_result(store, "escalation_repeat_tickets", as_of=AS_OF)
+    assert repeats["alerts"] == 1
+    keys = "ticket queue priority status escalations max_level open_escalations"
+    keys += " distinct_reasons first_raised_at last_raised_at oldest_open_hours"
+    assert row_tuples(repeats, keys) == [
+        (
+            codes[0],
+            "Support",
+            "urgent",
+            "in_progress",
+            2,
+            3,
+            2,
+            1,
+            "2026-02-14T12:00:00+00:00",
+            "2026-02-15T06:00:00+00:00",
+            24,
+        ),
+        (
+            codes[1],
+            "Support",
+            "high",
+            "assigned",
+            2,
+            2,
+            1,
+            2,
+            "2026-02-10T12:00:00+00:00",
+            "2026-02-11T12:00:00+00:00",
+            96,
+        ),
+    ]
+    backlog = report_result(store, "interaction_backlog_by_channel", as_of=AS_OF)
+    assert backlog["alerts"] == 2
+    keys = "channel backlog untouched pending unanswered stale_24h oldest_age_hours"
+    assert row_tuples(backlog, keys + " avg_age_hours_x10 resolved_flag_open") == [
+        ("social", 1, 0, 1, 0, 1, 48, 480, 0),
+        ("chat", 2, 1, 1, 0, 1, 24, 125, 0),
+        ("email", 1, 1, 0, 1, 0, 6, 60, 0),
+    ]
