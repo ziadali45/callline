@@ -193,3 +193,67 @@ def close_interaction_guard(ctx: ActionContext) -> dict[str, Any]:
         "channel": done["channel"],
         "customer_ref": done["customer_ref"],
     }
+
+
+@action(
+    "complete_call_disposition_guard",
+    "interactions",
+    "Complete an answered call under an active disposition",
+    ref("call", "call"),
+    ref("disposition", "disposition"),
+    text("callback_due", required=False),
+    text("reason"),
+)
+def complete_call_disposition_guard(ctx: ActionContext) -> dict[str, Any]:
+    call = ctx.record("call", ctx.param("call"))
+    disposition = ctx.record("disposition", ctx.param("disposition"))
+    reason = _reason(ctx, "disposition_reason_short")
+    ctx.require_status(
+        call, ("answered",), "call_not_answered", "only an answered call completes here"
+    )
+    ctx.require(
+        disposition["status"] == "active",
+        "disposition_retired",
+        "a retired disposition cannot close a call",
+    )
+    ctx.require(int(call["talk_seconds"]) > 0, "call_no_talk", "a completed call needs talk")
+    callback_due = ctx.param("callback_due")
+    if int(disposition["requires_callback"]) == 1:
+        ctx.require(
+            bool(callback_due), "callback_due_missing", "this disposition owes a callback time"
+        )
+        ctx.require(
+            str(callback_due) > str(call["started_at"]),
+            "callback_due_before_call",
+            "the owed callback predates the call itself",
+        )
+        ctx.require_zero(
+            "SELECT COUNT(*) FROM callback WHERE queue = ? AND phone_number = ? "
+            "AND status IN ('scheduled','due')",
+            (call["queue"], call["caller_number"]),
+            "callback_already_open",
+            "an open callback already covers this caller on the queue",
+        )
+    if int(disposition["counts_as_sale"]) == 1:
+        ctx.require(call["agent"] is not None, "sale_agent_missing", "a sale call needs its agent")
+    ctx.update("call", call["id"], {"disposition": disposition["id"]})
+    done = ctx.move("call", call["id"], "completed", reason)
+    callback_code = ""
+    if int(disposition["requires_callback"]) == 1:
+        values: dict[str, Any] = {
+            "queue": call["queue"],
+            "phone_number": call["caller_number"],
+            "due_at": callback_due,
+            "attempts": 0,
+            "reason": f"Callback owed by {done['code']}",
+        }
+        if call["agent"] is not None:
+            values["agent"] = call["agent"]
+        callback_code = str(ctx.create("callback", values)["code"])
+    return {
+        "call": done["code"],
+        "status": done["status"],
+        "disposition": disposition["code"],
+        "handle_seconds": int(done["talk_seconds"]) + int(done["wrapup_seconds"]),
+        "callback": callback_code,
+    }
