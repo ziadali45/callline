@@ -12,11 +12,15 @@ import callline.actions_interactions_desk
 import callline.reports_interactions_contact
 import callline.reports_interactions_desk  # noqa: F401  (registers the desk)
 from harness import (
+    act,
     assert_desk_registered,
     assert_reports_empty_quiet,
+    move_record,
     named_agent,
+    refuse_action,
     report_result,
     row_tuples,
+    status_of,
     walk_record,
 )
 
@@ -459,3 +463,151 @@ def test_escalation_and_backlog_reports_exact(store, seeder):
         ("chat", 2, 1, 1, 0, 1, 24, 125, 0),
         ("email", 1, 1, 0, 1, 0, 6, 60, 0),
     ]
+
+
+def desk_agent(store, seeder, name, *, active=True):
+    agent = named_agent(seeder, name)
+    return walk_record(store, "agent", agent, "training", "active") if active else agent
+
+
+def desk_ticket(store, seeder, queue, agent, status="open", customer="cust-x"):
+    return put(
+        store,
+        seeder,
+        "ticket",
+        status,
+        queue=queue["id"],
+        agent=agent["id"],
+        subject="Desk ticket",
+        priority="high",
+        opened_at="2026-02-10T09:00:00+00:00",
+        due_at="2026-02-20T09:00:00+00:00",
+        customer_ref=customer,
+    )
+
+
+def test_reschedule_callback_promise_exact_and_refusals(store, seeder):
+    queue = seeder.seed("queue", name="Support", channel="voice")
+    base = {
+        "queue": queue["id"],
+        "phone_number": "+300",
+        "due_at": "2026-02-16T12:00:00+00:00",
+        "attempts": 1,
+        "reason": "billing",
+    }
+    callback = seeder.seed("callback", **base)
+    duplicate = seeder.seed("callback", **{**base, "due_at": "2026-02-17T12:00:00+00:00"})
+    due = put(store, seeder, "callback", "due", **{**base, "phone_number": "+301"})
+    spent = seeder.seed("callback", **{**base, "phone_number": "+302", "attempts": 5})
+    good = {
+        "new_due_at": "2026-02-18T12:00:00+00:00",
+        "as_of": AS_OF,
+        "reason": "customer asked later",
+    }
+    refusals = [
+        ("callback_reason_short", {"callback": callback["code"], **good, "reason": "short"}),
+        ("callback_not_scheduled", {"callback": due["code"], **good}),
+        ("callback_attempts_exhausted", {"callback": spent["code"], **good}),
+        ("callback_due_not_future", {"callback": callback["code"], **good, "new_due_at": AS_OF}),
+        (
+            "callback_due_not_extended",
+            {"callback": callback["code"], **good, "new_due_at": "2026-02-16T06:00:00+00:00"},
+        ),
+        ("callback_duplicate_open", {"callback": callback["code"], **good}),
+    ]
+    for code, params in refusals:
+        refuse_action(store, code, "reschedule_callback_promise", **params)
+    assert status_of(store, "callback", callback["code"]) == "scheduled"
+    move_record(store, "callback", duplicate, "cancelled")
+    assert act(store, "reschedule_callback_promise", callback=callback["code"], **good) == {
+        "callback": callback["code"],
+        "status": "scheduled",
+        "attempts": 1,
+        "old_due_at": "2026-02-16T12:00:00+00:00",
+        "new_due_at": "2026-02-18T12:00:00+00:00",
+        "pushed_hours": 48,
+    }
+
+
+def test_acknowledge_escalation_guard_exact_and_refusals(store, seeder):
+    queue = seeder.seed("queue", name="Support", channel="voice")
+    maya, omar = desk_agent(store, seeder, "Maya"), desk_agent(store, seeder, "Omar")
+    priya = desk_agent(store, seeder, "Priya", active=False)
+    ticket = desk_ticket(store, seeder, queue, maya)
+    finished = desk_ticket(store, seeder, queue, maya, "resolved", "cust-y")
+    esc = {
+        "ticket": ticket["id"],
+        "raised_by": maya["id"],
+        "level": 2,
+        "reason": "sla_risk",
+        "raised_at": "2026-02-15T06:00:00+00:00",
+    }
+    escalation = seeder.seed("escalation", **esc)
+    acked = put(store, seeder, "escalation", "acknowledged", **esc)
+    orphan = seeder.seed("escalation", **{**esc, "ticket": finished["id"]})
+    good = {"agent": omar["code"], "reason": "taking ownership now"}
+    refusals = [
+        ("escalation_reason_short", {"escalation": escalation["code"], **good, "reason": "short"}),
+        ("escalation_not_raised", {"escalation": acked["code"], **good}),
+        ("agent_not_active", {"escalation": escalation["code"], **good, "agent": priya["code"]}),
+        (
+            "escalation_self_acknowledge",
+            {"escalation": escalation["code"], **good, "agent": maya["code"]},
+        ),
+        ("escalation_ticket_finished", {"escalation": orphan["code"], **good}),
+    ]
+    for code, params in refusals:
+        refuse_action(store, code, "acknowledge_escalation_guard", **params)
+    assert status_of(store, "escalation", escalation["code"]) == "raised"
+    assert act(store, "acknowledge_escalation_guard", escalation=escalation["code"], **good) == {
+        "escalation": escalation["code"],
+        "status": "acknowledged",
+        "level": 2,
+        "ticket": ticket["code"],
+        "acknowledged_by": omar["code"],
+    }
+
+
+def test_resolve_escalation_guard_exact_and_refusals(store, seeder):
+    queue = seeder.seed("queue", name="Support", channel="voice")
+    maya = desk_agent(store, seeder, "Maya")
+    finished = desk_ticket(store, seeder, queue, maya, "resolved")
+    open_ticket = desk_ticket(store, seeder, queue, maya, "open", "cust-y")
+    esc = {
+        "ticket": finished["id"],
+        "raised_by": maya["id"],
+        "reason": "sla_risk",
+        "raised_at": "2026-02-14T12:00:00+00:00",
+    }
+    escalation = put(store, seeder, "escalation", "acknowledged", level=2, **esc)
+    put(store, seeder, "escalation", "acknowledged", level=1, **esc)
+    raised = seeder.seed("escalation", level=1, **esc)
+    blocked = put(
+        store, seeder, "escalation", "acknowledged", level=1, **{**esc, "ticket": open_ticket["id"]}
+    )
+    higher = seeder.seed("escalation", level=3, **{**esc, "ticket": open_ticket["id"]})
+    good = {"reason": "ticket finished and verified"}
+    refusals = [
+        ("escalation_reason_short", {"escalation": escalation["code"], "reason": "short"}),
+        ("escalation_not_acknowledged", {"escalation": raised["code"], **good}),
+        ("escalation_higher_open", {"escalation": blocked["code"], **good}),
+    ]
+    # The ticket-open case needs the higher escalation gone first.
+    for code, params in refusals:
+        refuse_action(store, code, "resolve_escalation_guard", **params)
+    walk_record(store, "escalation", higher, "acknowledged", "resolved")
+    refuse_action(
+        store,
+        "escalation_ticket_open",
+        "resolve_escalation_guard",
+        escalation=blocked["code"],
+        **good,
+    )
+    assert status_of(store, "escalation", escalation["code"]) == "acknowledged"
+    assert act(store, "resolve_escalation_guard", escalation=escalation["code"], **good) == {
+        "escalation": escalation["code"],
+        "status": "resolved",
+        "level": 2,
+        "ticket": finished["code"],
+        "remaining_open": 2,
+    }
