@@ -611,3 +611,169 @@ def test_resolve_escalation_guard_exact_and_refusals(store, seeder):
         "ticket": finished["code"],
         "remaining_open": 2,
     }
+
+
+def test_close_interaction_guard_exact_and_refusals(store, seeder):
+    queue = seeder.seed("queue", name="Digital", channel="chat")
+    maya = desk_agent(store, seeder, "Maya")
+    ticket = desk_ticket(store, seeder, queue, maya, "open", "cust-a")
+    base = {
+        "queue": queue["id"],
+        "agent": maya["id"],
+        "channel": "chat",
+        "started_at": "2026-02-15T09:00:00+00:00",
+        "first_response_seconds": 30,
+        "resolved": True,
+    }
+    interaction = put(store, seeder, "interaction", "pending", customer_ref="cust-a", **base)
+    closed = put(store, seeder, "interaction", "closed", customer_ref="cust-z", **base)
+    unresolved = put(
+        store,
+        seeder,
+        "interaction",
+        "pending",
+        customer_ref="cust-b",
+        **{**base, "resolved": False},
+    )
+    unanswered = seeder.seed(
+        "interaction",
+        queue=queue["id"],
+        channel="email",
+        customer_ref="cust-c",
+        started_at=base["started_at"],
+        resolved=True,
+    )
+    good = {"reason": "customer confirmed resolved"}
+    refusals = [
+        ("interaction_reason_short", {"interaction": interaction["code"], "reason": "short"}),
+        ("interaction_already_finished", {"interaction": closed["code"], **good}),
+        ("interaction_not_resolved", {"interaction": unresolved["code"], **good}),
+        ("interaction_unanswered", {"interaction": unanswered["code"], **good}),
+        ("interaction_open_ticket", {"interaction": interaction["code"], **good}),
+    ]
+    for code, params in refusals:
+        refuse_action(store, code, "close_interaction_guard", **params)
+    assert status_of(store, "interaction", interaction["code"]) == "pending"
+    walk_record(store, "ticket", ticket, "assigned", "in_progress", "waiting", "resolved")
+    assert act(store, "close_interaction_guard", interaction=interaction["code"], **good) == {
+        "interaction": interaction["code"],
+        "status": "closed",
+        "channel": "chat",
+        "customer_ref": "cust-a",
+    }
+
+
+def test_complete_call_disposition_guard_exact_and_refusals(store, seeder):
+    queue = seeder.seed("queue", name="Support", channel="voice")
+    maya = desk_agent(store, seeder, "Maya")
+    dispositions = {}
+    for name, owed, sale in [
+        ("Resolved", False, False),
+        ("Callback owed", True, False),
+        ("Sale", False, True),
+        ("Old code", False, False),
+    ]:
+        dispositions[name] = seeder.seed(
+            "disposition",
+            name=name,
+            category="outcome",
+            requires_callback=owed,
+            counts_as_sale=sale,
+        )
+    move_record(store, "disposition", dispositions["Old code"], "retired")
+    base = {
+        "queue": queue["id"],
+        "agent": maya["id"],
+        "caller_number": "+400",
+        "started_at": "2026-02-15T09:00:00+00:00",
+        "wait_seconds": 20,
+        "talk_seconds": 180,
+        "wrapup_seconds": 60,
+    }
+    call = put(store, seeder, "call", "answered", **base)
+    queued = seeder.seed("call", **{**base, "caller_number": "+401"})
+    silent = put(
+        store, seeder, "call", "answered", **{**base, "caller_number": "+402", "talk_seconds": 0}
+    )
+    agentless = put(
+        store,
+        seeder,
+        "call",
+        "answered",
+        queue=queue["id"],
+        caller_number="+403",
+        started_at=base["started_at"],
+        wait_seconds=5,
+        talk_seconds=90,
+        wrapup_seconds=10,
+    )
+    blocker = seeder.seed(
+        "callback",
+        queue=queue["id"],
+        phone_number="+400",
+        due_at="2026-02-16T09:00:00+00:00",
+        attempts=0,
+        reason="billing",
+    )
+    owed = dispositions["Callback owed"]["code"]
+    good = {"disposition": dispositions["Resolved"]["code"], "reason": "wrapped up cleanly"}
+    refusals = [
+        ("disposition_reason_short", {"call": call["code"], **good, "reason": "short"}),
+        ("call_not_answered", {"call": queued["code"], **good}),
+        (
+            "disposition_retired",
+            {"call": call["code"], **good, "disposition": dispositions["Old code"]["code"]},
+        ),
+        ("call_no_talk", {"call": silent["code"], **good}),
+        ("callback_due_missing", {"call": call["code"], **good, "disposition": owed}),
+        (
+            "callback_due_before_call",
+            {
+                "call": call["code"],
+                **good,
+                "disposition": owed,
+                "callback_due": "2026-02-15T08:00:00+00:00",
+            },
+        ),
+        (
+            "callback_already_open",
+            {
+                "call": call["code"],
+                **good,
+                "disposition": owed,
+                "callback_due": "2026-02-16T09:00:00+00:00",
+            },
+        ),
+        (
+            "sale_agent_missing",
+            {"call": agentless["code"], **good, "disposition": dispositions["Sale"]["code"]},
+        ),
+    ]
+    for code, params in refusals:
+        refuse_action(store, code, "complete_call_disposition_guard", **params)
+    assert status_of(store, "call", call["code"]) == "answered"
+    move_record(store, "callback", blocker, "cancelled")
+    result = act(
+        store,
+        "complete_call_disposition_guard",
+        call=call["code"],
+        disposition=owed,
+        callback_due="2026-02-16T09:00:00+00:00",
+        reason="callback promised",
+    )
+    callback_code = result.pop("callback")
+    assert result == {
+        "call": call["code"],
+        "status": "completed",
+        "disposition": owed,
+        "handle_seconds": 240,
+    }
+    assert status_of(store, "callback", callback_code) == "scheduled"
+    plain = put(store, seeder, "call", "answered", **{**base, "caller_number": "+404"})
+    assert act(store, "complete_call_disposition_guard", call=plain["code"], **good) == {
+        "call": plain["code"],
+        "status": "completed",
+        "disposition": dispositions["Resolved"]["code"],
+        "handle_seconds": 240,
+        "callback": "",
+    }
