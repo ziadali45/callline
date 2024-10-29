@@ -1,10 +1,7 @@
 """Interactions contact reports: survey response and escalation reasons.
 
-Response rate is linked survey responses over completed calls, so an
-unlinked response never inflates it; unlinked responses are counted
-apart. Escalation reasons group the free-text reason exactly as raised.
-Ratios are integer basis points and ages are ``unixepoch`` differences
-against the bound ``:as_of``.
+Response rate is linked responses over completed calls (unlinked apart);
+escalation reasons group the free-text reason as raised, in basis points.
 """
 
 from callline.reports_engine import report

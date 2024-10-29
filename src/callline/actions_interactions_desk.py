@@ -1,11 +1,10 @@
 """Interactions-desk actions: stable-code refusals before any write.
 
-Each handler checks the records around its target first: a callback
-promise is only pushed later, never pulled in or duplicated; an
-escalation is acknowledged by someone other than its raiser and only
-resolved once its ticket is finished; an interaction closes only when
-resolved, answered, and free of open tickets; a call completes only
-with an active disposition, booking the callback that disposition owes.
+A callback promise is only pushed later, never pulled in or duplicated;
+an escalation is acked by someone other than its raiser and resolved
+only once its ticket finished; an interaction closes only when resolved,
+answered, and free of open tickets; a call completes under an active
+disposition, booking the callback it owes.
 """
 
 from __future__ import annotations

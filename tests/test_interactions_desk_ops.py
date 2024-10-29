@@ -1,11 +1,8 @@
 """Exact-figure scenarios for the interactions-desk reports and actions.
 
-One shared scenario seeds queues, agents, dispositions, calls,
-interactions, callbacks, tickets, escalations, and surveys. Report
-assertions are whole ordered rows (every column named in the key
-string) plus alert counts, hand-computed at ``AS_OF``; ratios are
-integer basis points. Action payloads are exact dicts and refusal
-tables assert the stable code with records unchanged.
+One shared scenario seeds every interactions entity; report assertions
+are whole ordered rows plus alert counts, hand-computed at ``AS_OF``
+(integer basis points); action payloads are exact, refusals unchanged.
 """
 
 import callline.actions_interactions_desk
@@ -53,25 +50,18 @@ ACTION_NAMES = [
     "close_interaction_guard",
     "complete_call_disposition_guard",
 ]
+_STEPS = {
+    "call": "ringing ringing,answered ringing,answered,completed abandoned",
+    "interaction": "pending pending,resolved pending,resolved,closed",
+    "callback": "due due,completed due,failed cancelled",
+    "ticket": "assigned assigned,in_progress assigned,in_progress,waiting,resolved",
+    "escalation": "acknowledged acknowledged,resolved",
+    "survey_response": "reviewed reviewed,actioned",
+}
 PATHS = {
-    ("call", "ringing"): ("ringing",),
-    ("call", "answered"): ("ringing", "answered"),
-    ("call", "completed"): ("ringing", "answered", "completed"),
-    ("call", "abandoned"): ("abandoned",),
-    ("interaction", "pending"): ("pending",),
-    ("interaction", "resolved"): ("pending", "resolved"),
-    ("interaction", "closed"): ("pending", "resolved", "closed"),
-    ("callback", "due"): ("due",),
-    ("callback", "completed"): ("due", "completed"),
-    ("callback", "failed"): ("due", "failed"),
-    ("callback", "cancelled"): ("cancelled",),
-    ("ticket", "assigned"): ("assigned",),
-    ("ticket", "in_progress"): ("assigned", "in_progress"),
-    ("ticket", "resolved"): ("assigned", "in_progress", "waiting", "resolved"),
-    ("escalation", "acknowledged"): ("acknowledged",),
-    ("escalation", "resolved"): ("acknowledged", "resolved"),
-    ("survey_response", "reviewed"): ("reviewed",),
-    ("survey_response", "actioned"): ("reviewed", "actioned"),
+    (entity, steps.split(",")[-1]): tuple(steps.split(","))
+    for entity, spec in _STEPS.items()
+    for steps in spec.split()
 }
 # queue, agent, status, wait, talk, wrapup, disposition
 CALLS = [
@@ -111,14 +101,12 @@ CALLBACKS = [
     ("Support", "Maya", "technical", "2026-02-01T12:00:00+00:00", 5, "failed"),
     ("Digital", "Omar", "retention", "2026-02-14T12:00:00+00:00", 0, "cancelled"),
 ]
-# queue, agent, priority, customer, status
 TICKETS = [
     ("Support", "Maya", "urgent", "cust-a", "in_progress"),
     ("Support", "Omar", "high", "cust-b", "assigned"),
     ("Digital", "Maya", "normal", "cust-c", "resolved"),
     ("Digital", "Omar", "low", "cust-d", "open"),
 ]
-# ticket index, raiser, level, reason, raised_at, status
 ESCALATIONS = [
     (0, "Maya", 2, "sla_risk", "2026-02-14T12:00:00+00:00", "acknowledged"),
     (0, "Omar", 3, "sla_risk", "2026-02-15T06:00:00+00:00", "raised"),
@@ -127,7 +115,6 @@ ESCALATIONS = [
     (3, "Omar", 1, "technical_blocker", "2026-02-13T12:00:00+00:00", "raised"),
     (1, "Maya", 2, "sla_risk", "2026-02-11T12:00:00+00:00", "acknowledged"),
 ]
-# call index or None, agent, score, comment or None, status
 SURVEYS = [
     (0, "Maya", 5, "great", "actioned"),
     (1, "Maya", 2, "slow", "received"),
@@ -139,9 +126,26 @@ SURVEYS = [
 
 
 def put(store, seeder, entity, target, **values):
-    record = seeder.seed(entity, **values)
-    steps = PATHS.get((entity, target), ())
+    record, steps = seeder.seed(entity, **values), PATHS.get((entity, target), ())
     return walk_record(store, entity, record, *steps) if steps else record
+
+
+def opt(values, **items):
+    return {**values, **{k: v for k, v in items.items() if v is not None}}
+
+
+def seed_dispositions(seeder, *extra):
+    rows = [("Resolved", False, False), ("Callback owed", True, False), ("Sale", False, True)]
+    return {
+        name: seeder.seed(
+            "disposition",
+            name=name,
+            category="outcome",
+            requires_callback=owed,
+            counts_as_sale=sale,
+        )
+        for name, owed, sale in rows + list(extra)
+    }
 
 
 def scenario(store, seeder):
@@ -149,22 +153,11 @@ def scenario(store, seeder):
         n: seeder.seed("queue", name=n, channel=c)
         for n, c in [("Support", "voice"), ("Digital", "chat")]
     }
-    agents = {}
-    for name in ("Maya", "Omar"):
-        agents[name] = walk_record(store, "agent", named_agent(seeder, name), "training", "active")
-    dispositions = {}
-    for name, owed, sale in [
-        ("Resolved", False, False),
-        ("Callback owed", True, False),
-        ("Sale", False, True),
-    ]:
-        dispositions[name] = seeder.seed(
-            "disposition",
-            name=name,
-            category="outcome",
-            requires_callback=owed,
-            counts_as_sale=sale,
-        )
+    agents = {
+        n: walk_record(store, "agent", named_agent(seeder, n), "training", "active")
+        for n in ("Maya", "Omar")
+    }
+    dispositions = seed_dispositions(seeder)
     calls = []
     for i, (queue, agent, status, wait, talk, wrap, disp) in enumerate(CALLS):
         values = {
@@ -175,10 +168,11 @@ def scenario(store, seeder):
             "talk_seconds": talk,
             "wrapup_seconds": wrap,
         }
-        if agent:
-            values["agent"] = agents[agent]["id"]
-        if disp:
-            values["disposition"] = dispositions[disp]["id"]
+        values = opt(
+            values,
+            agent=agents[agent]["id"] if agent else None,
+            disposition=dispositions[disp]["id"] if disp else None,
+        )
         calls.append(put(store, seeder, "call", status, **values))
     for queue, agent, channel, customer, started, first, resolved, status in INTERACTIONS:
         values = {
@@ -188,10 +182,9 @@ def scenario(store, seeder):
             "started_at": started,
             "resolved": resolved,
         }
-        if agent:
-            values["agent"] = agents[agent]["id"]
-        if first is not None:
-            values["first_response_seconds"] = first
+        values = opt(
+            values, agent=agents[agent]["id"] if agent else None, first_response_seconds=first
+        )
         put(store, seeder, "interaction", status, **values)
     for i, (queue, agent, reason, due, attempts, status) in enumerate(CALLBACKS):
         values = {
@@ -201,26 +194,24 @@ def scenario(store, seeder):
             "attempts": attempts,
             "reason": reason,
         }
-        if agent:
-            values["agent"] = agents[agent]["id"]
+        values = opt(values, agent=agents[agent]["id"] if agent else None)
         put(store, seeder, "callback", status, **values)
-    tickets = []
-    for i, (queue, agent, priority, customer, status) in enumerate(TICKETS):
-        tickets.append(
-            put(
-                store,
-                seeder,
-                "ticket",
-                status,
-                queue=queues[queue]["id"],
-                agent=agents[agent]["id"],
-                subject=f"Ticket {i}",
-                priority=priority,
-                opened_at="2026-02-10T09:00:00+00:00",
-                due_at="2026-02-20T09:00:00+00:00",
-                customer_ref=customer,
-            )
+    tickets = [
+        put(
+            store,
+            seeder,
+            "ticket",
+            status,
+            queue=queues[queue]["id"],
+            agent=agents[agent]["id"],
+            subject=f"Ticket {i}",
+            priority=priority,
+            opened_at="2026-02-10T09:00:00+00:00",
+            due_at="2026-02-20T09:00:00+00:00",
+            customer_ref=customer,
         )
+        for i, (queue, agent, priority, customer, status) in enumerate(TICKETS)
+    ]
     for ticket, raiser, level, reason, raised, status in ESCALATIONS:
         put(
             store,
@@ -239,10 +230,7 @@ def scenario(store, seeder):
             "score": score,
             "received_at": "2026-02-15T10:00:00+00:00",
         }
-        if call is not None:
-            values["call"] = calls[call]["id"]
-        if comment:
-            values["comment"] = comment
+        values = opt(values, call=calls[call]["id"] if call is not None else None, comment=comment)
         put(store, seeder, "survey_response", status, **values)
     return {"ticket_codes": [t["code"] for t in tickets]}
 
@@ -253,13 +241,7 @@ def test_interactions_desk_registration_and_empty_quiet(store):
     banded = {
         "handle_time_bands": (
             "band calls share_bp talk_seconds wrapup_seconds avg_handle_x100",
-            [
-                ("0-119", 0, 0, 0, 0, 0),
-                ("120-299", 0, 0, 0, 0, 0),
-                ("300-599", 0, 0, 0, 0, 0),
-                ("600-1199", 0, 0, 0, 0, 0),
-                ("1200+", 0, 0, 0, 0, 0),
-            ],
+            [(b, 0, 0, 0, 0, 0) for b in ("0-119", "120-299", "300-599", "600-1199", "1200+")],
         )
     }
     assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF, banded)
@@ -426,8 +408,9 @@ def test_escalation_and_backlog_reports_exact(store, seeder):
     repeats = report_result(store, "escalation_repeat_tickets", as_of=AS_OF)
     assert repeats["alerts"] == 1
     keys = "ticket queue priority status escalations max_level open_escalations"
-    keys += " distinct_reasons first_raised_at last_raised_at oldest_open_hours"
-    assert row_tuples(repeats, keys) == [
+    assert row_tuples(
+        repeats, keys + " distinct_reasons first_raised_at last_raised_at oldest_open_hours"
+    ) == [
         (
             codes[0],
             "Support",
@@ -465,25 +448,27 @@ def test_escalation_and_backlog_reports_exact(store, seeder):
     ]
 
 
+def refuse_table(store, action, table):
+    for code, params in table:
+        refuse_action(store, code, action, **params)
+
+
 def desk_agent(store, seeder, name, *, active=True):
     agent = named_agent(seeder, name)
     return walk_record(store, "agent", agent, "training", "active") if active else agent
 
 
 def desk_ticket(store, seeder, queue, agent, status="open", customer="cust-x"):
-    return put(
-        store,
-        seeder,
-        "ticket",
-        status,
-        queue=queue["id"],
-        agent=agent["id"],
-        subject="Desk ticket",
-        priority="high",
-        opened_at="2026-02-10T09:00:00+00:00",
-        due_at="2026-02-20T09:00:00+00:00",
-        customer_ref=customer,
-    )
+    values = {
+        "queue": queue["id"],
+        "agent": agent["id"],
+        "subject": "Desk ticket",
+        "priority": "high",
+        "opened_at": "2026-02-10T09:00:00+00:00",
+        "due_at": "2026-02-20T09:00:00+00:00",
+        "customer_ref": customer,
+    }
+    return put(store, seeder, "ticket", status, **values)
 
 
 def test_reschedule_callback_promise_exact_and_refusals(store, seeder):
@@ -515,8 +500,7 @@ def test_reschedule_callback_promise_exact_and_refusals(store, seeder):
         ),
         ("callback_duplicate_open", {"callback": callback["code"], **good}),
     ]
-    for code, params in refusals:
-        refuse_action(store, code, "reschedule_callback_promise", **params)
+    refuse_table(store, "reschedule_callback_promise", refusals)
     assert status_of(store, "callback", callback["code"]) == "scheduled"
     move_record(store, "callback", duplicate, "cancelled")
     assert act(store, "reschedule_callback_promise", callback=callback["code"], **good) == {
@@ -556,8 +540,7 @@ def test_acknowledge_escalation_guard_exact_and_refusals(store, seeder):
         ),
         ("escalation_ticket_finished", {"escalation": orphan["code"], **good}),
     ]
-    for code, params in refusals:
-        refuse_action(store, code, "acknowledge_escalation_guard", **params)
+    refuse_table(store, "acknowledge_escalation_guard", refusals)
     assert status_of(store, "escalation", escalation["code"]) == "raised"
     assert act(store, "acknowledge_escalation_guard", escalation=escalation["code"], **good) == {
         "escalation": escalation["code"],
@@ -593,8 +576,7 @@ def test_resolve_escalation_guard_exact_and_refusals(store, seeder):
         ("escalation_higher_open", {"escalation": blocked["code"], **good}),
     ]
     # The ticket-open case needs the higher escalation gone first.
-    for code, params in refusals:
-        refuse_action(store, code, "resolve_escalation_guard", **params)
+    refuse_table(store, "resolve_escalation_guard", refusals)
     walk_record(store, "escalation", higher, "acknowledged", "resolved")
     refuse_action(
         store,
@@ -651,8 +633,7 @@ def test_close_interaction_guard_exact_and_refusals(store, seeder):
         ("interaction_unanswered", {"interaction": unanswered["code"], **good}),
         ("interaction_open_ticket", {"interaction": interaction["code"], **good}),
     ]
-    for code, params in refusals:
-        refuse_action(store, code, "close_interaction_guard", **params)
+    refuse_table(store, "close_interaction_guard", refusals)
     assert status_of(store, "interaction", interaction["code"]) == "pending"
     walk_record(store, "ticket", ticket, "assigned", "in_progress", "waiting", "resolved")
     assert act(store, "close_interaction_guard", interaction=interaction["code"], **good) == {
@@ -666,20 +647,7 @@ def test_close_interaction_guard_exact_and_refusals(store, seeder):
 def test_complete_call_disposition_guard_exact_and_refusals(store, seeder):
     queue = seeder.seed("queue", name="Support", channel="voice")
     maya = desk_agent(store, seeder, "Maya")
-    dispositions = {}
-    for name, owed, sale in [
-        ("Resolved", False, False),
-        ("Callback owed", True, False),
-        ("Sale", False, True),
-        ("Old code", False, False),
-    ]:
-        dispositions[name] = seeder.seed(
-            "disposition",
-            name=name,
-            category="outcome",
-            requires_callback=owed,
-            counts_as_sale=sale,
-        )
+    dispositions = seed_dispositions(seeder, ("Old code", False, False))
     move_record(store, "disposition", dispositions["Old code"], "retired")
     base = {
         "queue": queue["id"],
@@ -749,8 +717,7 @@ def test_complete_call_disposition_guard_exact_and_refusals(store, seeder):
             {"call": agentless["code"], **good, "disposition": dispositions["Sale"]["code"]},
         ),
     ]
-    for code, params in refusals:
-        refuse_action(store, code, "complete_call_disposition_guard", **params)
+    refuse_table(store, "complete_call_disposition_guard", refusals)
     assert status_of(store, "call", call["code"]) == "answered"
     move_record(store, "callback", blocker, "cancelled")
     result = act(
