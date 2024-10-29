@@ -58,6 +58,32 @@ BANDED_EMPTY.update(
             ("0-7", "8-30", "31-60", "61+"),
             "band orders amount_cents overdue_expected draft approved received share_bp",
         ),
+        "agent_skill_breadth_bands": _banded(
+            ("0", "1", "2", "3+"), "band agents expert_agents share_bp"
+        ),
+        "agent_tenure_bands": _banded(
+            ("0-89", "90-364", "365-729", "730+"),
+            "band agents active training on_leave share_bp avg_days_x10",
+        ),
+        "handle_time_bands": _banded(
+            ("0-119", "120-299", "300-599", "600-1199", "1200+"),
+            "band calls share_bp talk_seconds wrapup_seconds avg_handle_x100",
+        ),
+        "language_coverage_by_language": _banded(
+            ("ar", "de", "en", "es", "fr"),
+            "language speakers share_bp teams_covered expert_speakers on_leave_speakers uncovered_teams",
+        ),
+        "roster_load_by_weekday": _banded(
+            ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"),
+            "weekday entries agents patterns planned published worked absent cancelled absent_bp share_bp",
+        ),
+        "staffing_plan_horizon_bands": _banded(
+            ("past", "0-7", "8-30", "31+"),
+            "band plans approved draft required_agents planned_agents effective_agents share_bp stale_approved",
+        ),
+        "team_membership_tenure_bands": _banded(
+            ("0-89", "90-364", "365-729", "730+"), "band members teams agents leads share_bp"
+        ),
     }
 )
 
