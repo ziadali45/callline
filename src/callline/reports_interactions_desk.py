@@ -1,11 +1,8 @@
 """Interactions-desk reports: channel mix, handle time, callback promises.
 
-Ratios are integer basis points (multiplication before division) and
-averages are scaled by 100, so every figure is exact; ages use
-``unixepoch`` differences against the bound ``:as_of``, never the wall
-clock. Handle time is talk plus wrapup on completed calls. A callback
-promise counts as kept only once completed; failed and overdue-open
-promises count against it, cancelled ones do not.
+Ratios are integer basis points, averages scaled by 100, ages are
+``unixepoch`` differences against bound ``:as_of``. Handle time is talk
+plus wrapup on completed calls; a promise counts kept only once completed.
 """
 
 from callline.reports_engine import report
