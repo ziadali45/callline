@@ -80,3 +80,39 @@ report(
     ),
     alert=("seat_share_bp", 3000),
 )
+
+report(
+    "contract_term_bands",
+    "clients",
+    "Live contracts by committed term length band",
+    (
+        "WITH bands(band, lo, hi) AS (VALUES ('0-90', 0, 90), ('91-180', 91, 180), "
+        "('181-365', 181, 365), ('366+', 366, 100000)) SELECT b.band AS band, "
+        "COUNT(k.id) AS contracts, COALESCE(SUM(k.status IN ('active','expiring')), 0) AS "
+        "live_contracts, COALESCE(SUM(k.seat_commitment), 0) AS seats, "
+        "COALESCE(SUM(k.service_hours), 0) AS service_hours, COUNT(k.id) * 10000 / "
+        "MAX((SELECT COUNT(*) FROM contract WHERE status IN ('active','expiring')), 1) AS "
+        "share_bp FROM bands b LEFT JOIN contract k ON k.status IN ('active','expiring') "
+        "AND (unixepoch(k.ends_on) - unixepoch(k.starts_on)) / 86400 BETWEEN b.lo AND b.hi "
+        "GROUP BY b.band, b.lo ORDER BY b.lo"
+    ),
+    alert=("contracts", 2),
+)
+
+report(
+    "contract_elapsed_bands",
+    "clients",
+    "Live contracts by elapsed share of term band",
+    (
+        "WITH bands(band, lo, hi) AS (VALUES ('not_started', -100000, -1), ('0-25', 0, 25), "
+        "('26-50', 26, 50), ('51-75', 51, 75), ('76-100', 76, 100), "
+        "('past_end', 101, 100000)) SELECT b.band AS band, COUNT(k.id) AS contracts, "
+        "COALESCE(SUM(k.seat_commitment), 0) AS seats, COALESCE(SUM(k.service_hours), 0) AS "
+        "service_hours, COUNT(k.id) * 10000 / MAX((SELECT COUNT(*) FROM contract WHERE status "
+        "IN ('active','expiring')), 1) AS share_bp FROM bands b LEFT JOIN contract k ON "
+        "k.status IN ('active','expiring') AND (unixepoch(:as_of) - unixepoch(k.starts_on)) "
+        "* 100 / MAX((unixepoch(k.ends_on) - unixepoch(k.starts_on)) / 86400, 1) / 86400 "
+        "BETWEEN b.lo AND b.hi GROUP BY b.band, b.lo ORDER BY b.lo"
+    ),
+    alert=("contracts", 2),
+)
