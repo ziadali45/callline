@@ -1,0 +1,319 @@
+"""Exact-figure scenarios for the clients-desk reports and actions.
+
+One shared account book seeds eight clients with contracts, rate cards,
+invoices, lines, and credit notes; every report assertion is the whole
+ordered row list hand-computed from that book at 2026-06-01. Ratios are
+integer basis points, commitments are seats and service hours, and no
+figure is a money ageing figure. Action payloads are exact dicts and
+refusals assert their stable code with the named tables unchanged.
+"""
+
+from callline import reports_clients_desk
+from callline.reports_engine import REPORTS
+from harness import (
+    assert_desk_registered,
+    assert_reports_empty_quiet,
+    expect_rows,
+    report_result,
+    walk_record,
+)
+
+REGISTERED = (reports_clients_desk,)
+AS_OF = "2026-06-01"
+REPORT_NAMES = (
+    "client_portfolio_by_manager",
+    "client_health_flags",
+    "client_seat_concentration",
+)
+ACTION_NAMES = ()
+PATHS = {
+    ("client", "active"): ("active",),
+    ("client", "suspended"): ("active", "suspended"),
+    ("client", "churned"): ("churned",),
+    ("contract", "active"): ("active",),
+    ("contract", "expiring"): ("active", "expiring"),
+    ("contract", "ended"): ("active", "expiring", "ended"),
+    ("rate_card", "active"): ("active",),
+    ("rate_card", "superseded"): ("active", "superseded"),
+    ("client_invoice", "issued"): ("issued",),
+    ("client_invoice", "overdue"): ("issued", "overdue"),
+    ("client_invoice", "paid"): ("issued", "paid"),
+    ("client_invoice", "void"): ("void",),
+    ("credit_note", "issued"): ("issued",),
+    ("credit_note", "applied"): ("issued", "applied"),
+    ("credit_note", "void"): ("void",),
+    ("invoice_line", "void"): ("void",),
+}
+# name, industry, country, manager, status
+CLIENTS = [
+    ("Alpha Retail", "retail", "EG", "Maya", "active"),
+    ("Beta Travel", "travel", "EG", "Maya", "active"),
+    ("Gamma Health", "health", "SA", "Omar", "suspended"),
+    ("Delta Energy", "energy", "EG", None, "prospect"),
+    ("Epsilon Media", "media", "AE", "Omar", "churned"),
+    ("Zeta Logistics", "logistics", "EG", None, "active"),
+    ("Eta Foods", "foods", "SA", "Maya", "prospect"),
+    ("Theta Bank", "finance", "EG", "Omar", "active"),
+]
+# contract, client index, starts, ends, seats, hours, status
+CONTRACTS = [
+    ("Alpha core", 0, "2025-07-01", "2026-12-31", 40, 180, "active"),
+    ("Alpha flex", 0, "2026-01-01", "2026-06-20", 10, 30, "expiring"),
+    ("Beta main", 1, "2026-01-01", "2027-03-31", 20, 100, "active"),
+    ("Beta seasonal", 1, "2025-01-01", "2025-12-31", 5, 20, "ended"),
+    ("Gamma care", 2, "2026-02-01", "2026-08-31", 15, 90, "active"),
+    ("Delta pilot", 3, "2026-07-01", "2026-09-30", 8, 40, "draft"),
+    ("Epsilon old", 4, "2024-01-01", "2025-06-30", 12, 60, "ended"),
+    ("Zeta freight", 5, "2026-03-01", "2026-05-31", 25, 150, "active"),
+    ("Zeta expansion", 5, "2026-06-15", "2027-06-14", 30, 150, "draft"),
+    ("Theta core", 7, "2025-10-01", "2026-09-30", 35, 140, "active"),
+    ("Theta pilot", 7, "2026-05-01", "2026-07-31", 5, 10, "draft"),
+    ("Eta trial", 6, "2026-08-01", "2026-10-31", 6, 24, "draft"),
+]
+# card, contract index, effective, uplift, status
+CARDS = [
+    ("Alpha base", 0, "2025-07-01", 50, "active"),
+    ("Alpha peak", 0, "2026-03-01", 60, "active"),
+    ("Alpha old", 0, "2025-09-01", 40, "superseded"),
+    ("Alpha legacy", 0, "2025-08-01", 35, "superseded"),
+    ("Flex draft", 1, "2026-05-01", 45, "draft"),
+    ("Beta base", 2, "2026-01-01", 20, "active"),
+    ("Beta next", 2, "2026-09-01", 25, "draft"),
+    ("Gamma draft", 4, "2026-02-01", 30, "draft"),
+    ("Zeta base", 7, "2026-03-01", 30, "active"),
+    ("Zeta old", 7, "2026-04-01", 28, "superseded"),
+    ("Theta base", 9, "2025-10-01", 25, "active"),
+    ("Theta old", 9, "2026-01-01", 22, "superseded"),
+    ("Delta draft", 5, "2026-07-01", 15, "draft"),
+    ("Epsilon old", 6, "2024-06-01", 10, "superseded"),
+]
+# contract index, period start, period end, due, status
+INVOICES = [
+    (0, "2026-01-01", "2026-01-31", "2026-02-15", "paid"),
+    (0, "2026-02-01", "2026-02-28", "2026-03-15", "paid"),
+    (0, "2026-03-01", "2026-03-31", "2026-04-15", "issued"),
+    (0, "2026-04-01", "2026-04-30", "2026-05-15", "overdue"),
+    (0, "2026-05-01", "2026-05-31", "2026-06-15", "draft"),
+    (1, "2026-05-01", "2026-05-31", "2026-06-10", "issued"),
+    (2, "2026-04-01", "2026-04-30", "2026-05-15", "paid"),
+    (2, "2026-05-01", "2026-05-31", "2026-06-15", "issued"),
+    (4, "2026-05-01", "2026-05-31", "2026-05-20", "overdue"),
+    (7, "2026-03-01", "2026-03-31", "2026-04-15", "issued"),
+    (9, "2026-05-01", "2026-05-31", "2026-06-15", "issued"),
+    (3, "2025-12-01", "2025-12-31", "2026-01-15", "paid"),
+]
+# invoice index, description, quantity, status
+LINES = [
+    (2, "seat fees", 40, "open"),
+    (2, "call minutes", 1000, "open"),
+    (2, "adjustment", 1, "void"),
+    (5, "seat fees", 10, "open"),
+    (7, "seat fees", 20, "open"),
+    (7, "call minutes", 800, "open"),
+    (7, "adjustment", 2, "open"),
+    (8, "ticket fees", 45, "open"),
+    (10, "seat fees", 35, "open"),
+    (10, "ticket fees", 60, "open"),
+]
+# invoice index, reason, issued_on, amount, status
+NOTES = [
+    (2, "goodwill", "2026-04-10", 1000, "issued"),
+    (3, "goodwill", "2026-05-20", 1500, "applied"),
+    (7, "service_failure", "2026-05-25", 2000, "issued"),
+    (10, "service_failure", "2026-05-28", 500, "applied"),
+    (5, "billing_error", "2026-05-15", 700, "draft"),
+    (8, "goodwill", "2026-05-22", 300, "void"),
+]
+
+
+def put(store, seeder, entity, target, **values):
+    record = seeder.seed(entity, **values)
+    steps = PATHS.get((entity, target), ())
+    return walk_record(store, entity, record, *steps) if steps else record
+
+
+def account_book(store, seeder):
+    clients = [
+        put(
+            store,
+            seeder,
+            "client",
+            status,
+            name=name,
+            industry=industry,
+            country=country,
+            account_manager=manager,
+            contact_name=f"{name} lead",
+            contact_email=f"{name.split()[0].lower()}@example.test",
+            credit_limit=100000,
+        )
+        for name, industry, country, manager, status in CLIENTS
+    ]
+    contracts = [
+        put(
+            store,
+            seeder,
+            "contract",
+            status,
+            client=clients[owner]["id"],
+            name=name,
+            starts_on=starts,
+            ends_on=ends,
+            monthly_fee=50000,
+            seat_commitment=seats,
+            service_hours=hours,
+        )
+        for name, owner, starts, ends, seats, hours, status in CONTRACTS
+    ]
+    cards = [
+        put(
+            store,
+            seeder,
+            "rate_card",
+            status,
+            contract=contracts[on]["id"],
+            name=name,
+            per_minute=20,
+            per_ticket=500,
+            after_hours_uplift=uplift,
+            effective_from=effective,
+        )
+        for name, on, effective, uplift, status in CARDS
+    ]
+    invoices = [
+        put(
+            store,
+            seeder,
+            "client_invoice",
+            status,
+            contract=contracts[on]["id"],
+            period_start=start,
+            period_end=end,
+            subtotal=10000,
+            tax=2000,
+            total=12000,
+            due_on=due,
+        )
+        for on, start, end, due, status in INVOICES
+    ]
+    for on, description, quantity, status in LINES:
+        put(
+            store,
+            seeder,
+            "invoice_line",
+            status,
+            invoice=invoices[on]["id"],
+            description=description,
+            quantity=quantity,
+            unit_price=100,
+            amount=quantity * 100,
+        )
+    notes = [
+        put(
+            store,
+            seeder,
+            "credit_note",
+            status,
+            invoice=invoices[on]["id"],
+            reason=reason,
+            amount=amount,
+            issued_on=issued_on,
+        )
+        for on, reason, issued_on, amount, status in NOTES
+    ]
+    return {
+        "clients": clients,
+        "contracts": contracts,
+        "cards": cards,
+        "invoices": invoices,
+        "notes": notes,
+    }
+
+
+def test_clients_desk_registration_and_empty_quiet(store):
+    assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "clients")
+    assert len(REPORT_NAMES) == 3 and len(ACTION_NAMES) == 0
+    for name in REPORT_NAMES:
+        assert "CAST(" not in REPORTS[name].sql.upper(), name
+    banded = {
+        "contract_term_bands": (
+            "band contracts live_contracts seats service_hours share_bp",
+            [
+                ("0-90", 0, 0, 0, 0, 0),
+                ("91-180", 0, 0, 0, 0, 0),
+                ("181-365", 0, 0, 0, 0, 0),
+                ("366+", 0, 0, 0, 0, 0),
+            ],
+        ),
+        "contract_elapsed_bands": (
+            "band contracts seats service_hours share_bp",
+            [
+                ("not_started", 0, 0, 0, 0),
+                ("0-25", 0, 0, 0, 0),
+                ("26-50", 0, 0, 0, 0),
+                ("51-75", 0, 0, 0, 0),
+                ("76-100", 0, 0, 0, 0),
+                ("past_end", 0, 0, 0, 0),
+            ],
+        ),
+        "contract_end_horizon_counts": (
+            "band contracts clients seats service_hours share_bp urgent_contracts",
+            [
+                ("past_end", 0, 0, 0, 0, 0, 0),
+                ("0-30", 0, 0, 0, 0, 0, 0),
+                ("31-90", 0, 0, 0, 0, 0, 0),
+                ("91-180", 0, 0, 0, 0, 0, 0),
+                ("181+", 0, 0, 0, 0, 0, 0),
+            ],
+        ),
+        "rate_card_freshness_bands": (
+            "band cards contracts clients max_uplift_pct share_bp",
+            [
+                ("0-90", 0, 0, 0, 0, 0),
+                ("91-180", 0, 0, 0, 0, 0),
+                ("181-365", 0, 0, 0, 0, 0),
+                ("366+", 0, 0, 0, 0, 0),
+            ],
+        ),
+    }
+    assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF, banded)
+
+
+def test_manager_portfolio_health_and_concentration_exact(store, seeder):
+    account_book(store, seeder)
+    result = report_result(store, "client_portfolio_by_manager")
+    assert result["alerts"] == 1
+    expect_rows(
+        result,
+        "manager clients active_clients prospects suspended_clients "
+        "churned_clients live_contracts seats service_hours seat_share_bp",
+        ("Maya", 3, 2, 1, 0, 0, 3, 70, 310, 4827),
+        ("Omar", 3, 1, 0, 1, 1, 2, 50, 230, 3448),
+        ("unassigned", 2, 1, 1, 0, 0, 1, 25, 150, 1724),
+    )
+    health = report_result(store, "client_health_flags", as_of=AS_OF)
+    assert health["alerts"] == 2
+    expect_rows(
+        health,
+        "client status live_contracts expiring_contracts past_end_contracts "
+        "uncovered_contracts overdue_invoices draft_invoices risk_points health_state",
+        ("Gamma Health", "suspended", 1, 0, 0, 1, 1, 0, 7, "suspended"),
+        ("Alpha Retail", "active", 2, 1, 0, 1, 1, 1, 6, "rate_gap"),
+        ("Zeta Logistics", "active", 1, 0, 1, 0, 0, 0, 2, "attention"),
+        ("Beta Travel", "active", 1, 0, 0, 0, 0, 0, 0, "healthy"),
+        ("Delta Energy", "prospect", 0, 0, 0, 0, 0, 0, 0, "prospect"),
+        ("Epsilon Media", "churned", 0, 0, 0, 0, 0, 0, 0, "churned"),
+        ("Eta Foods", "prospect", 0, 0, 0, 0, 0, 0, 0, "prospect"),
+        ("Theta Bank", "active", 1, 0, 0, 0, 0, 0, 0, "healthy"),
+    )
+    seats = report_result(store, "client_seat_concentration")
+    assert seats["alerts"] == 1
+    expect_rows(
+        seats,
+        "client live_contracts seats service_hours seat_share_bp hour_share_bp cumulative_seat_bp",
+        ("Alpha Retail", 2, 50, 210, 3448, 3043, 3448),
+        ("Theta Bank", 1, 35, 140, 2413, 2028, 5862),
+        ("Zeta Logistics", 1, 25, 150, 1724, 2173, 7586),
+        ("Beta Travel", 1, 20, 100, 1379, 1449, 8965),
+        ("Gamma Health", 1, 15, 90, 1034, 1304, 10000),
+    )
