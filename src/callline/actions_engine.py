@@ -110,7 +110,12 @@ class ActionContext:
         previous = str(record["status"])
         return self.move(entity, record["id"], target, reason), previous
 
-    def reason(self, code: str, message: str, minimum: int = 8) -> str:
+    def reason(
+        self,
+        code: str,
+        message: str = "a reason of at least eight characters is required",
+        minimum: int = 8,
+    ) -> str:
         """The stripped reason parameter, refused when too short."""
         reason = str(self.param("reason") or "").strip()
         self.require(len(reason) >= minimum, code, message)
@@ -127,6 +132,19 @@ class ActionContext:
 
     def require_zero(self, sql: str, params: tuple[object, ...], code: str, message: str) -> None:
         self.require(self.tally(sql, params) == 0, code, message)
+
+    def require_no_blockers(self, record: Record, checks: tuple[tuple[str, str, str], ...]) -> None:
+        """Refuse while any blocker query counts rows for this record.
+
+        Each check is (sql with one ``?`` for the record id, stable
+        code, message); the first blocker found refuses the action.
+        """
+        for sql, code, message in checks:
+            self.require_zero(sql, (record["id"],), code, message)
+
+    def tallies(self, record: Record, queries: dict[str, str]) -> dict[str, int]:
+        """Named counts for one record, each query bound to its id."""
+        return {name: self.tally(sql, (record["id"],)) for name, sql in queries.items()}
 
     def refuse(self, code: str, message: str) -> NoReturn:
         raise conflict(code, message)

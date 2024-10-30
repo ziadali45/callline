@@ -16,12 +16,6 @@ from callline.actions_engine import ActionContext, action
 from callline.specs import ref, text
 
 
-def _reason(ctx: ActionContext, code: str) -> str:
-    reason = str(ctx.param("reason")).strip()
-    ctx.require(len(reason) >= 8, code, "a reason of at least eight characters is required")
-    return reason
-
-
 @action(
     "reschedule_callback_promise",
     "interactions",
@@ -33,7 +27,7 @@ def _reason(ctx: ActionContext, code: str) -> str:
 )
 def reschedule_callback_promise(ctx: ActionContext) -> dict[str, Any]:
     callback = ctx.record("callback", ctx.param("callback"))
-    _reason(ctx, "callback_reason_short")
+    ctx.reason("callback_reason_short")
     ctx.require_status(
         callback, ("scheduled",), "callback_not_scheduled", "only a scheduled callback moves"
     )
@@ -83,7 +77,7 @@ def reschedule_callback_promise(ctx: ActionContext) -> dict[str, Any]:
 def acknowledge_escalation_guard(ctx: ActionContext) -> dict[str, Any]:
     escalation = ctx.record("escalation", ctx.param("escalation"))
     agent = ctx.record("agent", ctx.param("agent"))
-    reason = _reason(ctx, "escalation_reason_short")
+    reason = ctx.reason("escalation_reason_short")
     ctx.require_status(
         escalation, ("raised",), "escalation_not_raised", "only a raised escalation is acked"
     )
@@ -118,7 +112,7 @@ def acknowledge_escalation_guard(ctx: ActionContext) -> dict[str, Any]:
 )
 def resolve_escalation_guard(ctx: ActionContext) -> dict[str, Any]:
     escalation = ctx.record("escalation", ctx.param("escalation"))
-    reason = _reason(ctx, "escalation_reason_short")
+    reason = ctx.reason("escalation_reason_short")
     ctx.require_status(
         escalation,
         ("acknowledged",),
@@ -161,7 +155,7 @@ def resolve_escalation_guard(ctx: ActionContext) -> dict[str, Any]:
 )
 def close_interaction_guard(ctx: ActionContext) -> dict[str, Any]:
     interaction = ctx.record("interaction", ctx.param("interaction"))
-    reason = _reason(ctx, "interaction_reason_short")
+    reason = ctx.reason("interaction_reason_short")
     ctx.require_status(
         interaction,
         ("open", "pending"),
@@ -206,7 +200,7 @@ def close_interaction_guard(ctx: ActionContext) -> dict[str, Any]:
 def complete_call_disposition_guard(ctx: ActionContext) -> dict[str, Any]:
     call = ctx.record("call", ctx.param("call"))
     disposition = ctx.record("disposition", ctx.param("disposition"))
-    reason = _reason(ctx, "disposition_reason_short")
+    reason = ctx.reason("disposition_reason_short")
     ctx.require_status(
         call, ("answered",), "call_not_answered", "only an answered call completes here"
     )
