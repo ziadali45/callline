@@ -14,12 +14,6 @@ from callline.specs import count, ref, text
 _RANKS = {"agent": 0, "qa": 1, "senior": 2, "team_lead": 3}
 
 
-def _reason(ctx: ActionContext, code: str) -> str:
-    reason = str(ctx.param("reason")).strip()
-    ctx.require(len(reason) >= 8, code, "reason is too short")
-    return reason
-
-
 def _days(start: object, end: object) -> int:
     return (date.fromisoformat(str(end)) - date.fromisoformat(str(start))).days
 
@@ -40,7 +34,7 @@ def _leads(ctx: ActionContext, team_id: object) -> int:
     text("reason"),
 )
 def assign_agent_to_team_guard(ctx: ActionContext) -> dict[str, Any]:
-    _reason(ctx, "assignment_reason_short")
+    ctx.reason("assignment_reason_short")
     role = str(ctx.param("role"))
     ctx.require(role in _RANKS, "assignment_role_unknown", "role is not a team role")
     agent = ctx.record("agent", ctx.param("agent"))
@@ -90,7 +84,7 @@ def assign_agent_to_team_guard(ctx: ActionContext) -> dict[str, Any]:
     text("reason"),
 )
 def promote_team_member_guard(ctx: ActionContext) -> dict[str, Any]:
-    _reason(ctx, "promotion_reason_short")
+    ctx.reason("promotion_reason_short")
     new_role = str(ctx.param("new_role"))
     ctx.require(new_role in _RANKS, "promotion_role_unknown", "role is not a team role")
     member = ctx.record("team_member", ctx.param("member"))
@@ -135,7 +129,7 @@ def promote_team_member_guard(ctx: ActionContext) -> dict[str, Any]:
     text("reason"),
 )
 def renew_agent_skill_guard(ctx: ActionContext) -> dict[str, Any]:
-    _reason(ctx, "renewal_reason_short")
+    ctx.reason("renewal_reason_short")
     level = int(ctx.param("level"))
     ctx.require(1 <= level <= 5, "renewal_level_out_of_range", "level must be between 1 and 5")
     record = ctx.record("agent_skill", ctx.param("agent_skill"))
@@ -194,7 +188,7 @@ def renew_agent_skill_guard(ctx: ActionContext) -> dict[str, Any]:
     text("reason"),
 )
 def retire_shift_pattern_guard(ctx: ActionContext) -> dict[str, Any]:
-    reason = _reason(ctx, "retirement_reason_short")
+    reason = ctx.reason("retirement_reason_short")
     pattern = ctx.record("shift_pattern", ctx.param("pattern"))
     ctx.require_status(
         pattern, ("draft", "active"), "pattern_already_retired", "pattern is already retired"
@@ -231,7 +225,7 @@ def retire_shift_pattern_guard(ctx: ActionContext) -> dict[str, Any]:
     text("reason"),
 )
 def disband_team_guard(ctx: ActionContext) -> dict[str, Any]:
-    reason = _reason(ctx, "disband_reason_short")
+    reason = ctx.reason("disband_reason_short")
     team = ctx.record("team", ctx.param("team"))
     ctx.require_status(team, ("forming", "active"), "team_already_disbanded", "team is disbanded")
     future = ctx.tally(

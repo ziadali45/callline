@@ -9,12 +9,6 @@ from callline.actions_engine import ActionContext, action
 from callline.specs import ref, text
 
 
-def _reason(ctx: ActionContext, code: str, message: str) -> str:
-    reason = str(ctx.param("reason")).strip()
-    ctx.require(len(reason) >= 8, code, message)
-    return reason
-
-
 @action(
     "pause_queue_guard",
     "queues",
@@ -24,7 +18,7 @@ def _reason(ctx: ActionContext, code: str, message: str) -> str:
 )
 def pause_queue_guard(ctx: ActionContext) -> dict[str, Any]:
     queue = ctx.record("queue", ctx.param("queue"))
-    reason = _reason(ctx, "queue_pause_reason_short", "pause reason is too short")
+    reason = ctx.reason("queue_pause_reason_short", "pause reason is too short")
     ctx.require_status(queue, ("active",), "queue_not_active", "only an active queue pauses")
     ctx.require_zero(
         "SELECT COUNT(*) FROM call WHERE queue = ? AND status IN ('queued', 'ringing', 'answered')",
@@ -67,7 +61,7 @@ def pause_queue_guard(ctx: ActionContext) -> dict[str, Any]:
 )
 def activate_sla_policy_guard(ctx: ActionContext) -> dict[str, Any]:
     policy = ctx.record("sla_policy", ctx.param("policy"))
-    reason = _reason(ctx, "sla_activation_reason_short", "activation reason is too short")
+    reason = ctx.reason("sla_activation_reason_short", "activation reason is too short")
     ctx.require_status(
         policy, ("draft",), "sla_policy_not_draft", "only a draft SLA policy activates"
     )
@@ -108,7 +102,7 @@ def activate_sla_policy_guard(ctx: ActionContext) -> dict[str, Any]:
 )
 def retire_skill_guard(ctx: ActionContext) -> dict[str, Any]:
     skill = ctx.record("skill", ctx.param("skill"))
-    reason = _reason(ctx, "skill_retire_reason_short", "retirement reason is too short")
+    reason = ctx.reason("skill_retire_reason_short", "retirement reason is too short")
     ctx.require_status(skill, ("active",), "skill_not_active", "only an active skill retires")
     ctx.require_zero(
         "SELECT COUNT(*) FROM queue_skill qs JOIN queue q ON q.id = qs.queue "
@@ -145,7 +139,7 @@ def retire_skill_guard(ctx: ActionContext) -> dict[str, Any]:
 )
 def retire_disposition_guard(ctx: ActionContext) -> dict[str, Any]:
     disposition = ctx.record("disposition", ctx.param("disposition"))
-    reason = _reason(ctx, "disposition_retire_reason_short", "retirement reason is too short")
+    reason = ctx.reason("disposition_retire_reason_short", "retirement reason is too short")
     ctx.require_status(
         disposition,
         ("active",),
@@ -185,7 +179,7 @@ def retire_disposition_guard(ctx: ActionContext) -> dict[str, Any]:
 )
 def approve_staffing_plan_guard(ctx: ActionContext) -> dict[str, Any]:
     plan = ctx.record("staffing_plan", ctx.param("plan"))
-    reason = _reason(ctx, "staffing_approval_reason_short", "approval reason is too short")
+    reason = ctx.reason("staffing_approval_reason_short", "approval reason is too short")
     ctx.require_status(
         plan, ("draft",), "staffing_plan_not_draft", "only a draft staffing plan approves"
     )
