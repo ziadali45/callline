@@ -24,6 +24,8 @@ REPORT_NAMES = (
     "client_portfolio_by_manager",
     "client_health_flags",
     "client_seat_concentration",
+    "contract_term_bands",
+    "contract_elapsed_bands",
 )
 ACTION_NAMES = ()
 PATHS = {
@@ -232,7 +234,7 @@ def account_book(store, seeder):
 
 def test_clients_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "clients")
-    assert len(REPORT_NAMES) == 3 and len(ACTION_NAMES) == 0
+    assert len(REPORT_NAMES) == 5 and len(ACTION_NAMES) == 0
     for name in REPORT_NAMES:
         assert "CAST(" not in REPORTS[name].sql.upper(), name
     banded = {
@@ -316,4 +318,30 @@ def test_manager_portfolio_health_and_concentration_exact(store, seeder):
         ("Zeta Logistics", 1, 25, 150, 1724, 2173, 7586),
         ("Beta Travel", 1, 20, 100, 1379, 1449, 8965),
         ("Gamma Health", 1, 15, 90, 1034, 1304, 10000),
+    )
+
+
+def test_contract_term_and_elapsed_bands_exact(store, seeder):
+    account_book(store, seeder)
+    term = report_result(store, "contract_term_bands")
+    assert term["alerts"] == 0
+    expect_rows(
+        term,
+        "band contracts live_contracts seats service_hours share_bp",
+        ("0-90", 0, 0, 0, 0, 0),
+        ("91-180", 2, 2, 35, 180, 3333),
+        ("181-365", 2, 2, 50, 230, 3333),
+        ("366+", 2, 2, 60, 280, 3333),
+    )
+    elapsed = report_result(store, "contract_elapsed_bands", as_of=AS_OF)
+    assert elapsed["alerts"] == 1
+    expect_rows(
+        elapsed,
+        "band contracts seats service_hours share_bp",
+        ("not_started", 0, 0, 0, 0),
+        ("0-25", 0, 0, 0, 0),
+        ("26-50", 1, 20, 100, 1666),
+        ("51-75", 3, 90, 410, 5000),
+        ("76-100", 1, 10, 30, 1666),
+        ("past_end", 1, 25, 150, 1666),
     )
