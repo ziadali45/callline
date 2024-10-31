@@ -151,3 +151,43 @@ report(
     ),
     alert=("share_bp", 5000),
 )
+
+report(
+    "client_mix_by_industry",
+    "clients",
+    "Client and live commitment mix by industry",
+    (
+        "WITH live AS (SELECT client, COUNT(*) AS contracts, SUM(seat_commitment) AS seats, "
+        "SUM(service_hours) AS hours FROM contract WHERE status IN ('active','expiring') "
+        "GROUP BY client) SELECT c.industry AS industry, COUNT(*) AS clients, "
+        "SUM(c.status = 'active') AS active_clients, SUM(c.status = 'prospect') AS prospects, "
+        "SUM(c.status = 'suspended') AS suspended_clients, SUM(c.status = 'churned') AS "
+        "churned_clients, COALESCE(SUM(l.contracts), 0) AS live_contracts, "
+        "COALESCE(SUM(l.seats), 0) AS seats, COALESCE(SUM(l.hours), 0) AS service_hours, "
+        "COUNT(*) * 10000 / MAX((SELECT COUNT(*) FROM client), 1) AS client_share_bp, "
+        "SUM(c.status = 'active') * 10000 / COUNT(*) AS active_bp FROM client c LEFT JOIN "
+        "live l ON l.client = c.id GROUP BY c.industry ORDER BY seats DESC, industry"
+    ),
+    alert=("suspended_clients", 0),
+)
+
+report(
+    "client_mix_by_country",
+    "clients",
+    "Client, manager coverage, and live seats by country",
+    (
+        "WITH live AS (SELECT client, COUNT(*) AS contracts, SUM(seat_commitment) AS seats, "
+        "SUM(service_hours) AS hours FROM contract WHERE status IN ('active','expiring') "
+        "GROUP BY client) SELECT c.country AS country, COUNT(*) AS clients, "
+        "SUM(c.status = 'active') AS active_clients, SUM(c.status = 'prospect') AS prospects, "
+        "SUM(c.status = 'suspended') AS suspended_clients, SUM(c.status = 'churned') AS "
+        "churned_clients, COALESCE(SUM(l.contracts), 0) AS live_contracts, "
+        "COALESCE(SUM(l.seats), 0) AS seats, COALESCE(SUM(l.hours), 0) AS service_hours, "
+        "COUNT(DISTINCT c.account_manager) AS managers, SUM(c.account_manager IS NULL) AS "
+        "unassigned_clients, COALESCE(SUM(l.seats), 0) * 10000 / MAX((SELECT "
+        "SUM(seat_commitment) FROM contract WHERE status IN ('active','expiring')), 1) AS "
+        "seat_share_bp FROM client c LEFT JOIN live l ON l.client = c.id GROUP BY c.country "
+        "ORDER BY seats DESC, country"
+    ),
+    alert=("unassigned_clients", 0),
+)

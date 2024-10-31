@@ -28,6 +28,8 @@ REPORT_NAMES = (
     "contract_elapsed_bands",
     "contract_end_horizon_counts",
     "rate_card_freshness_bands",
+    "client_mix_by_industry",
+    "client_mix_by_country",
 )
 ACTION_NAMES = ()
 PATHS = {
@@ -236,7 +238,7 @@ def account_book(store, seeder):
 
 def test_clients_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "clients")
-    assert len(REPORT_NAMES) == 7 and len(ACTION_NAMES) == 0
+    assert len(REPORT_NAMES) == 9 and len(ACTION_NAMES) == 0
     for name in REPORT_NAMES:
         assert "CAST(" not in REPORTS[name].sql.upper(), name
     banded = {
@@ -371,4 +373,33 @@ def test_end_horizon_and_rate_card_freshness_exact(store, seeder):
         ("91-180", 3, 3, 3, 60, 6000),
         ("181-365", 2, 2, 2, 50, 4000),
         ("366+", 0, 0, 0, 0, 0),
+    )
+
+
+def test_client_mix_by_industry_and_country_exact(store, seeder):
+    account_book(store, seeder)
+    industry = report_result(store, "client_mix_by_industry")
+    assert industry["alerts"] == 1
+    expect_rows(
+        industry,
+        "industry clients active_clients prospects suspended_clients churned_clients "
+        "live_contracts seats service_hours client_share_bp active_bp",
+        ("retail", 1, 1, 0, 0, 0, 2, 50, 210, 1250, 10000),
+        ("finance", 1, 1, 0, 0, 0, 1, 35, 140, 1250, 10000),
+        ("logistics", 1, 1, 0, 0, 0, 1, 25, 150, 1250, 10000),
+        ("travel", 1, 1, 0, 0, 0, 1, 20, 100, 1250, 10000),
+        ("health", 1, 0, 0, 1, 0, 1, 15, 90, 1250, 0),
+        ("energy", 1, 0, 1, 0, 0, 0, 0, 0, 1250, 0),
+        ("foods", 1, 0, 1, 0, 0, 0, 0, 0, 1250, 0),
+        ("media", 1, 0, 0, 0, 1, 0, 0, 0, 1250, 0),
+    )
+    country = report_result(store, "client_mix_by_country")
+    assert country["alerts"] == 1
+    expect_rows(
+        country,
+        "country clients active_clients prospects suspended_clients churned_clients "
+        "live_contracts seats service_hours managers unassigned_clients seat_share_bp",
+        ("EG", 5, 4, 1, 0, 0, 5, 130, 600, 2, 2, 8965),
+        ("SA", 2, 0, 1, 1, 0, 1, 15, 90, 2, 0, 1034),
+        ("AE", 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0),
     )
