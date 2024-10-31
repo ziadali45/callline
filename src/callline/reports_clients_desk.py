@@ -116,3 +116,38 @@ report(
     ),
     alert=("contracts", 2),
 )
+
+report(
+    "contract_end_horizon_counts",
+    "clients",
+    "Live contracts by days-to-end horizon band",
+    (
+        "WITH bands(band, lo, hi) AS (VALUES ('past_end', -100000, -1), ('0-30', 0, 30), "
+        "('31-90', 31, 90), ('91-180', 91, 180), ('181+', 181, 100000)) SELECT b.band AS "
+        "band, COUNT(k.id) AS contracts, COUNT(DISTINCT k.client) AS clients, "
+        "COALESCE(SUM(k.seat_commitment), 0) AS seats, COALESCE(SUM(k.service_hours), 0) AS "
+        "service_hours, COUNT(k.id) * 10000 / MAX((SELECT COUNT(*) FROM contract WHERE status "
+        "IN ('active','expiring')), 1) AS share_bp, COALESCE(SUM(k.status = 'expiring' OR "
+        "k.ends_on < :as_of), 0) AS urgent_contracts FROM bands b LEFT JOIN contract k ON "
+        "k.status IN ('active','expiring') AND (unixepoch(k.ends_on) - unixepoch(:as_of)) "
+        "/ 86400 BETWEEN b.lo AND b.hi GROUP BY b.band, b.lo ORDER BY b.lo"
+    ),
+    alert=("urgent_contracts", 0),
+)
+
+report(
+    "rate_card_freshness_bands",
+    "clients",
+    "Active rate cards by age since effective band",
+    (
+        "WITH bands(band, lo, hi) AS (VALUES ('0-90', -100000, 90), ('91-180', 91, 180), "
+        "('181-365', 181, 365), ('366+', 366, 100000)) SELECT b.band AS band, COUNT(r.id) AS "
+        "cards, COUNT(DISTINCT r.contract) AS contracts, COUNT(DISTINCT k.client) AS clients, "
+        "COALESCE(MAX(r.after_hours_uplift), 0) AS max_uplift_pct, COUNT(r.id) * 10000 / "
+        "MAX((SELECT COUNT(*) FROM rate_card WHERE status = 'active'), 1) AS share_bp FROM "
+        "bands b LEFT JOIN rate_card r ON r.status = 'active' AND (unixepoch(:as_of) - "
+        "unixepoch(r.effective_from)) / 86400 BETWEEN b.lo AND b.hi LEFT JOIN contract k ON "
+        "k.id = r.contract GROUP BY b.band, b.lo ORDER BY b.lo"
+    ),
+    alert=("share_bp", 5000),
+)

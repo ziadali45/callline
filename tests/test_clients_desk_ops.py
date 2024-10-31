@@ -26,6 +26,8 @@ REPORT_NAMES = (
     "client_seat_concentration",
     "contract_term_bands",
     "contract_elapsed_bands",
+    "contract_end_horizon_counts",
+    "rate_card_freshness_bands",
 )
 ACTION_NAMES = ()
 PATHS = {
@@ -234,7 +236,7 @@ def account_book(store, seeder):
 
 def test_clients_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "clients")
-    assert len(REPORT_NAMES) == 5 and len(ACTION_NAMES) == 0
+    assert len(REPORT_NAMES) == 7 and len(ACTION_NAMES) == 0
     for name in REPORT_NAMES:
         assert "CAST(" not in REPORTS[name].sql.upper(), name
     banded = {
@@ -344,4 +346,29 @@ def test_contract_term_and_elapsed_bands_exact(store, seeder):
         ("51-75", 3, 90, 410, 5000),
         ("76-100", 1, 10, 30, 1666),
         ("past_end", 1, 25, 150, 1666),
+    )
+
+
+def test_end_horizon_and_rate_card_freshness_exact(store, seeder):
+    account_book(store, seeder)
+    horizon = report_result(store, "contract_end_horizon_counts", as_of=AS_OF)
+    assert horizon["alerts"] == 2
+    expect_rows(
+        horizon,
+        "band contracts clients seats service_hours share_bp urgent_contracts",
+        ("past_end", 1, 1, 25, 150, 1666, 1),
+        ("0-30", 1, 1, 10, 30, 1666, 1),
+        ("31-90", 0, 0, 0, 0, 0, 0),
+        ("91-180", 2, 2, 50, 230, 3333, 0),
+        ("181+", 2, 2, 60, 280, 3333, 0),
+    )
+    fresh = report_result(store, "rate_card_freshness_bands", as_of=AS_OF)
+    assert fresh["alerts"] == 1
+    expect_rows(
+        fresh,
+        "band cards contracts clients max_uplift_pct share_bp",
+        ("0-90", 0, 0, 0, 0, 0),
+        ("91-180", 3, 3, 3, 60, 6000),
+        ("181-365", 2, 2, 2, 50, 4000),
+        ("366+", 0, 0, 0, 0, 0),
     )
