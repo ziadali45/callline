@@ -191,3 +191,39 @@ report(
     ),
     alert=("unassigned_clients", 0),
 )
+
+report(
+    "contract_pipeline_by_status",
+    "clients",
+    "Contract pipeline counts and commitments by status",
+    (
+        "SELECT status, COUNT(*) AS contracts, COUNT(DISTINCT client) AS clients, "
+        "SUM(seat_commitment) AS seats, SUM(service_hours) AS service_hours, COUNT(*) * 10000 "
+        "/ MAX((SELECT COUNT(*) FROM contract), 1) AS share_bp, SUM(seat_commitment) * 100 / "
+        "COUNT(*) AS avg_seats_x100, SUM(service_hours) * 100 / SUM(seat_commitment) AS "
+        "hours_per_seat_x100, MIN(starts_on) AS earliest_start, MAX(ends_on) AS latest_end, "
+        "SUM((unixepoch(ends_on) - unixepoch(starts_on)) / 86400) / COUNT(*) AS avg_term_days "
+        "FROM contract GROUP BY status ORDER BY CASE status WHEN 'draft' THEN 0 WHEN 'active' "
+        "THEN 1 WHEN 'expiring' THEN 2 ELSE 3 END"
+    ),
+    alert=("contracts", 4),
+)
+
+report(
+    "draft_contract_pipeline_by_client",
+    "clients",
+    "Draft contract pipeline waiting to start by client",
+    (
+        "SELECT c.name AS client, c.status AS client_status, "
+        "COALESCE(c.account_manager, 'unassigned') AS manager, COUNT(*) AS draft_contracts, "
+        "SUM(k.seat_commitment) AS seats, SUM(k.service_hours) AS service_hours, "
+        "MIN(k.starts_on) AS next_start, MAX(k.ends_on) AS latest_end, "
+        "SUM(k.seat_commitment) * 10000 / MAX((SELECT SUM(seat_commitment) FROM contract "
+        "WHERE status = 'draft'), 1) AS draft_seat_share_bp, CASE WHEN c.status = 'active' "
+        "THEN 'expansion' WHEN c.status = 'prospect' THEN 'onboarding' WHEN c.status = "
+        "'suspended' THEN 'blocked_suspended' ELSE 'blocked_churned' END AS readiness "
+        "FROM contract k JOIN client c ON c.id = k.client WHERE k.status = 'draft' "
+        "GROUP BY c.name, c.status, manager ORDER BY seats DESC, client"
+    ),
+    alert=("seats", 25),
+)

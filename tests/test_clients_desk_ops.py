@@ -30,6 +30,8 @@ REPORT_NAMES = (
     "rate_card_freshness_bands",
     "client_mix_by_industry",
     "client_mix_by_country",
+    "contract_pipeline_by_status",
+    "draft_contract_pipeline_by_client",
 )
 ACTION_NAMES = ()
 PATHS = {
@@ -238,7 +240,7 @@ def account_book(store, seeder):
 
 def test_clients_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "clients")
-    assert len(REPORT_NAMES) == 9 and len(ACTION_NAMES) == 0
+    assert len(REPORT_NAMES) == 11 and len(ACTION_NAMES) == 0
     for name in REPORT_NAMES:
         assert "CAST(" not in REPORTS[name].sql.upper(), name
     banded = {
@@ -402,4 +404,32 @@ def test_client_mix_by_industry_and_country_exact(store, seeder):
         ("EG", 5, 4, 1, 0, 0, 5, 130, 600, 2, 2, 8965),
         ("SA", 2, 0, 1, 1, 0, 1, 15, 90, 2, 0, 1034),
         ("AE", 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0),
+    )
+
+
+def test_contract_pipeline_and_draft_book_exact(store, seeder):
+    account_book(store, seeder)
+    pipeline = report_result(store, "contract_pipeline_by_status")
+    assert pipeline["alerts"] == 1
+    expect_rows(
+        pipeline,
+        "status contracts clients seats service_hours share_bp avg_seats_x100 "
+        "hours_per_seat_x100 earliest_start latest_end avg_term_days",
+        ("draft", 4, 4, 49, 224, 3333, 1225, 457, "2026-05-01", "2027-06-14", 159),
+        ("active", 5, 5, 135, 660, 4166, 2700, 488, "2025-07-01", "2027-03-31", 333),
+        ("expiring", 1, 1, 10, 30, 833, 1000, 300, "2026-01-01", "2026-06-20", 170),
+        ("ended", 2, 2, 17, 80, 1666, 850, 470, "2024-01-01", "2025-12-31", 455),
+    )
+    drafts = report_result(store, "draft_contract_pipeline_by_client")
+    assert drafts["alerts"] == 1
+    expect_rows(
+        drafts,
+        "client client_status manager draft_contracts seats service_hours next_start "
+        "latest_end draft_seat_share_bp readiness",
+        ("Zeta Logistics", "active", "unassigned", 1, 30, 150, "2026-06-15",
+         "2027-06-14", 6122, "expansion"),
+        ("Delta Energy", "prospect", "unassigned", 1, 8, 40, "2026-07-01",
+         "2026-09-30", 1632, "onboarding"),
+        ("Eta Foods", "prospect", "Maya", 1, 6, 24, "2026-08-01", "2026-10-31", 1224, "onboarding"),
+        ("Theta Bank", "active", "Omar", 1, 5, 10, "2026-05-01", "2026-07-31", 1020, "expansion"),
     )
