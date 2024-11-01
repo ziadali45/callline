@@ -50,3 +50,46 @@ report(
     ),
     alert=("max_uplift_pct", 50),
 )
+
+report(
+    "manager_expiry_load",
+    "clients",
+    "Expiry and coverage risk load by account manager",
+    (
+        "SELECT COALESCE(c.account_manager, 'unassigned') AS manager, COUNT(*) AS "
+        "live_contracts, COUNT(DISTINCT c.id) AS clients, SUM(k.status = 'expiring') AS "
+        "expiring_contracts, SUM(k.ends_on < :as_of) AS past_end_contracts, "
+        "SUM((unixepoch(k.ends_on) - unixepoch(:as_of)) / 86400 BETWEEN 0 AND 90) AS "
+        "ending_within_90, SUM(NOT EXISTS (SELECT 1 FROM rate_card r WHERE r.contract = k.id "
+        "AND r.status = 'active')) AS uncovered_contracts, SUM(k.seat_commitment) AS seats, "
+        "SUM(CASE WHEN k.status = 'expiring' OR k.ends_on < :as_of OR NOT EXISTS (SELECT 1 "
+        "FROM rate_card r WHERE r.contract = k.id AND r.status = 'active') THEN "
+        "k.seat_commitment ELSE 0 END) AS seats_at_risk, MIN(k.ends_on) AS nearest_end "
+        "FROM contract k JOIN client c ON c.id = k.client "
+        "WHERE k.status IN ('active','expiring') GROUP BY manager "
+        "ORDER BY seats_at_risk DESC, manager"
+    ),
+    alert=("past_end_contracts", 0),
+)
+
+report(
+    "client_contract_depth",
+    "clients",
+    "Contract depth and lifecycle spread by client",
+    (
+        "SELECT c.name AS client, c.status AS status, COUNT(k.id) AS contracts, "
+        "COALESCE(SUM(k.status IN ('active','expiring')), 0) AS live_contracts, "
+        "COALESCE(SUM(k.status = 'draft'), 0) AS draft_contracts, "
+        "COALESCE(SUM(k.status = 'ended'), 0) AS ended_contracts, COALESCE(SUM(CASE WHEN "
+        "k.status IN ('active','expiring') THEN k.seat_commitment ELSE 0 END), 0) AS "
+        "live_seats, COALESCE(SUM(CASE WHEN k.status = 'draft' THEN k.seat_commitment "
+        "ELSE 0 END), 0) AS draft_seats, MIN(k.starts_on) AS first_start, MAX(k.ends_on) AS "
+        "latest_end, CASE WHEN COALESCE(SUM(k.status IN ('active','expiring')), 0) > 1 THEN "
+        "'multi_live' WHEN COALESCE(SUM(k.status IN ('active','expiring')), 0) = 1 THEN "
+        "'single_live' WHEN COALESCE(SUM(k.status = 'draft'), 0) > 0 THEN 'draft_only' "
+        "WHEN COUNT(k.id) > 0 THEN 'ended_only' ELSE 'no_contracts' END AS depth_state "
+        "FROM client c LEFT JOIN contract k ON k.client = c.id GROUP BY c.name, c.status "
+        "ORDER BY contracts DESC, client"
+    ),
+    alert=("contracts", 1),
+)

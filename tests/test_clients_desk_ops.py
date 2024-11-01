@@ -34,6 +34,8 @@ REPORT_NAMES = (
     "draft_contract_pipeline_by_client",
     "rate_card_coverage_by_contract",
     "rate_card_uplift_by_manager",
+    "manager_expiry_load",
+    "client_contract_depth",
 )
 ACTION_NAMES = ()
 PATHS = {
@@ -242,7 +244,7 @@ def account_book(store, seeder):
 
 def test_clients_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "clients")
-    assert len(REPORT_NAMES) == 13 and len(ACTION_NAMES) == 0
+    assert len(REPORT_NAMES) == 15 and len(ACTION_NAMES) == 0
     for name in REPORT_NAMES:
         assert "CAST(" not in REPORTS[name].sql.upper(), name
     banded = {
@@ -462,4 +464,33 @@ def test_rate_card_coverage_and_uplift_ownership_exact(store, seeder):
         ("Maya", 3, 2, 2, 4333, 60, 20, 2, 6000),
         ("unassigned", 1, 1, 1, 3000, 30, 30, 0, 2000),
         ("Omar", 1, 1, 1, 2500, 25, 25, 0, 2000),
+    )
+
+
+def test_manager_expiry_load_and_contract_depth_exact(store, seeder):
+    account_book(store, seeder)
+    load = report_result(store, "manager_expiry_load", as_of=AS_OF)
+    assert load["alerts"] == 1
+    expect_rows(
+        load,
+        "manager live_contracts clients expiring_contracts past_end_contracts "
+        "ending_within_90 uncovered_contracts seats seats_at_risk nearest_end",
+        ("unassigned", 1, 1, 0, 1, 0, 0, 25, 25, "2026-05-31"),
+        ("Omar", 2, 2, 0, 0, 0, 1, 50, 15, "2026-08-31"),
+        ("Maya", 3, 2, 1, 0, 1, 1, 70, 10, "2026-06-20"),
+    )
+    depth = report_result(store, "client_contract_depth")
+    assert depth["alerts"] == 4
+    expect_rows(
+        depth,
+        "client status contracts live_contracts draft_contracts ended_contracts "
+        "live_seats draft_seats first_start latest_end depth_state",
+        ("Alpha Retail", "active", 2, 2, 0, 0, 50, 0, "2025-07-01", "2026-12-31", "multi_live"),
+        ("Beta Travel", "active", 2, 1, 0, 1, 20, 0, "2025-01-01", "2027-03-31", "single_live"),
+        ("Theta Bank", "active", 2, 1, 1, 0, 35, 5, "2025-10-01", "2026-09-30", "single_live"),
+        ("Zeta Logistics", "active", 2, 1, 1, 0, 25, 30, "2026-03-01", "2027-06-14", "single_live"),
+        ("Delta Energy", "prospect", 1, 0, 1, 0, 0, 8, "2026-07-01", "2026-09-30", "draft_only"),
+        ("Epsilon Media", "churned", 1, 0, 0, 1, 0, 0, "2024-01-01", "2025-06-30", "ended_only"),
+        ("Eta Foods", "prospect", 1, 0, 1, 0, 0, 6, "2026-08-01", "2026-10-31", "draft_only"),
+        ("Gamma Health", "suspended", 1, 1, 0, 0, 15, 0, "2026-02-01", "2026-08-31", "single_live"),
     )
