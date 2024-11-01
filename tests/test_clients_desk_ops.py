@@ -8,7 +8,7 @@ figure is a money ageing figure. Action payloads are exact dicts and
 refusals assert their stable code with the named tables unchanged.
 """
 
-from callline import reports_clients_desk
+from callline import reports_clients_desk, reports_clients_lifecycle
 from callline.reports_engine import REPORTS
 from harness import (
     assert_desk_registered,
@@ -18,7 +18,7 @@ from harness import (
     walk_record,
 )
 
-REGISTERED = (reports_clients_desk,)
+REGISTERED = (reports_clients_desk, reports_clients_lifecycle)
 AS_OF = "2026-06-01"
 REPORT_NAMES = (
     "client_portfolio_by_manager",
@@ -32,6 +32,8 @@ REPORT_NAMES = (
     "client_mix_by_country",
     "contract_pipeline_by_status",
     "draft_contract_pipeline_by_client",
+    "rate_card_coverage_by_contract",
+    "rate_card_uplift_by_manager",
 )
 ACTION_NAMES = ()
 PATHS = {
@@ -240,7 +242,7 @@ def account_book(store, seeder):
 
 def test_clients_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "clients")
-    assert len(REPORT_NAMES) == 11 and len(ACTION_NAMES) == 0
+    assert len(REPORT_NAMES) == 13 and len(ACTION_NAMES) == 0
     for name in REPORT_NAMES:
         assert "CAST(" not in REPORTS[name].sql.upper(), name
     banded = {
@@ -432,4 +434,32 @@ def test_contract_pipeline_and_draft_book_exact(store, seeder):
          "2026-09-30", 1632, "onboarding"),
         ("Eta Foods", "prospect", "Maya", 1, 6, 24, "2026-08-01", "2026-10-31", 1224, "onboarding"),
         ("Theta Bank", "active", "Omar", 1, 5, 10, "2026-05-01", "2026-07-31", 1020, "expansion"),
+    )
+
+
+def test_rate_card_coverage_and_uplift_ownership_exact(store, seeder):
+    account_book(store, seeder)
+    coverage = report_result(store, "rate_card_coverage_by_contract")
+    assert coverage["alerts"] == 2
+    expect_rows(
+        coverage,
+        "contract client contract_status seats service_hours active_cards draft_cards "
+        "superseded_cards latest_active_from max_active_uplift_pct uncovered coverage_state",
+        ("Gamma care", "Gamma Health", "active", 15, 90, 0, 1, 0, None, 0, 1, "draft_pending"),
+        ("Alpha flex", "Alpha Retail", "expiring", 10, 30, 0, 1, 0, None, 0, 1, "draft_pending"),
+        ("Alpha core", "Alpha Retail", "active", 40, 180, 2, 0, 2, "2026-03-01", 60, 0, "covered"),
+        ("Theta core", "Theta Bank", "active", 35, 140, 1, 0, 1, "2025-10-01", 25, 0, "covered"),
+        ("Zeta freight", "Zeta Logistics", "active", 25, 150, 1, 0, 1,
+         "2026-03-01", 30, 0, "covered"),
+        ("Beta main", "Beta Travel", "active", 20, 100, 1, 1, 0, "2026-01-01", 20, 0, "covered"),
+    )
+    uplift = report_result(store, "rate_card_uplift_by_manager")
+    assert uplift["alerts"] == 1
+    expect_rows(
+        uplift,
+        "manager active_cards contracts clients avg_uplift_x100 max_uplift_pct "
+        "min_uplift_pct high_uplift_cards card_share_bp",
+        ("Maya", 3, 2, 2, 4333, 60, 20, 2, 6000),
+        ("unassigned", 1, 1, 1, 3000, 30, 30, 0, 2000),
+        ("Omar", 1, 1, 1, 2500, 25, 25, 0, 2000),
     )
