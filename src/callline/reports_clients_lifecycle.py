@@ -93,3 +93,42 @@ report(
     ),
     alert=("contracts", 1),
 )
+
+report(
+    "invoice_cadence_by_client",
+    "clients",
+    "Invoice cadence and open billing state by client",
+    (
+        "SELECT c.name AS client, COUNT(*) AS invoices, COUNT(DISTINCT i.contract) AS "
+        "contracts, COUNT(DISTINCT i.period_start) AS periods, SUM(i.status = 'paid') AS "
+        "paid_invoices, SUM(i.status = 'issued') AS issued_invoices, "
+        "SUM(i.status = 'overdue') AS overdue_invoices, SUM(i.status = 'draft') AS "
+        "draft_invoices, MAX(i.period_end) AS latest_period_end, MIN(CASE WHEN i.status IN "
+        "('draft','issued','overdue') THEN i.due_on END) AS earliest_open_due, "
+        "COUNT(DISTINCT i.period_start) * 10000 / COUNT(*) AS period_coverage_bp, CASE WHEN "
+        "SUM(i.status = 'overdue') > 0 THEN 'attention' WHEN SUM(i.status = 'draft') > 0 "
+        "THEN 'drafting' ELSE 'current' END AS cadence_state FROM client_invoice i JOIN "
+        "contract k ON k.id = i.contract JOIN client c ON c.id = k.client GROUP BY c.name "
+        "ORDER BY invoices DESC, client"
+    ),
+    alert=("overdue_invoices", 0),
+)
+
+report(
+    "credit_note_reason_mix",
+    "clients",
+    "Credit note volume and state mix by reason",
+    (
+        "SELECT n.reason AS reason, COUNT(*) AS notes, COUNT(DISTINCT c.id) AS clients, "
+        "COUNT(DISTINCT n.invoice) AS invoices, SUM(n.status = 'draft') AS draft_notes, "
+        "SUM(n.status = 'issued') AS issued_notes, SUM(n.status = 'applied') AS "
+        "applied_notes, SUM(n.status = 'void') AS void_notes, SUM(n.amount) AS total_cents, "
+        "SUM(CASE WHEN n.status = 'applied' THEN n.amount ELSE 0 END) AS applied_cents, "
+        "SUM(CASE WHEN n.status = 'issued' THEN n.amount ELSE 0 END) AS open_cents, "
+        "COUNT(*) * 10000 / MAX((SELECT COUNT(*) FROM credit_note), 1) AS share_bp, "
+        "MAX(n.issued_on) AS latest_issued_on FROM credit_note n JOIN client_invoice i ON "
+        "i.id = n.invoice JOIN contract k ON k.id = i.contract JOIN client c ON c.id = "
+        "k.client GROUP BY n.reason ORDER BY notes DESC, reason"
+    ),
+    alert=("open_cents", 1500),
+)
