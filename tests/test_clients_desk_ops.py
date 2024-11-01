@@ -36,6 +36,8 @@ REPORT_NAMES = (
     "rate_card_uplift_by_manager",
     "manager_expiry_load",
     "client_contract_depth",
+    "invoice_cadence_by_client",
+    "credit_note_reason_mix",
 )
 ACTION_NAMES = ()
 PATHS = {
@@ -244,7 +246,7 @@ def account_book(store, seeder):
 
 def test_clients_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "clients")
-    assert len(REPORT_NAMES) == 15 and len(ACTION_NAMES) == 0
+    assert len(REPORT_NAMES) == 17 and len(ACTION_NAMES) == 0
     for name in REPORT_NAMES:
         assert "CAST(" not in REPORTS[name].sql.upper(), name
     banded = {
@@ -493,4 +495,30 @@ def test_manager_expiry_load_and_contract_depth_exact(store, seeder):
         ("Epsilon Media", "churned", 1, 0, 0, 1, 0, 0, "2024-01-01", "2025-06-30", "ended_only"),
         ("Eta Foods", "prospect", 1, 0, 1, 0, 0, 6, "2026-08-01", "2026-10-31", "draft_only"),
         ("Gamma Health", "suspended", 1, 1, 0, 0, 15, 0, "2026-02-01", "2026-08-31", "single_live"),
+    )
+
+
+def test_invoice_cadence_and_credit_reason_mix_exact(store, seeder):
+    account_book(store, seeder)
+    cadence = report_result(store, "invoice_cadence_by_client")
+    assert cadence["alerts"] == 2
+    expect_rows(
+        cadence,
+        "client invoices contracts periods paid_invoices issued_invoices overdue_invoices "
+        "draft_invoices latest_period_end earliest_open_due period_coverage_bp cadence_state",
+        ("Alpha Retail", 6, 2, 5, 2, 2, 1, 1, "2026-05-31", "2026-04-15", 8333, "attention"),
+        ("Beta Travel", 3, 2, 3, 2, 1, 0, 0, "2026-05-31", "2026-06-15", 10000, "current"),
+        ("Gamma Health", 1, 1, 1, 0, 0, 1, 0, "2026-05-31", "2026-05-20", 10000, "attention"),
+        ("Theta Bank", 1, 1, 1, 0, 1, 0, 0, "2026-05-31", "2026-06-15", 10000, "current"),
+        ("Zeta Logistics", 1, 1, 1, 0, 1, 0, 0, "2026-03-31", "2026-04-15", 10000, "current"),
+    )
+    reasons = report_result(store, "credit_note_reason_mix")
+    assert reasons["alerts"] == 1
+    expect_rows(
+        reasons,
+        "reason notes clients invoices draft_notes issued_notes applied_notes void_notes "
+        "total_cents applied_cents open_cents share_bp latest_issued_on",
+        ("goodwill", 3, 2, 3, 0, 1, 1, 1, 2800, 1500, 1000, 5000, "2026-05-22"),
+        ("service_failure", 2, 2, 2, 0, 1, 1, 0, 2500, 500, 2000, 3333, "2026-05-28"),
+        ("billing_error", 1, 1, 1, 1, 0, 0, 0, 700, 0, 0, 1666, "2026-05-15"),
     )
