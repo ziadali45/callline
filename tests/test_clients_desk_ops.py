@@ -38,6 +38,8 @@ REPORT_NAMES = (
     "client_contract_depth",
     "invoice_cadence_by_client",
     "credit_note_reason_mix",
+    "invoice_line_mix_by_client",
+    "seat_hour_intensity_by_client",
 )
 ACTION_NAMES = ()
 PATHS = {
@@ -246,7 +248,7 @@ def account_book(store, seeder):
 
 def test_clients_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "clients")
-    assert len(REPORT_NAMES) == 17 and len(ACTION_NAMES) == 0
+    assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 0
     for name in REPORT_NAMES:
         assert "CAST(" not in REPORTS[name].sql.upper(), name
     banded = {
@@ -521,4 +523,31 @@ def test_invoice_cadence_and_credit_reason_mix_exact(store, seeder):
         ("goodwill", 3, 2, 3, 0, 1, 1, 1, 2800, 1500, 1000, 5000, "2026-05-22"),
         ("service_failure", 2, 2, 2, 0, 1, 1, 0, 2500, 500, 2000, 3333, "2026-05-28"),
         ("billing_error", 1, 1, 1, 1, 0, 0, 0, 700, 0, 0, 1666, "2026-05-15"),
+    )
+
+
+def test_invoice_line_mix_and_seat_hour_intensity_exact(store, seeder):
+    account_book(store, seeder)
+    lines = report_result(store, "invoice_line_mix_by_client")
+    assert lines["alerts"] == 1
+    expect_rows(
+        lines,
+        "client lines open_lines void_lines descriptions invoices open_quantity "
+        "open_amount_cents avg_open_quantity_x100 void_bp line_state",
+        ("Alpha Retail", 4, 3, 1, 3, 2, 1050, 105000, 35000, 2500, "has_void"),
+        ("Beta Travel", 3, 3, 0, 3, 1, 822, 82200, 27400, 0, "clean"),
+        ("Theta Bank", 2, 2, 0, 2, 1, 95, 9500, 4750, 0, "clean"),
+        ("Gamma Health", 1, 1, 0, 1, 1, 45, 4500, 4500, 0, "clean"),
+    )
+    intensity = report_result(store, "seat_hour_intensity_by_client")
+    assert intensity["alerts"] == 2
+    expect_rows(
+        intensity,
+        "client live_contracts seats service_hours hours_per_seat_x100 "
+        "seats_per_contract_x100 peak_contract_intensity_x100 intensity_state",
+        ("Zeta Logistics", 1, 25, 150, 600, 2500, 600, "high"),
+        ("Gamma Health", 1, 15, 90, 600, 1500, 600, "high"),
+        ("Beta Travel", 1, 20, 100, 500, 2000, 500, "standard"),
+        ("Alpha Retail", 2, 50, 210, 420, 2500, 450, "lean"),
+        ("Theta Bank", 1, 35, 140, 400, 3500, 400, "lean"),
     )
