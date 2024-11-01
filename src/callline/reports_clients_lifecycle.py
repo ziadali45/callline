@@ -132,3 +132,42 @@ report(
     ),
     alert=("open_cents", 1500),
 )
+
+report(
+    "invoice_line_mix_by_client",
+    "clients",
+    "Invoice line composition and void share by client",
+    (
+        "SELECT c.name AS client, COUNT(*) AS lines, SUM(l.status = 'open') AS open_lines, "
+        "SUM(l.status = 'void') AS void_lines, COUNT(DISTINCT l.description) AS descriptions, "
+        "COUNT(DISTINCT l.invoice) AS invoices, SUM(CASE WHEN l.status = 'open' THEN "
+        "l.quantity ELSE 0 END) AS open_quantity, SUM(CASE WHEN l.status = 'open' THEN "
+        "l.amount ELSE 0 END) AS open_amount_cents, SUM(CASE WHEN l.status = 'open' THEN "
+        "l.quantity ELSE 0 END) * 100 / MAX(SUM(l.status = 'open'), 1) AS "
+        "avg_open_quantity_x100, SUM(l.status = 'void') * 10000 / COUNT(*) AS void_bp, "
+        "CASE WHEN SUM(l.status = 'void') > 0 THEN 'has_void' ELSE 'clean' END AS line_state "
+        "FROM invoice_line l JOIN client_invoice i ON i.id = l.invoice JOIN contract k ON "
+        "k.id = i.contract JOIN client c ON c.id = k.client GROUP BY c.name "
+        "ORDER BY lines DESC, client"
+    ),
+    alert=("void_lines", 0),
+)
+
+report(
+    "seat_hour_intensity_by_client",
+    "clients",
+    "Service hour intensity per committed seat by client",
+    (
+        "SELECT c.name AS client, COUNT(*) AS live_contracts, SUM(k.seat_commitment) AS "
+        "seats, SUM(k.service_hours) AS service_hours, SUM(k.service_hours) * 100 / "
+        "SUM(k.seat_commitment) AS hours_per_seat_x100, SUM(k.seat_commitment) * 100 / "
+        "COUNT(*) AS seats_per_contract_x100, MAX(k.service_hours * 100 / "
+        "k.seat_commitment) AS peak_contract_intensity_x100, CASE WHEN "
+        "SUM(k.service_hours) * 100 / SUM(k.seat_commitment) >= 600 THEN 'high' WHEN "
+        "SUM(k.service_hours) * 100 / SUM(k.seat_commitment) >= 450 THEN 'standard' ELSE "
+        "'lean' END AS intensity_state FROM contract k JOIN client c ON c.id = k.client "
+        "WHERE k.status IN ('active','expiring') GROUP BY c.name "
+        "ORDER BY hours_per_seat_x100 DESC, seats DESC, client"
+    ),
+    alert=("hours_per_seat_x100", 550),
+)
