@@ -46,7 +46,9 @@ REPORT_NAMES = (
 )
 ASSIGN = "assign_account_manager"
 ACTIVATE = "activate_prospect_with_contract"
-ACTION_NAMES = (ASSIGN, ACTIVATE)
+FLAG = "flag_expiring_contracts"
+END = "end_contract_cleanly"
+ACTION_NAMES = (ASSIGN, ACTIVATE, FLAG, END)
 PATHS = {
     ("client", "active"): ("active",),
     ("client", "suspended"): ("active", "suspended"),
@@ -253,7 +255,7 @@ def account_book(store, seeder):
 
 def test_clients_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "clients")
-    assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 2
+    assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 4
     for name in REPORT_NAMES:
         assert "CAST(" not in REPORTS[name].sql.upper(), name
     banded = {
@@ -600,3 +602,67 @@ def test_activate_prospect_with_contract_and_refusals(store, seeder):
     refuse_action(store, "client_no_draft_contract", ACTIVATE, client=bare["code"])
     assert status_of(store, "client", bare["code"]) == "prospect"
     assert status_of(store, "client", alpha["code"]) == "active"
+
+
+def test_flag_expiring_contracts_and_refusals(store, seeder):
+    book = account_book(store, seeder)
+    theta, alpha, epsilon = book["clients"][7], book["clients"][0], book["clients"][4]
+    core = book["contracts"][9]
+    result = act(store, FLAG, client=theta["code"], as_of=AS_OF, window_days=180)
+    assert result == {
+        "client": theta["code"],
+        "as_of": AS_OF,
+        "window_days": 180,
+        "until": "2026-11-28",
+        "flagged_contracts": [core["code"]],
+        "seats": 35,
+    }
+    assert status_of(store, "contract", core["code"]) == "expiring"
+    for code, client, as_of, window in (
+        ("client_not_live", epsilon, AS_OF, 90),
+        ("window_out_of_range", alpha, AS_OF, 0),
+        ("window_out_of_range", alpha, AS_OF, 181),
+        ("no_contracts_in_window", alpha, AS_OF, 30),
+        ("flag_bad_date", alpha, "not-a-date", 90),
+    ):
+        refuse_action(store, code, FLAG, client=client["code"], as_of=as_of, window_days=window)
+    assert status_of(store, "contract", book["contracts"][0]["code"]) == "active"
+    assert status_of(store, "contract", book["contracts"][1]["code"]) == "expiring"
+
+
+def test_end_contract_cleanly_and_refusals(store, seeder):
+    book = account_book(store, seeder)
+    beta_main, beta_seasonal = book["contracts"][2], book["contracts"][3]
+    for code, contract in (
+        ("contract_open_invoices", beta_main),
+        ("contract_not_live", beta_seasonal),
+    ):
+        refuse_action(store, code, END, contract=contract["code"], reason="exit")
+    assert status_of(store, "contract", beta_main["code"]) == "active"
+    kappa = put(store, seeder, "client", "active", name="Kappa Works", industry="retail",
+                country="EG", account_manager="Maya", credit_limit=100000)
+    made = put(store, seeder, "contract", "active", client=kappa["id"], name="Kappa core",
+               starts_on="2026-01-01", ends_on="2026-12-31", monthly_fee=50000,
+               seat_commitment=12, service_hours=60)
+    card = put(store, seeder, "rate_card", "active", contract=made["id"], name="Kappa base",
+               per_minute=20, per_ticket=500, after_hours_uplift=30,
+               effective_from="2026-01-01")
+    draft_card = put(store, seeder, "rate_card", "draft", contract=made["id"],
+                     name="Kappa next", per_minute=22, per_ticket=550,
+                     after_hours_uplift=35, effective_from="2026-07-01")
+    draft_invoice = put(store, seeder, "client_invoice", "draft", contract=made["id"],
+                        period_start="2026-06-01", period_end="2026-06-30", subtotal=10000,
+                        tax=2000, total=12000, due_on="2026-07-15")
+    result = act(store, END, contract=made["code"], reason="mutual exit")
+    assert result == {
+        "contract": made["code"],
+        "status": "ended",
+        "superseded_cards": [card["code"], draft_card["code"]],
+        "voided_draft_invoices": [draft_invoice["code"]],
+        "seats_released": 12,
+        "service_hours_released": 60,
+    }
+    assert status_of(store, "contract", made["code"]) == "ended"
+    assert status_of(store, "rate_card", card["code"]) == "superseded"
+    assert status_of(store, "rate_card", draft_card["code"]) == "superseded"
+    assert status_of(store, "client_invoice", draft_invoice["code"]) == "void"
