@@ -213,8 +213,7 @@ def churn_client_cleanly(ctx: ActionContext) -> dict[str, Any]:
         (client["id"],),
     ).fetchall()
     ended = [ctx.move("contract", row["id"], "ended", reason)["code"] for row in rows]
-    churned = ctx.move_through("client", client, "suspended", "churned", reason) \
-        if client["status"] == "suspended" else ctx.move("client", client["id"], "churned", reason)
+    churned = ctx.move("client", client["id"], "churned", reason)
     return {
         "client": churned["code"],
         "status": churned["status"],
