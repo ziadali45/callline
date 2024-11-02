@@ -8,17 +8,20 @@ figure is a money ageing figure. Action payloads are exact dicts and
 refusals assert their stable code with the named tables unchanged.
 """
 
-from callline import reports_clients_desk, reports_clients_lifecycle
+from callline import actions_clients_desk, records, reports_clients_desk, reports_clients_lifecycle
 from callline.reports_engine import REPORTS
 from harness import (
+    act,
     assert_desk_registered,
     assert_reports_empty_quiet,
     expect_rows,
+    refuse_action,
     report_result,
+    status_of,
     walk_record,
 )
 
-REGISTERED = (reports_clients_desk, reports_clients_lifecycle)
+REGISTERED = (actions_clients_desk, reports_clients_desk, reports_clients_lifecycle)
 AS_OF = "2026-06-01"
 REPORT_NAMES = (
     "client_portfolio_by_manager",
@@ -41,7 +44,9 @@ REPORT_NAMES = (
     "invoice_line_mix_by_client",
     "seat_hour_intensity_by_client",
 )
-ACTION_NAMES = ()
+ASSIGN = "assign_account_manager"
+ACTIVATE = "activate_prospect_with_contract"
+ACTION_NAMES = (ASSIGN, ACTIVATE)
 PATHS = {
     ("client", "active"): ("active",),
     ("client", "suspended"): ("active", "suspended"),
@@ -248,7 +253,7 @@ def account_book(store, seeder):
 
 def test_clients_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "clients")
-    assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 0
+    assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 2
     for name in REPORT_NAMES:
         assert "CAST(" not in REPORTS[name].sql.upper(), name
     banded = {
@@ -551,3 +556,47 @@ def test_invoice_line_mix_and_seat_hour_intensity_exact(store, seeder):
         ("Alpha Retail", 2, 50, 210, 420, 2500, 450, "lean"),
         ("Theta Bank", 1, 35, 140, 400, 3500, 400, "lean"),
     )
+
+
+def test_assign_account_manager_and_refusals(store, seeder):
+    book = account_book(store, seeder)
+    zeta, alpha, epsilon = book["clients"][5], book["clients"][0], book["clients"][4]
+    result = act(store, ASSIGN, client=zeta["code"], manager="Maya")
+    assert result == {
+        "client": zeta["code"],
+        "status": "active",
+        "previous_manager": None,
+        "manager": "Maya",
+        "live_contracts": 1,
+        "seats": 25,
+    }
+    assert records.get_record(store, "client", zeta["code"])["account_manager"] == "Maya"
+    for code, client, manager in (
+        ("client_churned", epsilon, "Maya"),
+        ("manager_unchanged", alpha, "Maya"),
+        ("manager_blank", alpha, "  "),
+    ):
+        refuse_action(store, code, ASSIGN, client=client["code"], manager=manager)
+    assert records.get_record(store, "client", alpha["code"])["account_manager"] == "Maya"
+    assert records.get_record(store, "client", epsilon["code"])["account_manager"] == "Omar"
+
+
+def test_activate_prospect_with_contract_and_refusals(store, seeder):
+    book = account_book(store, seeder)
+    delta, alpha = book["clients"][3], book["clients"][0]
+    pilot = book["contracts"][5]
+    result = act(store, ACTIVATE, client=delta["code"])
+    assert result == {
+        "client": delta["code"],
+        "status": "active",
+        "activated_contracts": [pilot["code"]],
+        "seats": 8,
+    }
+    assert status_of(store, "client", delta["code"]) == "active"
+    assert status_of(store, "contract", pilot["code"]) == "active"
+    refuse_action(store, "client_not_prospect", ACTIVATE, client=alpha["code"])
+    bare = put(store, seeder, "client", "prospect", name="Iota Solo", industry="retail",
+               country="EG", account_manager=None, credit_limit=100000)
+    refuse_action(store, "client_no_draft_contract", ACTIVATE, client=bare["code"])
+    assert status_of(store, "client", bare["code"]) == "prospect"
+    assert status_of(store, "client", alpha["code"]) == "active"
