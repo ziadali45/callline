@@ -176,3 +176,49 @@ def end_contract_cleanly(ctx: ActionContext) -> dict[str, Any]:
         "seats_released": ended["seat_commitment"],
         "service_hours_released": ended["service_hours"],
     }
+
+
+@action(
+    "churn_client_cleanly",
+    "clients",
+    "Churn a prospect or suspended client with nothing live or overdue",
+    ref("client", "client"),
+    text("reason"),
+)
+def churn_client_cleanly(ctx: ActionContext) -> dict[str, Any]:
+    client = ctx.record("client", ctx.param("client"))
+    ctx.require_status(
+        client,
+        ("prospect", "suspended"),
+        "client_not_churnable",
+        "only a prospect or suspended client can be churned",
+    )
+    ctx.require_zero(
+        "SELECT COUNT(*) FROM contract WHERE client = ? AND status IN ('active','expiring')",
+        (client["id"],),
+        "client_has_live_contracts",
+        "live contracts stand against this client",
+    )
+    ctx.require_zero(
+        "SELECT COUNT(*) FROM client_invoice i JOIN contract k ON k.id = i.contract "
+        "WHERE k.client = ? AND i.status = 'overdue'",
+        (client["id"],),
+        "client_has_overdue",
+        "overdue invoices stand against this client",
+    )
+    reason = str(ctx.param("reason"))
+    rows = ctx.store.conn.execute(
+        "SELECT id, seat_commitment FROM contract WHERE client = ? AND status = 'draft' "
+        "ORDER BY id",
+        (client["id"],),
+    ).fetchall()
+    ended = [ctx.move("contract", row["id"], "ended", reason)["code"] for row in rows]
+    churned = ctx.move_through("client", client, "suspended", "churned", reason) \
+        if client["status"] == "suspended" else ctx.move("client", client["id"], "churned", reason)
+    return {
+        "client": churned["code"],
+        "status": churned["status"],
+        "previous_status": client["status"],
+        "ended_draft_contracts": ended,
+        "draft_seats_released": sum(int(row["seat_commitment"]) for row in rows),
+    }
