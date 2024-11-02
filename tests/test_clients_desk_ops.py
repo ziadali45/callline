@@ -48,7 +48,8 @@ ASSIGN = "assign_account_manager"
 ACTIVATE = "activate_prospect_with_contract"
 FLAG = "flag_expiring_contracts"
 END = "end_contract_cleanly"
-ACTION_NAMES = (ASSIGN, ACTIVATE, FLAG, END)
+CHURN = "churn_client_cleanly"
+ACTION_NAMES = (ASSIGN, ACTIVATE, FLAG, END, CHURN)
 PATHS = {
     ("client", "active"): ("active",),
     ("client", "suspended"): ("active", "suspended"),
@@ -255,7 +256,7 @@ def account_book(store, seeder):
 
 def test_clients_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "clients")
-    assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 4
+    assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 5
     for name in REPORT_NAMES:
         assert "CAST(" not in REPORTS[name].sql.upper(), name
     banded = {
@@ -666,3 +667,38 @@ def test_end_contract_cleanly_and_refusals(store, seeder):
     assert status_of(store, "rate_card", card["code"]) == "superseded"
     assert status_of(store, "rate_card", draft_card["code"]) == "superseded"
     assert status_of(store, "client_invoice", draft_invoice["code"]) == "void"
+
+
+def test_churn_client_cleanly_and_refusals(store, seeder):
+    book = account_book(store, seeder)
+    delta, gamma, alpha, epsilon = (book["clients"][i] for i in (3, 2, 0, 4))
+    pilot = book["contracts"][5]
+    for code, client in (
+        ("client_not_churnable", alpha),
+        ("client_not_churnable", epsilon),
+        ("client_has_live_contracts", gamma),
+    ):
+        refuse_action(store, code, CHURN, client=client["code"], reason="exit")
+    assert status_of(store, "client", gamma["code"]) == "suspended"
+    assert status_of(store, "contract", book["contracts"][4]["code"]) == "active"
+    result = act(store, CHURN, client=delta["code"], reason="never started")
+    assert result == {
+        "client": delta["code"],
+        "status": "churned",
+        "previous_status": "prospect",
+        "ended_draft_contracts": [pilot["code"]],
+        "draft_seats_released": 8,
+    }
+    assert status_of(store, "client", delta["code"]) == "churned"
+    assert status_of(store, "contract", pilot["code"]) == "ended"
+    lambda_ = put(store, seeder, "client", "suspended", name="Lambda Labs",
+                  industry="media", country="EG", account_manager="Omar",
+                  credit_limit=100000)
+    made = put(store, seeder, "contract", "ended", client=lambda_["id"],
+               name="Lambda old", starts_on="2025-01-01", ends_on="2025-12-31",
+               monthly_fee=50000, seat_commitment=5, service_hours=20)
+    put(store, seeder, "client_invoice", "overdue", contract=made["id"],
+        period_start="2025-12-01", period_end="2025-12-31", subtotal=10000,
+        tax=2000, total=12000, due_on="2026-01-15")
+    refuse_action(store, "client_has_overdue", CHURN, client=lambda_["code"], reason="exit")
+    assert status_of(store, "client", lambda_["code"]) == "suspended"
