@@ -702,3 +702,18 @@ def test_churn_client_cleanly_and_refusals(store, seeder):
         tax=2000, total=12000, due_on="2026-01-15")
     refuse_action(store, "client_has_overdue", CHURN, client=lambda_["code"], reason="exit")
     assert status_of(store, "client", lambda_["code"]) == "suspended"
+
+
+def test_churn_suspended_client_without_book(store, seeder):
+    account_book(store, seeder)
+    mu = put(store, seeder, "client", "suspended", name="Mu Studio", industry="media",
+             country="AE", account_manager=None, credit_limit=100000)
+    result = act(store, CHURN, client=mu["code"], reason="closed")
+    assert result == {
+        "client": mu["code"],
+        "status": "churned",
+        "previous_status": "suspended",
+        "ended_draft_contracts": [],
+        "draft_seats_released": 0,
+    }
+    assert status_of(store, "client", mu["code"]) == "churned"
