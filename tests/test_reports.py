@@ -84,6 +84,22 @@ BANDED_EMPTY.update(
         "team_membership_tenure_bands": _banded(
             ("0-89", "90-364", "365-729", "730+"), "band members teams agents leads share_bp"
         ),
+        "contract_elapsed_bands": _banded(
+            ("not_started", "0-25", "26-50", "51-75", "76-100", "past_end"),
+            "band contracts seats service_hours share_bp",
+        ),
+        "contract_end_horizon_counts": _banded(
+            ("past_end", "0-30", "31-90", "91-180", "181+"),
+            "band contracts clients seats service_hours share_bp urgent_contracts",
+        ),
+        "contract_term_bands": _banded(
+            ("0-90", "91-180", "181-365", "366+"),
+            "band contracts live_contracts seats service_hours share_bp",
+        ),
+        "rate_card_freshness_bands": _banded(
+            ("0-90", "91-180", "181-365", "366+"),
+            "band cards contracts clients max_uplift_pct share_bp",
+        ),
     }
 )
 
