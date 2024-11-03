@@ -14,7 +14,7 @@ import pytest
 from callline import records
 from callline.actions import run_action
 from callline.reports_engine import run_report
-from harness import ACTOR, refused, run_json
+from harness import ACTOR, refuse_action, refused, run_json
 
 ACTIVE = ("training", "active")
 
@@ -396,13 +396,33 @@ def test_people_queue_actions_happy_paths(seeder):
 def test_people_queue_action_refusals_roll_back(seeder):
     seed = seeder.seed
     who = mk(seeder, "agent", ACTIVE, name="PQ Blocked Agent")
-    refused("bad_transition", act, seeder, "activate_agent", agent=who["code"])
+    refuse_action(
+        seeder.store,
+        "bad_transition",
+        "activate_agent",
+        agent=who["code"],
+    )
     applicant = mk(seeder, "agent", name="PQ Blocked Applicant")
-    refused("bad_transition", act, seeder, "activate_agent", agent=applicant["code"])
+    refuse_action(
+        seeder.store,
+        "bad_transition",
+        "activate_agent",
+        agent=applicant["code"],
+    )
     assert status(seeder, "agent", applicant["code"]) == "applicant"
-    refused("not_found", act, seeder, "activate_agent", agent="AGT-9999")
+    refuse_action(
+        seeder.store,
+        "not_found",
+        "activate_agent",
+        agent="AGT-9999",
+    )
     retired = mk(seeder, "queue", ("active", "paused", "retired"), name="PQ Retired Queue")
-    refused("bad_transition", act, seeder, "activate_queue", queue=retired["code"])
+    refuse_action(
+        seeder.store,
+        "bad_transition",
+        "activate_queue",
+        queue=retired["code"],
+    )
     home = mk(seeder, "team", name="PQ Home Team", max_size=4)
     home_member = seed("team_member", team=home["id"], agent=who["id"])
     peer = mk(seeder, "agent", ACTIVE, name="PQ Home Peer")
@@ -469,7 +489,12 @@ def test_people_queue_action_refusals_roll_back(seeder):
     ],
 )
 def test_people_queue_action_param_refusals(seeder, name, params, code):
-    refused(code, act, seeder, name, **params)
+    refuse_action(
+        seeder.store,
+        code,
+        name,
+        **params,
+    )
 
 
 def test_team_capacity_and_skill_dates(seeder):

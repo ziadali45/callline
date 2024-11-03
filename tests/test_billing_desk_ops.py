@@ -18,7 +18,6 @@ from harness import (
     move_record,
     named_agent,
     refuse_action,
-    refused,
     report_result,
     status_of,
     walk_record,
@@ -634,7 +633,13 @@ def test_supersede_rate_card_refusals_unchanged(store, seeder):
         "after_hours_uplift": 55,
         "effective_from": "2026-07-01",
     }
-    refused("rate_card_not_active", act, store, SUPERSEDE, rate_card=draft["code"], **terms)
+    refuse_action(
+        store,
+        "rate_card_not_active",
+        SUPERSEDE,
+        rate_card=draft["code"],
+        **terms,
+    )
     card = rate_card(seeder, store, on, "Delta base", 20, 500, 50, "2026-03-01")
     refuse_action(
         store,
