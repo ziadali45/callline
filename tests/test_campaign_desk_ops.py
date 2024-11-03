@@ -5,7 +5,7 @@ from __future__ import annotations
 from callline import actions_campaign_desk, records, reports_campaign_desk
 from callline.actions_engine import ACTIONS
 from callline.reports_engine import REPORTS
-from harness import act, assert_reports_empty_quiet, refused, status_of, table_rows
+from harness import act, assert_reports_empty_quiet, refuse_action, refused, status_of, table_rows
 from harness import report_result as rows
 from harness import walk_record as walk
 
@@ -485,10 +485,9 @@ def test_exhaust_lead_attempts_guard(store, seeder):
     fresh = lead(store, seeder, on_list, "Fresh", "contacted", attempts=5)
     for index in range(5):
         attempt(seeder, fresh, ada, "busy", f"2026-03-0{index + 1}T10:00:00+00:00")
-    refused(
-        "lead_attempts_remaining",
-        act,
+    refuse_action(
         store,
+        "lead_attempts_remaining",
         "exhaust_lead_attempts_guard",
         lead=fresh["code"],
         reason="early",
@@ -500,10 +499,9 @@ def test_exhaust_lead_attempts_guard(store, seeder):
     for index in range(5):
         attempt(seeder, winner, ada, "busy", f"2026-03-0{index + 1}T11:00:00+00:00")
     attempt(seeder, winner, ada, "converted", "2026-03-06T11:00:00+00:00")
-    refused(
-        "lead_already_converted",
-        act,
+    refuse_action(
         store,
+        "lead_already_converted",
         "exhaust_lead_attempts_guard",
         lead=winner["code"],
         reason="wrong",
@@ -511,19 +509,17 @@ def test_exhaust_lead_attempts_guard(store, seeder):
     assert status_of(store, "lead", winner["code"]) == "contacted"
 
     quiet = lead(store, seeder, on_list, "Quiet", "do_not_call", attempts=6)
-    refused(
-        "lead_not_open",
-        act,
+    refuse_action(
         store,
+        "lead_not_open",
         "exhaust_lead_attempts_guard",
         lead=quiet["code"],
         reason="wrong",
     )
     assert status_of(store, "lead", quiet["code"]) == "do_not_call"
-    refused(
-        "lead_not_open",
-        act,
+    refuse_action(
         store,
+        "lead_not_open",
         "exhaust_lead_attempts_guard",
         lead=spent["code"],
         reason="again",
@@ -586,10 +582,9 @@ def test_convert_lead_sale_disposition(store, seeder):
 def test_pause_campaign_budget_guard(store, seeder):
     alpha = campaign(store, seeder, "Alpha", budget=100000, target_conversions=5)
     converted_leads(store, seeder, alpha, 2, "A")
-    refused(
-        "campaign_budget_remaining",
-        act,
+    refuse_action(
         store,
+        "campaign_budget_remaining",
         "pause_campaign_budget_guard",
         campaign=alpha["code"],
         spent_cents=99999,
@@ -612,10 +607,9 @@ def test_pause_campaign_budget_guard(store, seeder):
         "target_conversions": 5,
         "cost_per_conversion_cents": 50000,
     }
-    refused(
-        "campaign_not_active",
-        act,
+    refuse_action(
         store,
+        "campaign_not_active",
         "pause_campaign_budget_guard",
         campaign=alpha["code"],
         spent_cents=100000,
@@ -631,10 +625,9 @@ def test_pause_campaign_budget_guard(store, seeder):
     )
     assert result["converted"] == 0 and result["cost_per_conversion_cents"] == 45000
     gamma = campaign(store, seeder, "Gamma", target="draft", budget=1000)
-    refused(
-        "campaign_not_active",
-        act,
+    refuse_action(
         store,
+        "campaign_not_active",
         "pause_campaign_budget_guard",
         campaign=gamma["code"],
         spent_cents=1000,
@@ -646,10 +639,9 @@ def test_pause_campaign_budget_guard(store, seeder):
 def test_retire_script_superseded(store, seeder):
     first = script(store, seeder, "Pitch", 1, "active")
     script(store, seeder, "Pitch", 2, "approved")
-    refused(
-        "script_not_superseded",
-        act,
+    refuse_action(
         store,
+        "script_not_superseded",
         "retire_script_superseded",
         script=first["code"],
         reason="early",
@@ -665,10 +657,9 @@ def test_retire_script_superseded(store, seeder):
     }
     assert status_of(store, "script", newer["code"]) == "active"
     draft = script(store, seeder, "Care", 1, "draft")
-    refused(
-        "script_not_active",
-        act,
+    refuse_action(
         store,
+        "script_not_active",
         "retire_script_superseded",
         script=draft["code"],
         reason="draft",
@@ -678,10 +669,9 @@ def test_retire_script_superseded(store, seeder):
 
 def test_archive_knowledge_reviewed(store, seeder):
     old = article(store, seeder, "Billing old", "billing", "2026-03-01")
-    refused(
-        "knowledge_no_replacement",
-        act,
+    refuse_action(
         store,
+        "knowledge_no_replacement",
         "archive_knowledge_reviewed",
         article=old["code"],
         reviewed_on="2026-03-01",
@@ -689,10 +679,9 @@ def test_archive_knowledge_reviewed(store, seeder):
     )
     assert status_of(store, "knowledge_article", old["code"]) == "published"
     article(store, seeder, "Billing fresh", "billing", "2026-09-01")
-    refused(
-        "knowledge_review_not_due",
-        act,
+    refuse_action(
         store,
+        "knowledge_review_not_due",
         "archive_knowledge_reviewed",
         article=old["code"],
         reviewed_on="2026-02-28",
@@ -713,10 +702,9 @@ def test_archive_knowledge_reviewed(store, seeder):
         "replacements": 1,
     }
     draft = article(store, seeder, "Shipping draft", "shipping", "2026-03-01", "draft")
-    refused(
-        "knowledge_not_live",
-        act,
+    refuse_action(
         store,
+        "knowledge_not_live",
         "archive_knowledge_reviewed",
         article=draft["code"],
         reviewed_on="2026-03-01",

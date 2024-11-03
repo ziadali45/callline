@@ -71,15 +71,18 @@ BANDED_EMPTY.update(
         ),
         "language_coverage_by_language": _banded(
             ("ar", "de", "en", "es", "fr"),
-            "language speakers share_bp teams_covered expert_speakers on_leave_speakers uncovered_teams",
+            "language speakers share_bp teams_covered expert_speakers "
+            "on_leave_speakers uncovered_teams",
         ),
         "roster_load_by_weekday": _banded(
             ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"),
-            "weekday entries agents patterns planned published worked absent cancelled absent_bp share_bp",
+            "weekday entries agents patterns planned published worked "
+            "absent cancelled absent_bp share_bp",
         ),
         "staffing_plan_horizon_bands": _banded(
             ("past", "0-7", "8-30", "31+"),
-            "band plans approved draft required_agents planned_agents effective_agents share_bp stale_approved",
+            "band plans approved draft required_agents planned_agents "
+            "effective_agents share_bp stale_approved",
         ),
         "team_membership_tenure_bands": _banded(
             ("0-89", "90-364", "365-729", "730+"), "band members teams agents leads share_bp"

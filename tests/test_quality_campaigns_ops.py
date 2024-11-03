@@ -9,7 +9,7 @@ import pytest
 from callline import records
 from callline.registry import ENTITIES
 from callline.store import Store
-from harness import ACTOR, Seeder, act, error_payload, refused, run_json, status_of
+from harness import ACTOR, Seeder, act, error_payload, refuse_action, refused, run_json, status_of
 from harness import named_agent as agent
 from harness import report_result as rows
 
@@ -313,7 +313,12 @@ def test_finalise_qa_exact_and_refusals(store, seeder):
     assert status_of(store, "qa_evaluation", ev["code"]) == "final"
     for target in ("draft", "submitted", "final"):
         other = qa(store, seeder, ada, eve, 83, target)
-        refused("bad_transition", act, store, "finalise_qa", evaluation=other["code"])
+        refuse_action(
+            store,
+            "bad_transition",
+            "finalise_qa",
+            evaluation=other["code"],
+        )
         assert status_of(store, "qa_evaluation", other["code"]) == target
 
 
@@ -322,18 +327,16 @@ def test_complete_coaching_exact_and_refusals(store, seeder):
     session = seeder.seed(
         "coaching_session", agent=ada["id"], coach=coach["id"], scheduled_at="2026-02-10 09:00"
     )
-    refused(
-        "missing_param",
-        act,
+    refuse_action(
         store,
+        "missing_param",
         "complete_coaching",
         session=session["code"],
         outcome="improved",
     )
-    refused(
-        "coaching_parties",
-        act,
+    refuse_action(
         store,
+        "coaching_parties",
         "complete_coaching",
         session=session["code"],
         outcome="improved",
@@ -351,10 +354,9 @@ def test_complete_coaching_exact_and_refusals(store, seeder):
     assert (done["status"], done["completed_at"]) == ("completed", "2026-02-10 10:30")
     for target in ("completed", "missed", "cancelled"):
         other = coaching(store, seeder, ada, coach, target, outcome="original")
-        refused(
-            "bad_transition",
-            act,
+        refuse_action(
             store,
+            "bad_transition",
             "complete_coaching",
             session=other["code"],
             outcome="overwritten",
@@ -378,19 +380,17 @@ def test_enrol_agent_exact_duplicate_full_and_release(store, seeder):
     enrollment = records.get_record(store, "training_enrollment", result["enrollment"])
     assert (enrollment["course"], enrollment["agent"]) == (on_course["id"], ada["id"])
     assert (enrollment["enrolled_on"], enrollment["status"]) == ("2026-02-15", "enrolled")
-    refused(
-        "duplicate_value",
-        act,
+    refuse_action(
         store,
+        "duplicate_value",
         "enrol_agent",
         course=on_course["code"],
         agent=ada["code"],
         enrolled_on="2026-02-16",
     )
-    refused(
-        "course_capacity",
-        act,
+    refuse_action(
         store,
+        "course_capacity",
         "enrol_agent",
         course=on_course["code"],
         agent=ben["code"],
@@ -420,7 +420,12 @@ def test_start_and_pause_campaign_exact_and_refusals(store, seeder):
         "ready_lists": 2,
     }
     assert status_of(store, "campaign", owner["code"]) == "active"
-    refused("bad_transition", act, store, "start_campaign", campaign=owner["code"])
+    refuse_action(
+        store,
+        "bad_transition",
+        "start_campaign",
+        campaign=owner["code"],
+    )
     assert act(store, "pause_campaign", campaign=owner["code"], reason="list quality") == {
         "campaign": owner["code"]
     }
@@ -429,16 +434,30 @@ def test_start_and_pause_campaign_exact_and_refusals(store, seeder):
     assert "active->paused: list quality" in paused["notes"]
     assert act(store, "start_campaign", campaign=owner["code"])["ready_lists"] == 2
     assert status_of(store, "campaign", owner["code"]) == "active"  # resumed from paused
-    refused("missing_param", act, store, "pause_campaign", campaign=owner["code"])
+    refuse_action(
+        store,
+        "missing_param",
+        "pause_campaign",
+        campaign=owner["code"],
+    )
     for target in ("draft", "paused", "completed", "cancelled"):
         other = campaign(store, seeder, f"Cannot pause {target}", target)
-        refused(
-            "bad_transition", act, store, "pause_campaign", campaign=other["code"], reason="why not"
+        refuse_action(
+            store,
+            "bad_transition",
+            "pause_campaign",
+            campaign=other["code"],
+            reason="why not",
         )
         assert status_of(store, "campaign", other["code"]) == target
     done = campaign(store, seeder, "Finished", "completed")
     camp_list(store, seeder, done, "ready-b", "ready")
-    refused("bad_transition", act, store, "start_campaign", campaign=done["code"])
+    refuse_action(
+        store,
+        "bad_transition",
+        "start_campaign",
+        campaign=done["code"],
+    )
 
 
 @pytest.mark.parametrize("list_target", [None, "loading", "exhausted", "archived"])
@@ -446,7 +465,12 @@ def test_start_campaign_without_ready_list_refused(store, seeder, list_target):
     owner = campaign(store, seeder, "Not ready")
     if list_target is not None:
         camp_list(store, seeder, owner, "only-list", list_target)
-    refused("campaign_not_ready", act, store, "start_campaign", campaign=owner["code"])
+    refuse_action(
+        store,
+        "campaign_not_ready",
+        "start_campaign",
+        campaign=owner["code"],
+    )
     assert status_of(store, "campaign", owner["code"]) == "draft"
 
 
@@ -456,7 +480,12 @@ def test_approve_script_and_ready_list_exact_and_refusals(store, seeder):
     assert status_of(store, "script", draft["code"]) == "approved"
     for target in ("approved", "active", "retired"):
         other = script(store, seeder, f"settled-{target}", target)
-        refused("bad_transition", act, store, "approve_script", script=other["code"])
+        refuse_action(
+            store,
+            "bad_transition",
+            "approve_script",
+            script=other["code"],
+        )
         assert status_of(store, "script", other["code"]) == target
     owner = campaign(store, seeder, "Lists")
     loading = camp_list(store, seeder, owner, "fresh-list", "loading")
@@ -464,7 +493,12 @@ def test_approve_script_and_ready_list_exact_and_refusals(store, seeder):
     assert status_of(store, "campaign_list", loading["code"]) == "ready"
     for target in ("ready", "in_use", "exhausted", "archived"):
         other = camp_list(store, seeder, owner, f"settled-{target}", target)
-        refused("bad_transition", act, store, "ready_campaign_list", list=other["code"])
+        refuse_action(
+            store,
+            "bad_transition",
+            "ready_campaign_list",
+            list=other["code"],
+        )
         assert status_of(store, "campaign_list", other["code"]) == target
 
 
