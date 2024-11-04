@@ -6,7 +6,6 @@ exact payload plus the records it leaves behind, and every refusal by
 its stable code with the records unchanged.
 """
 
-
 import callline.actions_workforce_desk  # registers the actions
 import callline.reports_workforce_desk  # registers the reports
 import callline.reports_workforce_service  # noqa: F401  (registers the reports)
@@ -18,7 +17,7 @@ from harness import (
     assert_reports_empty_quiet,
     move_record,
     named_agent,
-    refused,
+    refuse_action,
     report_result,
     status_of,
 )
@@ -836,10 +835,9 @@ def test_approve_staffing_plan_gap_guard(store, seeder):
     alpha = queue(seeder, "Alpha")
     published(seeder, store, alpha, 600, 300)
     draft = plan(seeder, store, alpha, 10, 12, 10)
-    refused(
-        "staffing_gap_too_wide",
-        act,
+    refuse_action(
         store,
+        "staffing_gap_too_wide",
         "approve_staffing_plan_gap_guard",
         plan=draft["code"],
         max_gap=1,
@@ -855,10 +853,9 @@ def test_approve_staffing_plan_gap_guard(store, seeder):
         "gap": 2,
     }
     assert status_of(store, "staffing_plan", draft["code"]) == "approved"
-    refused(
-        "plan_not_draft",
-        act,
+    refuse_action(
         store,
+        "plan_not_draft",
         "approve_staffing_plan_gap_guard",
         plan=draft["code"],
         max_gap=2,
@@ -869,29 +866,26 @@ def test_approve_staffing_plan_gap_guard(store, seeder):
 def test_approve_staffing_plan_gap_guard_refusals(store, seeder):
     alpha, beta = queue(seeder, "Alpha"), queue(seeder, "Beta")
     short = plan(seeder, store, alpha, 10, 10, 20)
-    refused(
-        "staffing_gap",
-        act,
+    refuse_action(
         store,
+        "staffing_gap",
         "approve_staffing_plan_gap_guard",
         plan=short["code"],
         max_gap=5,
     )
     assert status_of(store, "staffing_plan", short["code"]) == "draft"
     uncovered = plan(seeder, store, beta, 5, 6, 10)
-    refused(
-        "forecast_not_published",
-        act,
+    refuse_action(
         store,
+        "forecast_not_published",
         "approve_staffing_plan_gap_guard",
         plan=uncovered["code"],
         max_gap=5,
     )
     assert status_of(store, "staffing_plan", uncovered["code"]) == "draft"
-    refused(
-        "not_found",
-        act,
+    refuse_action(
         store,
+        "not_found",
         "approve_staffing_plan_gap_guard",
         plan="STF-9999",
         max_gap=5,
@@ -901,10 +895,9 @@ def test_approve_staffing_plan_gap_guard_refusals(store, seeder):
 def test_excuse_adherence_event(store, seeder):
     ada = active_agent(seeder, store, "ada")
     event = adherence(seeder, store, ada, "late_login", 20)
-    refused(
-        "adherence_over_excuse_cap",
-        act,
+    refuse_action(
         store,
+        "adherence_over_excuse_cap",
         "excuse_adherence_event",
         event=event["code"],
         max_minutes=15,
@@ -925,10 +918,9 @@ def test_excuse_adherence_event(store, seeder):
         "max_minutes": 20,
     }
     assert status_of(store, "adherence_event", event["code"]) == "excused"
-    refused(
-        "adherence_not_recorded",
-        act,
+    refuse_action(
         store,
+        "adherence_not_recorded",
         "excuse_adherence_event",
         event=event["code"],
         max_minutes=20,
@@ -940,10 +932,9 @@ def test_excuse_adherence_event(store, seeder):
 def test_excuse_adherence_event_inactive_agent(store, seeder):
     rookie = named_agent(seeder, "rookie")  # still an applicant
     event = adherence(seeder, store, rookie, "early_logout", 10)
-    refused(
-        "agent_not_active",
-        act,
+    refuse_action(
         store,
+        "agent_not_active",
         "excuse_adherence_event",
         event=event["code"],
         max_minutes=30,
@@ -951,10 +942,9 @@ def test_excuse_adherence_event_inactive_agent(store, seeder):
     )
     assert status_of(store, "adherence_event", event["code"]) == "recorded"
     confirmed = adherence(seeder, store, rookie, "late_login", 10, path=("excused", "confirmed"))
-    refused(
-        "adherence_not_recorded",
-        act,
+    refuse_action(
         store,
+        "adherence_not_recorded",
         "excuse_adherence_event",
         event=confirmed["code"],
         max_minutes=30,
@@ -976,10 +966,9 @@ def test_flag_break_overrun(store, seeder):
         "utilisation_bp": 8000,
     }
     assert status_of(store, "break_entry", near["code"]) == "flagged"
-    refused(
-        "break_not_closed",
-        act,
+    refuse_action(
         store,
+        "break_not_closed",
         "flag_break_overrun",
         entry=near["code"],
         reason="again",
@@ -991,20 +980,18 @@ def test_flag_break_overrun_refusals(store, seeder):
     ada = active_agent(seeder, store, "ada")
     meal = aux(seeder, "Meal", "rest", True, 30)
     within = break_entry(seeder, store, ada, meal, 15, path=("closed",))
-    refused(
-        "break_within_limit",
-        act,
+    refuse_action(
         store,
+        "break_within_limit",
         "flag_break_overrun",
         entry=within["code"],
         reason="review",
     )
     assert status_of(store, "break_entry", within["code"]) == "closed"
     still_open = break_entry(seeder, store, ada, meal, 30)
-    refused(
-        "break_not_closed",
-        act,
+    refuse_action(
         store,
+        "break_not_closed",
         "flag_break_overrun",
         entry=still_open["code"],
         reason="review",
@@ -1032,10 +1019,9 @@ def test_publish_forecast_supersede(store, seeder):
     assert status_of(store, "forecast", older["code"]) == "superseded"
     assert status_of(store, "forecast", other["code"]) == "published"
     assert status_of(store, "forecast", future["code"]) == "published"
-    refused(
-        "forecast_not_draft",
-        act,
+    refuse_action(
         store,
+        "forecast_not_draft",
         "publish_forecast_supersede",
         forecast=draft["code"],
     )
@@ -1045,25 +1031,28 @@ def test_publish_forecast_supersede(store, seeder):
 def test_publish_forecast_supersede_empty_refusal(store, seeder):
     alpha = queue(seeder, "Alpha")
     empty = forecast(seeder, store, alpha, 0, 300)
-    refused(
-        "forecast_empty",
-        act,
+    refuse_action(
         store,
+        "forecast_empty",
         "publish_forecast_supersede",
         forecast=empty["code"],
     )
     assert status_of(store, "forecast", empty["code"]) == "draft"
-    refused("not_found", act, store, "publish_forecast_supersede", forecast="FOR-9999")
+    refuse_action(
+        store,
+        "not_found",
+        "publish_forecast_supersede",
+        forecast="FOR-9999",
+    )
 
 
 def test_close_break_entry(store, seeder):
     ada = active_agent(seeder, store, "ada")
     meal = aux(seeder, "Meal", "rest", True, 30)
     entry = break_entry(seeder, store, ada, meal, 0)
-    refused(
-        "break_limit",
-        act,
+    refuse_action(
         store,
+        "break_limit",
         "close_break_entry",
         entry=entry["code"],
         ended_at="2026-04-01T08:31:00+00:00",
@@ -1072,10 +1061,9 @@ def test_close_break_entry(store, seeder):
     unchanged = records.get_record(store, "break_entry", entry["code"])
     assert unchanged["status"] == "open" and unchanged["minutes"] == 0
     assert unchanged["ended_at"] is None
-    refused(
-        "break_ends_before_start",
-        act,
+    refuse_action(
         store,
+        "break_ends_before_start",
         "close_break_entry",
         entry=entry["code"],
         ended_at="2026-04-01T07:59:00+00:00",
@@ -1098,10 +1086,9 @@ def test_close_break_entry(store, seeder):
     }
     closed = records.get_record(store, "break_entry", entry["code"])
     assert closed["status"] == "closed" and closed["minutes"] == 25
-    refused(
-        "break_not_open",
-        act,
+    refuse_action(
         store,
+        "break_not_open",
         "close_break_entry",
         entry=entry["code"],
         ended_at="2026-04-01T08:26:00+00:00",
