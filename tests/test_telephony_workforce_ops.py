@@ -6,7 +6,7 @@ from callline import analytics, records
 from callline.reports import REPORTS
 from callline.reports_engine import run_report
 from callline.store import Store
-from harness import ACTOR, Seeder, act, refused, run_json
+from harness import ACTOR, Seeder, act, refuse_action, refused, run_json
 from harness import move_record as move
 from harness import walk_record as walk
 
@@ -349,7 +349,12 @@ def test_assign_and_disable_extension(store, seeder):
     queue = seeder.seed("queue", name="Ext Queue")
     agent = seeder.seed("agent", name="New Owner")
     ext = seeder.seed("extension", number="7301", queue=queue["id"])
-    refused("bad_transition", act, store, "disable_extension", extension=ext["code"])
+    refuse_action(
+        store,
+        "bad_transition",
+        "disable_extension",
+        extension=ext["code"],
+    )
     assert act(store, "assign_extension", extension=ext["code"], agent=agent["code"]) == {
         "extension": ext["code"],
         "number": "7301",
@@ -365,7 +370,12 @@ def test_assign_and_disable_extension(store, seeder):
     updated = records.get_record(store, "extension", ext["code"])
     assert (updated["agent"], updated["status"]) == (other["id"], "assigned")
     assert act(store, "disable_extension", extension=ext["code"]) == {"extension": ext["code"]}
-    refused("bad_transition", act, store, "disable_extension", extension=ext["code"])
+    refuse_action(
+        store,
+        "bad_transition",
+        "disable_extension",
+        extension=ext["code"],
+    )
     act(store, "assign_extension", extension=ext["code"], agent=agent["code"])
     updated = records.get_record(store, "extension", ext["code"])
     assert (updated["agent"], updated["status"]) == (agent["id"], "disabled")  # stays disabled
@@ -376,13 +386,39 @@ def test_publish_forecast_and_unknown_records(store, seeder):
     fc = forecast(seeder, queue, 321, 234, date="2026-06-02", start="08:00")
     assert act(store, "publish_forecast", forecast=fc["code"]) == {"forecast": fc["code"]}
     assert records.get_record(store, "forecast", fc["code"])["status"] == "published"
-    refused("bad_transition", act, store, "publish_forecast", forecast=fc["code"])
+    refuse_action(
+        store,
+        "bad_transition",
+        "publish_forecast",
+        forecast=fc["code"],
+    )
     move(store, "forecast", fc, "superseded")
-    refused("bad_transition", act, store, "publish_forecast", forecast=fc["code"])
+    refuse_action(
+        store,
+        "bad_transition",
+        "publish_forecast",
+        forecast=fc["code"],
+    )
     ext = seeder.seed("extension", number="7304", queue=queue["id"])
-    refused("not_found", act, store, "assign_extension", extension=ext["code"], agent="AGT-9998")
-    refused("not_found", act, store, "disable_extension", extension="EXT-9999")
-    refused("not_found", act, store, "publish_forecast", forecast="FOR-9999")
+    refuse_action(
+        store,
+        "not_found",
+        "assign_extension",
+        extension=ext["code"],
+        agent="AGT-9998",
+    )
+    refuse_action(
+        store,
+        "not_found",
+        "disable_extension",
+        extension="EXT-9999",
+    )
+    refuse_action(
+        store,
+        "not_found",
+        "publish_forecast",
+        forecast="FOR-9999",
+    )
     updated = records.get_record(store, "extension", ext["code"])
     assert (updated["agent"], updated["queue"], updated["status"]) == (
         None,

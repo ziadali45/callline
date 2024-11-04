@@ -15,7 +15,7 @@ from harness import (
     act,
     assert_desk_registered,
     assert_reports_empty_quiet,
-    refused,
+    refuse_action,
     row_tuples,
     status_of,
 )
@@ -547,10 +547,9 @@ def test_cancel_shift_with_cover_action_and_refusals(store, seeder):
         ("shift_not_cancellable", gone, ben),
     ]
     for code, target, cover in cases:
-        refused(
-            code,
-            act,
+        refuse_action(
             store,
+            code,
             "cancel_shift_with_cover",
             shift=target["code"],
             cover=cover["code"],
@@ -569,20 +568,18 @@ def test_approve_leave_with_balance_action_and_refusals(store, seeder):
     wanted = leave(seeder, store, ada, "annual", "2026-06-01", "2026-06-05", 5)
     for day in ("2026-06-01", "2026-06-03", "2026-06-08"):
         shift(seeder, store, ada, where, day, "08:00", "16:00")
-    refused(
-        "leave_allowance_exceeded",
-        act,
+    refuse_action(
         store,
+        "leave_allowance_exceeded",
         "approve_leave_with_balance",
         leave=wanted["code"],
         allowance_days=14,
-    )  # 10 used + 5 wanted > 14
+    )
     assert status_of(store, "leave_request", wanted["code"]) == "requested"
     overlap = leave(seeder, store, ada, "unpaid", "2026-05-12", "2026-05-14", 3)
-    refused(
-        "leave_overlap",
-        act,
+    refuse_action(
         store,
+        "leave_overlap",
         "approve_leave_with_balance",
         leave=overlap["code"],
         allowance_days=99,
@@ -598,18 +595,16 @@ def test_approve_leave_with_balance_action_and_refusals(store, seeder):
         "scheduled_shifts": 2,
     }
     assert status_of(store, "leave_request", wanted["code"]) == "approved"
-    refused(
-        "leave_not_requested",
-        act,
+    refuse_action(
         store,
+        "leave_not_requested",
         "approve_leave_with_balance",
         leave=wanted["code"],
         allowance_days=99,
     )
-    refused(
-        "out_of_range",
-        act,
+    refuse_action(
         store,
+        "out_of_range",
         "approve_leave_with_balance",
         leave=overlap["code"],
         allowance_days=0,
@@ -633,7 +628,12 @@ def test_complete_swap_action_and_refusals(store, seeder):
     }
     assert records.get_record(store, "shift", main_shift["code"])["agent"] == ben["id"]
     assert status_of(store, "shift_swap", main["code"]) == "completed"
-    refused("swap_not_open", act, store, "complete_swap", swap=main["code"])
+    refuse_action(
+        store,
+        "swap_not_open",
+        "complete_swap",
+        swap=main["code"],
+    )
     approved_shift = shift(seeder, store, ada, where, "2026-06-02", "08:00", "16:00")
     approved = swap(seeder, store, approved_shift, ada, ben, ("approved",))
     assert act(store, "complete_swap", swap=approved["code"])["cover"] == ben["code"]
@@ -666,7 +666,12 @@ def test_complete_swap_action_and_refusals(store, seeder):
         ("cover_absent", absent, absent_shift, ada["id"]),
     ]
     for code, record, target, owner in cases:
-        refused(code, act, store, "complete_swap", swap=record["code"])
+        refuse_action(
+            store,
+            code,
+            "complete_swap",
+            swap=record["code"],
+        )
         assert status_of(store, "shift_swap", record["code"]) == "requested"
         assert records.get_record(store, "shift", target["code"])["agent"] == owner
 
@@ -691,10 +696,9 @@ def test_mark_roster_worked_action_and_refusals(store, seeder):
     assert status_of(store, "roster_entry", second["code"]) == "worked"
     assert status_of(store, "roster_entry", elsewhere["code"]) == "planned"
     assert status_of(store, "roster_entry", tomorrow["code"]) == "published"
-    refused(
-        "roster_none_published",
-        act,
+    refuse_action(
         store,
+        "roster_none_published",
         "mark_roster_worked",
         work_date="2026-06-01",
         queue=where["code"],
@@ -702,39 +706,35 @@ def test_mark_roster_worked_action_and_refusals(store, seeder):
 
     published = roster(seeder, store, ada, early, "2026-06-03", where, ("published",))
     roster(seeder, store, ben, early, "2026-06-03", where)
-    refused(
-        "roster_unpublished_entries",
-        act,
+    refuse_action(
         store,
+        "roster_unpublished_entries",
         "mark_roster_worked",
         work_date="2026-06-03",
         queue=where["code"],
     )
     assert status_of(store, "roster_entry", published["code"]) == "published"
-    refused(
-        "roster_none_published",
-        act,
+    refuse_action(
         store,
+        "roster_none_published",
         "mark_roster_worked",
         work_date="2026-06-04",
         queue=where["code"],
     )
     absence(seeder, store, cy, "2026-06-05", "sick")
     absent = roster(seeder, store, cy, early, "2026-06-05", where, ("published",))
-    refused(
-        "roster_agent_absent",
-        act,
+    refuse_action(
         store,
+        "roster_agent_absent",
         "mark_roster_worked",
         work_date="2026-06-05",
         queue=where["code"],
     )
     assert status_of(store, "roster_entry", absent["code"]) == "published"
     drafted = roster(seeder, store, dee, draft, "2026-06-06", where, ("published",))
-    refused(
-        "roster_pattern_not_active",
-        act,
+    refuse_action(
         store,
+        "roster_pattern_not_active",
         "mark_roster_worked",
         work_date="2026-06-06",
         queue=where["code"],
@@ -766,29 +766,26 @@ def test_reject_overtime_over_cap_action_and_refusals(store, seeder):
     rejected = records.get_record(store, "overtime_request", wanted["code"])
     assert rejected["status"] == "rejected" and "monthly cap reached" in rejected["notes"]
     fits = overtime(seeder, store, ada, "2026-06-11", 4)  # 20 + 4 reaches, not breaches, 24
-    refused(
-        "overtime_within_cap",
-        act,
+    refuse_action(
         store,
+        "overtime_within_cap",
         "reject_overtime_over_cap",
         request=fits["code"],
         cap_hours=24,
         reason="cap",
     )
     assert status_of(store, "overtime_request", fits["code"]) == "requested"
-    refused(
-        "overtime_not_requested",
-        act,
+    refuse_action(
         store,
+        "overtime_not_requested",
         "reject_overtime_over_cap",
         request=wanted["code"],
         cap_hours=1,
         reason="cap",
     )
-    refused(
-        "out_of_range",
-        act,
+    refuse_action(
         store,
+        "out_of_range",
         "reject_overtime_over_cap",
         request=fits["code"],
         cap_hours=0,

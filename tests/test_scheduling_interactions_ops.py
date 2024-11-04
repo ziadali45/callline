@@ -10,7 +10,7 @@ import pytest
 from callline import records
 from callline.actions import run_action
 from callline.reports_engine import run_report
-from harness import ACTOR, error_payload, refused, run_json, status_of
+from harness import ACTOR, error_payload, refuse_action, refused, run_json, status_of
 
 
 def act(store, name, **params):
@@ -267,19 +267,34 @@ def test_leave_overtime_absence_and_swap_actions(store, seeder):
     result = act(store, "approve_leave", leave=approved["code"])
     assert result == {"leave": approved["code"], "days": 7}
     assert status_of(store, "leave_request", approved["code"]) == "approved"
-    refused("bad_transition", act, store, "approve_leave", leave=approved["code"])
+    refuse_action(
+        store,
+        "bad_transition",
+        "approve_leave",
+        leave=approved["code"],
+    )
     rejected = leave(seeder, ada, "unpaid", "2026-10-01", "2026-10-03", 3)
     result = act(store, "reject_leave", leave=rejected["code"], reason="no cover")
     assert result == {"leave": rejected["code"]}
     record = records.get_record(store, "leave_request", rejected["code"])
     assert record["status"] == "rejected" and "requested->rejected: no cover" in record["notes"]
-    refused("missing_param", act, store, "reject_leave", leave=rejected["code"])
+    refuse_action(
+        store,
+        "missing_param",
+        "reject_leave",
+        leave=rejected["code"],
+    )
     request = overtime(seeder, ada, 6)
     result = act(store, "approve_overtime", request=request["code"])
     assert result == {"request": request["code"], "hours": 6}
     denied = overtime(seeder, ada, 4, "2026-03-10")
     move(store, "overtime_request", denied["code"], "rejected")
-    refused("bad_transition", act, store, "approve_overtime", request=denied["code"])
+    refuse_action(
+        store,
+        "bad_transition",
+        "approve_overtime",
+        request=denied["code"],
+    )
     assert status_of(store, "overtime_request", denied["code"]) == "rejected"
     params = dict(agent=ada["code"], absence_date="2026-04-29", kind="emergency")
     result = act(store, "record_absence", **params)
@@ -290,8 +305,18 @@ def test_leave_overtime_absence_and_swap_actions(store, seeder):
         ada["id"],
         "2026-04-29",
     )
-    refused("bad_choice", act, store, "record_absence", **{**params, "kind": "holiday"})
-    refused("not_found", act, store, "record_absence", **{**params, "agent": "AGT-9999"})
+    refuse_action(
+        store,
+        "bad_choice",
+        "record_absence",
+        **{**params, "kind": "holiday"},
+    )
+    refuse_action(
+        store,
+        "not_found",
+        "record_absence",
+        **{**params, "agent": "AGT-9999"},
+    )
 
     where = queue(seeder, "Swap Act Q")
     ada, ben, cy = (agent(seeder, n) for n in ("Ada Sa", "Ben Sa", "Cy Sa"))
@@ -301,13 +326,23 @@ def test_leave_overtime_absence_and_swap_actions(store, seeder):
     assert result == {"swap": swap["code"], "shift": original["code"], "cover": ben["id"]}
     assert records.get_record(store, "shift", original["code"])["agent"] == ben["id"]
     assert status_of(store, "shift_swap", swap["code"]) == "completed"
-    refused("swap_stale", act, store, "approve_swap", swap=swap["code"])
+    refuse_action(
+        store,
+        "swap_stale",
+        "approve_swap",
+        swap=swap["code"],
+    )
     # A swap whose shift was reassigned to a third agent first is stale too,
     # and the refusal leaves both records untouched.
     second = shift(seeder, ada, where, "04-28 08", "04-28 16")
     stale = seeder.seed("shift_swap", shift=second["id"], requester=ada["id"], cover=ben["id"])
     upd(store, "shift", second["code"], agent=cy["id"])
-    refused("swap_stale", act, store, "approve_swap", swap=stale["code"])
+    refuse_action(
+        store,
+        "swap_stale",
+        "approve_swap",
+        swap=stale["code"],
+    )
     assert status_of(store, "shift_swap", stale["code"]) == "requested"
     assert records.get_record(store, "shift", second["code"])["agent"] == cy["id"]
 
@@ -319,7 +354,12 @@ def test_complete_callback_attempts_and_cap(store, seeder, start, attempts):
     if start == "due":
         move(store, "callback", record["code"], "due")
     if attempts == 5:  # completing would need a sixth attempt: refused, rolled back
-        refused("callback_attempts", act, store, "complete_callback", callback=record["code"])
+        refuse_action(
+            store,
+            "callback_attempts",
+            "complete_callback",
+            callback=record["code"],
+        )
         kept = records.get_record(store, "callback", record["code"])
         assert (kept["status"], kept["attempts"]) == ("due", 5)
         return
@@ -352,7 +392,12 @@ def test_assign_and_escalate_ticket_actions(store, seeder):
     )
     assert status_of(store, "ticket", code) == "assigned"  # untouched
     for level in (0, 4):
-        refused("out_of_range", act, store, "escalate_ticket", **{**params, "level": level})
+        refuse_action(
+            store,
+            "out_of_range",
+            "escalate_ticket",
+            **{**params, "level": level},
+        )
 
 
 CLOSE_PATHS = "open assigned assigned,in_progress assigned,in_progress,waiting "
@@ -367,7 +412,13 @@ def test_close_ticket_from_every_open_status_of(store, seeder, path):
         move(store, "ticket", open_ticket["code"], target)
     result = act(store, "close_ticket", ticket=open_ticket["code"], reason="fixed")
     assert result == {"ticket": open_ticket["code"], "status": "closed"}
-    refused("ticket_closed", act, store, "close_ticket", ticket=open_ticket["code"], reason="again")
+    refuse_action(
+        store,
+        "ticket_closed",
+        "close_ticket",
+        ticket=open_ticket["code"],
+        reason="again",
+    )
 
 
 # --- Validator refusals and boundary successes
