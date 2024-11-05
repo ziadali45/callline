@@ -135,7 +135,6 @@ def test_unknown_param_refused(store):
 
 
 def test_calls_by_queue_exact(store, seeder):
-    queue = seeder.seed("queue")
     seeder.seed("call", queue=queue["id"])
     seeder.seed("call", queue=queue["id"])
     result = run_report(store, "calls_by_queue", {})
@@ -161,9 +160,22 @@ def test_agents_without_team_exact(store, seeder):
 
 
 def test_service_levels_exact(store, seeder):
-    queue = seeder.seed("queue")
     seeder.seed("service_snapshot", queue=queue["id"], offered=100, answered=95, abandoned=5)
     result = run_report(store, "service_levels", {})
     row = next(r for r in result["rows"] if r["queue"] == queue["name"])
     assert row["offered"] == 100
     assert row["answered"] == 95
+
+
+def test_numeric_report_param_coerced_from_string(store, seeder):
+    agent = seeder.seed("agent")
+    evaluation = seeder.seed("qa_evaluation", agent=agent["id"], score=40)
+    for target in ("submitted", "calibrated", "final"):
+        records.transition_record(store, "qa_evaluation", evaluation["code"], target, ACTOR)
+    result = run_report(store, "low_qa_scores", {"below": "50"})
+    assert result["rows"] and result["rows"][0]["avg_score"] == 40
+    refused = run_report(store, "billing_due_within_window_by_client", {"within_days": "14"})
+    assert refused["rows"] == []
+    with pytest.raises(CalllineError) as caught:
+        run_report(store, "low_qa_scores", {"below": "soon"})
+    assert caught.value.code == "bad_param"
