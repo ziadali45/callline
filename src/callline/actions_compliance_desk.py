@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
@@ -25,9 +24,7 @@ def escalate_overdue_finding(ctx: ActionContext) -> dict[str, Any]:
     ctx.require_status(
         finding, ("open", "in_progress"), "finding_not_open", "only an open finding escalates"
     )
-    days_overdue = (
-        date.fromisoformat(str(ctx.param("as_of"))) - date.fromisoformat(str(finding["due_on"]))
-    ).days
+    days_overdue = ctx.age_days(ctx.param("as_of"), finding["due_on"])
     ctx.require(days_overdue > 0, "finding_not_overdue", "finding is not past its due date")
     ctx.require(
         not (finding["severity"] == "critical" and finding["status"] == "in_progress"),
@@ -81,9 +78,7 @@ def close_data_request_guard(ctx: ActionContext) -> dict[str, Any]:
             "requester still holds active granted consent",
         )
     done = ctx.move("data_request", request["id"], "fulfilled", reason)
-    late_days = max(
-        0, (date.fromisoformat(completed_on) - date.fromisoformat(str(request["due_on"]))).days
-    )
+    late_days = max(0, ctx.age_days(completed_on, request["due_on"]))
     return {
         "request": done["code"],
         "kind": done["kind"],

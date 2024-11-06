@@ -5,17 +5,12 @@ Roles rank agent, qa, senior, team_lead; a refusal writes nothing.
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
 from callline.specs import count, ref, text
 
 _RANKS = {"agent": 0, "qa": 1, "senior": 2, "team_lead": 3}
-
-
-def _days(start: object, end: object) -> int:
-    return (date.fromisoformat(str(end)) - date.fromisoformat(str(start))).days
 
 
 def _leads(ctx: ActionContext, team_id: object) -> int:
@@ -96,7 +91,7 @@ def promote_team_member_guard(ctx: ActionContext) -> dict[str, Any]:
     step = _RANKS[new_role] - _RANKS[str(member["role"])]
     ctx.require(step > 0, "promotion_not_an_increase", "new role is not above the current role")
     ctx.require(step == 1, "promotion_step_too_large", "promotion moves one role step at a time")
-    days_in_team = _days(member["joined_on"], ctx.param("as_of"))
+    days_in_team = ctx.age_days(ctx.param("as_of"), member["joined_on"])
     ctx.require(days_in_team >= 90, "promotion_tenure_short", "member needs ninety days in team")
     if new_role == "team_lead":
         experts = ctx.tally(
@@ -154,7 +149,7 @@ def renew_agent_skill_guard(ctx: ActionContext) -> dict[str, Any]:
         "renewal_expiry_not_after_certification",
         "expiry must follow certification",
     )
-    validity_days = _days(certified_on, expires_on)
+    validity_days = ctx.age_days(expires_on, certified_on)
     ctx.require(validity_days <= 730, "renewal_window_too_long", "validity exceeds two years")
     if record["expires_on"]:
         ctx.require(

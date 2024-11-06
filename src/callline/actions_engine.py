@@ -122,8 +122,15 @@ class ActionContext:
         return reason
 
     def age_days(self, as_of: object, on: object) -> int:
-        """Whole days from ``on`` to ``as_of`` (negative when future)."""
-        return (date.fromisoformat(str(as_of)) - date.fromisoformat(str(on))).days
+        """Whole days from ``on`` to ``as_of`` (negative when future).
+
+        Caller-supplied text that is not an ISO calendar date refuses
+        with a stable code instead of raising a bare ValueError.
+        """
+        try:
+            return (date.fromisoformat(str(as_of)) - date.fromisoformat(str(on))).days
+        except ValueError:
+            self.refuse("bad_date", "dates must be ISO calendar dates")
 
     def require_status(
         self, record: Record, allowed: tuple[str, ...], code: str, message: str

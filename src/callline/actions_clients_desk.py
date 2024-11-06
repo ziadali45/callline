@@ -110,7 +110,6 @@ def flag_expiring_contracts(ctx: ActionContext) -> dict[str, Any]:
     as_of = parse_date(str(ctx.param("as_of")))
     if as_of is None:
         ctx.refuse("flag_bad_date", "as_of must be an ISO calendar date")
-        raise AssertionError("unreachable")  # ctx.refuse always raises
     until = (as_of + timedelta(days=window)).isoformat()
     rows = ctx.store.conn.execute(
         "SELECT id, seat_commitment FROM contract WHERE client = ? AND status = 'active' "
@@ -145,8 +144,7 @@ def end_contract_cleanly(ctx: ActionContext) -> dict[str, Any]:
         "only an active or expiring contract can be ended",
     )
     ctx.require_zero(
-        "SELECT COUNT(*) FROM client_invoice WHERE contract = ? "
-        "AND status IN ('issued','overdue')",
+        "SELECT COUNT(*) FROM client_invoice WHERE contract = ? AND status IN ('issued','overdue')",
         (contract["id"],),
         "contract_open_invoices",
         "issued or overdue invoices stand against this contract",
