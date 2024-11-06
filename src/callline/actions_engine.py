@@ -142,6 +142,37 @@ class ActionContext:
         for sql, code, message in checks:
             self.require_zero(sql, (record["id"],), code, message)
 
+    def guarded(
+        self,
+        entity: str,
+        param: str,
+        *,
+        allowed: tuple[str, ...],
+        status_code: str,
+        status_message: str,
+        target: str,
+        reason_code: str,
+        reason_message: str = "a reason of at least eight characters is required",
+        blockers: tuple[tuple[str, str, str], ...] = (),
+        fields: tuple[str, ...] = (),
+        tally_queries: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
+        """One guarded move declared as data: status, blockers, result.
+
+        The handler supplies only what differs; fetching, the reason
+        guard, status and blocker refusals, the move, and the result
+        shape (code, status, named fields, named tallies) live here.
+        """
+        record = self.record(entity, self.param(param))
+        reason = self.reason(reason_code, reason_message)
+        self.require_status(record, allowed, status_code, status_message)
+        self.require_no_blockers(record, blockers)
+        done = self.move(entity, record["id"], target, reason)
+        result: dict[str, Any] = {param: done["code"], "status": done["status"]}
+        result.update({field: done[field] for field in fields})
+        result.update(self.tallies(record, tally_queries or {}))
+        return result
+
     def tallies(self, record: Record, queries: dict[str, str]) -> dict[str, int]:
         """Named counts for one record, each query bound to its id."""
         return {name: self.tally(sql, (record["id"],)) for name, sql in queries.items()}

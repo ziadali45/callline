@@ -215,29 +215,30 @@ def receive_purchase_order_guard(ctx: ActionContext) -> dict[str, Any]:
     text("reason"),
 )
 def close_site_guard(ctx: ActionContext) -> dict[str, Any]:
-    site = ctx.record("site", ctx.param("site"))
-    reason = ctx.reason("site_reason_short", "closure reason is too short")
-    ctx.require_status(site, ("active",), "site_not_active", "only an active site closes")
-    ctx.require_zero(
-        "SELECT COUNT(*) FROM workstation WHERE site = ? AND status != 'retired'",
-        (site["id"],),
-        "site_has_live_workstations",
-        "site still has workstations that are not retired",
+    return ctx.guarded(
+        "site",
+        "site",
+        allowed=("active",),
+        status_code="site_not_active",
+        status_message="only an active site closes",
+        target="closed",
+        reason_code="site_reason_short",
+        reason_message="closure reason is too short",
+        blockers=(
+            (
+                "SELECT COUNT(*) FROM workstation WHERE site = ? AND status != 'retired'",
+                "site_has_live_workstations",
+                "site still has workstations that are not retired",
+            ),
+            (
+                "SELECT COUNT(*) FROM agent WHERE site = ? AND status != 'exited'",
+                "site_has_agents",
+                "site still has agents who have not exited",
+            ),
+        ),
+        fields=("name", "capacity_seats"),
+        tally_queries={
+            "retired_workstations": "SELECT COUNT(*) FROM workstation "
+            "WHERE site = ? AND status = 'retired'"
+        },
     )
-    ctx.require_zero(
-        "SELECT COUNT(*) FROM agent WHERE site = ? AND status != 'exited'",
-        (site["id"],),
-        "site_has_agents",
-        "site still has agents who have not exited",
-    )
-    retired = ctx.tally(
-        "SELECT COUNT(*) FROM workstation WHERE site = ? AND status = 'retired'", (site["id"],)
-    )
-    done = ctx.move("site", site["id"], "closed", reason)
-    return {
-        "site": done["code"],
-        "name": done["name"],
-        "status": done["status"],
-        "capacity_seats": done["capacity_seats"],
-        "retired_workstations": retired,
-    }
