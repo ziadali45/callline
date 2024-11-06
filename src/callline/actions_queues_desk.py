@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
@@ -183,9 +182,7 @@ def approve_staffing_plan_guard(ctx: ActionContext) -> dict[str, Any]:
     ctx.require_status(
         plan, ("draft",), "staffing_plan_not_draft", "only a draft staffing plan approves"
     )
-    days_until = (
-        date.fromisoformat(str(plan["plan_date"])) - date.fromisoformat(str(ctx.param("as_of")))
-    ).days
+    days_until = ctx.age_days(plan["plan_date"], ctx.param("as_of"))
     ctx.require(days_until >= 0, "staffing_plan_in_past", "staffing plan date has passed")
     ctx.require(days_until <= 90, "staffing_plan_too_far", "staffing plan is beyond 90 days")
     queue = ctx.record("queue", plan["queue"])

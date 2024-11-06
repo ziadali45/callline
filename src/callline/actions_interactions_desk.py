@@ -9,10 +9,10 @@ disposition, booking the callback it owes.
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
+from callline.clock import parse_stamp
 from callline.specs import ref, text
 
 
@@ -54,8 +54,12 @@ def reschedule_callback_promise(ctx: ActionContext) -> dict[str, Any]:
         "callback_duplicate_open",
         "another open callback already covers this number on the queue",
     )
+    new_stamp = parse_stamp(new_due)
+    old_stamp = parse_stamp(str(callback["due_at"]))
+    if new_stamp is None or old_stamp is None:
+        ctx.refuse("bad_date", "callback due times must be ISO timestamps")
     done = ctx.update("callback", callback["id"], {"due_at": new_due})
-    pushed = datetime.fromisoformat(new_due) - datetime.fromisoformat(str(callback["due_at"]))
+    pushed = new_stamp - old_stamp
     return {
         "callback": done["code"],
         "status": done["status"],

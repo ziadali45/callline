@@ -83,7 +83,6 @@ def retire_headset_guard(ctx: ActionContext) -> dict[str, Any]:
     purchased = parse_date(str(headset["purchased_on"]))
     if as_of is None or purchased is None:
         ctx.refuse("headset_bad_date", "retirement dates must be ISO calendar dates")
-        raise AssertionError("unreachable")  # ctx.refuse always raises
     age_days = (as_of - purchased).days
     ctx.require(age_days >= 730, "headset_too_new_to_retire", "headset is under two years old")
     done = ctx.move_through("headset_asset", headset, "repair", "retired", reason)
@@ -119,7 +118,6 @@ def renew_software_license(ctx: ActionContext) -> dict[str, Any]:
     expires = parse_date(str(licence["expires_on"]))
     if as_of is None or new_expires is None or expires is None:
         ctx.refuse("licence_bad_date", "renewal dates must be ISO calendar dates")
-        raise AssertionError("unreachable")  # ctx.refuse always raises
     days_left = (expires - as_of).days
     ctx.require(
         0 <= days_left <= 90,
@@ -187,7 +185,6 @@ def receive_purchase_order_guard(ctx: ActionContext) -> dict[str, Any]:
     expected = parse_date(str(order["expected_on"]))
     if received is None or ordered is None or expected is None:
         ctx.refuse("order_bad_date", "receipt dates must be ISO calendar dates")
-        raise AssertionError("unreachable")  # ctx.refuse always raises
     ctx.require(
         received >= ordered,
         "order_received_before_ordered",
