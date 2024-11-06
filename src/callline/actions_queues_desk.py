@@ -101,33 +101,33 @@ def activate_sla_policy_guard(ctx: ActionContext) -> dict[str, Any]:
     text("reason"),
 )
 def retire_skill_guard(ctx: ActionContext) -> dict[str, Any]:
-    skill = ctx.record("skill", ctx.param("skill"))
-    reason = ctx.reason("skill_retire_reason_short", "retirement reason is too short")
-    ctx.require_status(skill, ("active",), "skill_not_active", "only an active skill retires")
-    ctx.require_zero(
-        "SELECT COUNT(*) FROM queue_skill qs JOIN queue q ON q.id = qs.queue "
-        "WHERE qs.skill = ? AND qs.status = 'active' AND q.status != 'retired'",
-        (skill["id"],),
-        "skill_in_queue_use",
-        "a live queue still requires this skill",
-    )
-    ctx.require_zero(
-        "SELECT COUNT(*) FROM agent_skill WHERE skill = ? AND status = 'active'",
-        (skill["id"],),
-        "skill_has_holders",
-        "agents still hold this skill",
-    )
-    done = ctx.move("skill", skill["id"], "retired", reason)
-    return {
-        "skill": done["code"],
-        "status": done["status"],
-        "queue_assignments": ctx.tally(
-            "SELECT COUNT(*) FROM queue_skill WHERE skill = ?", (skill["id"],)
+    return ctx.guarded(
+        "skill",
+        "skill",
+        allowed=("active",),
+        status_code="skill_not_active",
+        status_message="only an active skill retires",
+        target="retired",
+        reason_code="skill_retire_reason_short",
+        reason_message="retirement reason is too short",
+        blockers=(
+            (
+                "SELECT COUNT(*) FROM queue_skill qs JOIN queue q ON q.id = qs.queue "
+                "WHERE qs.skill = ? AND qs.status = 'active' AND q.status != 'retired'",
+                "skill_in_queue_use",
+                "a live queue still requires this skill",
+            ),
+            (
+                "SELECT COUNT(*) FROM agent_skill WHERE skill = ? AND status = 'active'",
+                "skill_has_holders",
+                "agents still hold this skill",
+            ),
         ),
-        "agent_holders": ctx.tally(
-            "SELECT COUNT(*) FROM agent_skill WHERE skill = ?", (skill["id"],)
-        ),
-    }
+        tally_queries={
+            "queue_assignments": "SELECT COUNT(*) FROM queue_skill WHERE skill = ?",
+            "agent_holders": "SELECT COUNT(*) FROM agent_skill WHERE skill = ?",
+        },
+    )
 
 
 @action(
