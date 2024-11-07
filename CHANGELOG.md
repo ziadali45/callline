@@ -1,10 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
-- Billing desk reports and guarded actions (ageing bands, credit
-  utilisation, void/partial-credit/suspension/renewal guards).
+- Desk depth for billing, estate, finance, queues, people,
+  interactions, and clients: exact-figure reports and guarded
+  actions with stable refusal codes.
 - Catalogue now declares 376 reports and 104 actions (922 leaves).
+- Numeric report parameters coerced before binding; bad dates in
+  actions refuse with a stable code instead of a traceback.
 
 ## 0.2.0
 
