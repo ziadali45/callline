@@ -1,12 +1,9 @@
 """Exact-figure scenarios for clients, finance, compliance, facilities."""
 
-import pytest
-
 from callline import records
 from callline.actions import run_action
-from callline.errors import CalllineError
 from callline.reports_engine import run_report
-from harness import ACTOR, run_json
+from harness import ACTOR, refuse_action, refused, run_json
 
 
 def act(store, name, **params):
@@ -19,12 +16,6 @@ def move(store, entity, record, target):
 
 def row_for(result, key, value):
     return next(row for row in result["rows"] if row[key] == value)
-
-
-def refused(code, fn, *args, **kwargs):
-    with pytest.raises(CalllineError) as caught:
-        fn(*args, **kwargs)
-    assert caught.value.code == code
 
 
 def test_clients_by_status_exact(store, seeder):
@@ -193,7 +184,12 @@ def test_activate_client_and_contract_actions(store, seeder):
     contract = seeder.seed("contract", client=client["id"], name="Eta main")
     act(store, "activate_contract", contract=contract["code"])
     assert records.get_record(store, "contract", contract["code"])["status"] == "active"
-    refused("bad_transition", act, store, "activate_client", client=client["code"])
+    refuse_action(
+        store,
+        "bad_transition",
+        "activate_client",
+        client=client["code"],
+    )
 
 
 def test_invoice_line_amount_validator(store, seeder):

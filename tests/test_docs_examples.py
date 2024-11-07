@@ -33,7 +33,7 @@ def test_readme_quick_start(db_path, capsys):
     assert "Northwind Retail" in out
     code, payload, err = run_json(db_path, capsys, "health")
     assert code == 0, err
-    assert payload["status"] in ("ok", "healthy") or payload.get("integrity") == "ok"
+    assert payload["status"] == "ok" and payload["records"] >= 0
 
 
 def test_readme_agent_flow(db_path, capsys):

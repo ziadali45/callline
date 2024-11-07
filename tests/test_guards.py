@@ -2,6 +2,8 @@ import pathlib
 import re
 import subprocess
 
+import callline.actions
+import callline.reports
 from callline.actions import ACTIONS
 from callline.registry import ENTITIES
 from callline.reports import REPORTS
@@ -91,3 +93,9 @@ def test_version_single_source():
 
     pyproject = (ROOT / "pyproject.toml").read_text()
     assert f'version = "{callline.__version__}"' in pyproject
+
+
+def test_catalogue_module_lists_have_no_duplicates():
+    for module in (callline.reports, callline.actions):
+        names = [m.__name__ for m in module._MODULES]
+        assert len(names) == len(set(names)), names

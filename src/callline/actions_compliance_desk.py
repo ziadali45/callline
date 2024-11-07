@@ -2,34 +2,29 @@
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ActionSpec, ref, text
+from callline.specs import ref, text
 
 _NEXT_SEVERITY = {"low": "medium", "medium": "high", "high": "critical", "critical": "critical"}
 
 
 @action(
-    ActionSpec(
-        "escalate_overdue_finding",
-        "compliance",
-        "Escalate an overdue audit finding one severity step",
-        "escalate_overdue_finding",
-        (ref("finding", "audit_finding"), text("as_of"), text("reason")),
-    )
+    "escalate_overdue_finding",
+    "compliance",
+    "Escalate an overdue audit finding one severity step",
+    ref("finding", "audit_finding"),
+    text("as_of"),
+    text("reason"),
 )
 def escalate_overdue_finding(ctx: ActionContext) -> dict[str, Any]:
     finding = ctx.record("audit_finding", ctx.param("finding"))
-    reason = str(ctx.param("reason")).strip()
-    ctx.require(len(reason) >= 8, "escalation_reason_short", "escalation reason is too short")
+    reason = ctx.reason("escalation_reason_short", "escalation reason is too short")
     ctx.require_status(
         finding, ("open", "in_progress"), "finding_not_open", "only an open finding escalates"
     )
-    days_overdue = (
-        date.fromisoformat(str(ctx.param("as_of"))) - date.fromisoformat(str(finding["due_on"]))
-    ).days
+    days_overdue = ctx.age_days(ctx.param("as_of"), finding["due_on"])
     ctx.require(days_overdue > 0, "finding_not_overdue", "finding is not past its due date")
     ctx.require(
         not (finding["severity"] == "critical" and finding["status"] == "in_progress"),
@@ -52,19 +47,17 @@ def escalate_overdue_finding(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "close_data_request_guard",
-        "compliance",
-        "Fulfil a data request once its guards clear",
-        "close_data_request_guard",
-        (ref("request", "data_request"), text("completed_on"), text("reason")),
-    )
+    "close_data_request_guard",
+    "compliance",
+    "Fulfil a data request once its guards clear",
+    ref("request", "data_request"),
+    text("completed_on"),
+    text("reason"),
 )
 def close_data_request_guard(ctx: ActionContext) -> dict[str, Any]:
     request = ctx.record("data_request", ctx.param("request"))
     completed_on = str(ctx.param("completed_on"))
-    reason = str(ctx.param("reason")).strip()
-    ctx.require(len(reason) >= 8, "closure_reason_short", "closure reason is too short")
+    reason = ctx.reason("closure_reason_short", "closure reason is too short")
     ctx.require_status(
         request,
         ("in_progress",),
@@ -85,9 +78,7 @@ def close_data_request_guard(ctx: ActionContext) -> dict[str, Any]:
             "requester still holds active granted consent",
         )
     done = ctx.move("data_request", request["id"], "fulfilled", reason)
-    late_days = max(
-        0, (date.fromisoformat(completed_on) - date.fromisoformat(str(request["due_on"]))).days
-    )
+    late_days = max(0, ctx.age_days(completed_on, request["due_on"]))
     return {
         "request": done["code"],
         "kind": done["kind"],
@@ -97,18 +88,15 @@ def close_data_request_guard(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "withdraw_consent_cascade_guard",
-        "compliance",
-        "Withdraw every active granted consent for one customer",
-        "withdraw_consent_cascade_guard",
-        (ref("consent", "consent_record"), text("reason")),
-    )
+    "withdraw_consent_cascade_guard",
+    "compliance",
+    "Withdraw every active granted consent for one customer",
+    ref("consent", "consent_record"),
+    text("reason"),
 )
 def withdraw_consent_cascade_guard(ctx: ActionContext) -> dict[str, Any]:
     consent = ctx.record("consent_record", ctx.param("consent"))
-    reason = str(ctx.param("reason")).strip()
-    ctx.require(len(reason) >= 8, "withdrawal_reason_short", "withdrawal reason is too short")
+    reason = ctx.reason("withdrawal_reason_short", "withdrawal reason is too short")
     ctx.require_status(
         consent, ("active",), "consent_not_active", "only active consent can be withdrawn"
     )

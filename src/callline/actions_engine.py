@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from datetime import date
+from typing import Any, NoReturn
 
 from callline import records
 from callline.errors import conflict, validation
@@ -109,6 +110,28 @@ class ActionContext:
         previous = str(record["status"])
         return self.move(entity, record["id"], target, reason), previous
 
+    def reason(
+        self,
+        code: str,
+        message: str = "a reason of at least eight characters is required",
+        minimum: int = 8,
+    ) -> str:
+        """The stripped reason parameter, refused when too short."""
+        reason = str(self.param("reason") or "").strip()
+        self.require(len(reason) >= minimum, code, message)
+        return reason
+
+    def age_days(self, as_of: object, on: object) -> int:
+        """Whole days from ``on`` to ``as_of`` (negative when future).
+
+        Caller-supplied text that is not an ISO calendar date refuses
+        with a stable code instead of raising a bare ValueError.
+        """
+        try:
+            return (date.fromisoformat(str(as_of)) - date.fromisoformat(str(on))).days
+        except ValueError:
+            self.refuse("bad_date", "dates must be ISO calendar dates")
+
     def require_status(
         self, record: Record, allowed: tuple[str, ...], code: str, message: str
     ) -> None:
@@ -117,7 +140,51 @@ class ActionContext:
     def require_zero(self, sql: str, params: tuple[object, ...], code: str, message: str) -> None:
         self.require(self.tally(sql, params) == 0, code, message)
 
-    def refuse(self, code: str, message: str) -> None:
+    def require_no_blockers(self, record: Record, checks: tuple[tuple[str, str, str], ...]) -> None:
+        """Refuse while any blocker query counts rows for this record.
+
+        Each check is (sql with one ``?`` for the record id, stable
+        code, message); the first blocker found refuses the action.
+        """
+        for sql, code, message in checks:
+            self.require_zero(sql, (record["id"],), code, message)
+
+    def guarded(
+        self,
+        entity: str,
+        param: str,
+        *,
+        allowed: tuple[str, ...],
+        status_code: str,
+        status_message: str,
+        target: str,
+        reason_code: str,
+        reason_message: str = "a reason of at least eight characters is required",
+        blockers: tuple[tuple[str, str, str], ...] = (),
+        fields: tuple[str, ...] = (),
+        tally_queries: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
+        """One guarded move declared as data: status, blockers, result.
+
+        The handler supplies only what differs; fetching, the reason
+        guard, status and blocker refusals, the move, and the result
+        shape (code, status, named fields, named tallies) live here.
+        """
+        record = self.record(entity, self.param(param))
+        reason = self.reason(reason_code, reason_message)
+        self.require_status(record, allowed, status_code, status_message)
+        self.require_no_blockers(record, blockers)
+        done = self.move(entity, record["id"], target, reason)
+        result: dict[str, Any] = {param: done["code"], "status": done["status"]}
+        result.update({field: done[field] for field in fields})
+        result.update(self.tallies(record, tally_queries or {}))
+        return result
+
+    def tallies(self, record: Record, queries: dict[str, str]) -> dict[str, int]:
+        """Named counts for one record, each query bound to its id."""
+        return {name: self.tally(sql, (record["id"],)) for name, sql in queries.items()}
+
+    def refuse(self, code: str, message: str) -> NoReturn:
         raise conflict(code, message)
 
     def require(self, condition: bool, code: str, message: str) -> None:
@@ -125,7 +192,7 @@ class ActionContext:
             raise conflict(code, message)
 
 
-def action(
+def _register(
     spec: ActionSpec,
 ) -> Callable[
     [Callable[[ActionContext], dict[str, Any]]], Callable[[ActionContext], dict[str, Any]]
@@ -140,6 +207,19 @@ def action(
         return fn
 
     return register
+
+
+def action(
+    name: str, group: str, title: str, *params: Any
+) -> Callable[
+    [Callable[[ActionContext], dict[str, Any]]], Callable[[ActionContext], dict[str, Any]]
+]:
+    """Declare an action: name, group, title, and parameter fields.
+
+    The handler function below the decorator is the implementation;
+    its registered name is the action name, derived not restated.
+    """
+    return _register(ActionSpec(name, group, title, params))
 
 
 def action_or_fail(name: str) -> ActionSpec:
@@ -186,7 +266,7 @@ def move_action(
             result[name] = record[name]
         return result
 
-    action(spec)(handler)
+    _register(spec)(handler)
 
 
 def simple_move(
@@ -205,7 +285,7 @@ def simple_move(
     key = param or entity
     params = (ref(key, entity), text("reason")) if reason else (ref(key, entity),)
     move_action(
-        ActionSpec(name, group, help_text, name, params),
+        ActionSpec(name, group, help_text, params),
         entity,
         key,
         target,

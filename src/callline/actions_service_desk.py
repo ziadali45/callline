@@ -13,17 +13,17 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ActionSpec, choice, count, ref, text
+from callline.specs import choice, count, ref, text
 
 
 @action(
-    ActionSpec(
-        "reopen_ticket",
-        "interactions",
-        "Reopen a finished ticket as a linked successor",
-        "reopen_ticket",
-        (ref("ticket", "ticket"), text("opened_at"), text("due_at"), text("reason")),
-    )
+    "reopen_ticket",
+    "interactions",
+    "Reopen a finished ticket as a linked successor",
+    ref("ticket", "ticket"),
+    text("opened_at"),
+    text("due_at"),
+    text("reason"),
 )
 def reopen_ticket(ctx: ActionContext) -> dict[str, Any]:
     ticket = ctx.record("ticket", ctx.param("ticket"))
@@ -65,19 +65,14 @@ def reopen_ticket(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "escalate_overdue_ticket",
-        "interactions",
-        "Escalate a ticket whose due time has passed",
-        "escalate_overdue_ticket",
-        (
-            ref("ticket", "ticket"),
-            ref("raised_by", "agent"),
-            count("level", minimum=1, maximum=3),
-            text("reason"),
-            text("raised_at"),
-        ),
-    )
+    "escalate_overdue_ticket",
+    "interactions",
+    "Escalate a ticket whose due time has passed",
+    ref("ticket", "ticket"),
+    ref("raised_by", "agent"),
+    count("level", minimum=1, maximum=3),
+    text("reason"),
+    text("raised_at"),
 )
 def escalate_overdue_ticket(ctx: ActionContext) -> dict[str, Any]:
     ticket = ctx.record("ticket", ctx.param("ticket"))
@@ -119,13 +114,12 @@ def escalate_overdue_ticket(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "complete_callback_with_outcome",
-        "interactions",
-        "Complete or fail a callback with a recorded outcome",
-        "complete_callback_with_outcome",
-        (ref("callback", "callback"), choice("outcome", "completed", "failed"), text("reason")),
-    )
+    "complete_callback_with_outcome",
+    "interactions",
+    "Complete or fail a callback with a recorded outcome",
+    ref("callback", "callback"),
+    choice("outcome", "completed", "failed"),
+    text("reason"),
 )
 def complete_callback_with_outcome(ctx: ActionContext) -> dict[str, Any]:
     callback = ctx.record("callback", ctx.param("callback"))
@@ -152,13 +146,11 @@ def complete_callback_with_outcome(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "assign_ticket_to_agent",
-        "interactions",
-        "Assign a ticket to an agent covering the queue skills",
-        "assign_ticket_to_agent",
-        (ref("ticket", "ticket"), ref("agent", "agent")),
-    )
+    "assign_ticket_to_agent",
+    "interactions",
+    "Assign a ticket to an agent covering the queue skills",
+    ref("ticket", "ticket"),
+    ref("agent", "agent"),
 )
 def assign_ticket_to_agent(ctx: ActionContext) -> dict[str, Any]:
     ticket = ctx.record("ticket", ctx.param("ticket"))
@@ -201,13 +193,11 @@ def assign_ticket_to_agent(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "close_survey_actioned",
-        "interactions",
-        "Action a survey response, booking detractor follow-up",
-        "close_survey_actioned",
-        (ref("survey", "survey_response"), text("followup_due")),
-    )
+    "close_survey_actioned",
+    "interactions",
+    "Action a survey response, booking detractor follow-up",
+    ref("survey", "survey_response"),
+    text("followup_due"),
 )
 def close_survey_actioned(ctx: ActionContext) -> dict[str, Any]:
     survey = ctx.record("survey_response", ctx.param("survey"))

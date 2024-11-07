@@ -6,23 +6,21 @@ counted from the bound ``AS_OF`` date. Action payloads are exact
 dicts and refusals assert their stable code with records unchanged.
 """
 
-import pytest
-
 from callline import (
     actions_telephony_desk,
     records,
     reports_telephony_desk,
     reports_telephony_retention,
 )
-from callline.actions_engine import ACTIONS
-from callline.reports_engine import REPORTS
 from harness import (
     ACTOR,
     act,
+    assert_desk_registered,
+    assert_reports_empty_quiet,
     move_record,
     named_agent,
     named_queue,
-    refused,
+    refuse_action,
     report_result,
     status_of,
     walk_record,
@@ -153,18 +151,11 @@ def policy_at(store, seeder, name, category, days, basis, status="active"):
 
 
 def test_catalogue_registers_telephony_group():
-    for name in DESK_REPORTS + RETENTION_REPORTS:
-        assert REPORTS[name].group == "telephony"
-    for name in DESK_ACTIONS:
-        assert ACTIONS[name].group == "telephony"
+    assert_desk_registered(DESK_REPORTS + RETENTION_REPORTS, DESK_ACTIONS, "telephony")
 
 
-@pytest.mark.parametrize("name", DESK_REPORTS + RETENTION_REPORTS)
-def test_reports_empty_on_fresh_store(store, name):
-    params = {"as_of": AS_OF} if name in DATED else {}
-    result = report_result(store, name, **params)
-    assert result["rows"] == []
-    assert result["alerts"] == 0
+def test_reports_empty_on_fresh_store(store):
+    assert_reports_empty_quiet(store, DESK_REPORTS + RETENTION_REPORTS, AS_OF)
 
 
 def test_trunk_headroom_by_site(store, seeder):
@@ -524,10 +515,9 @@ def test_decommission_trunk_guard(store, seeder):
     north = site(seeder, "North")
     trunk = trunk_at(store, seeder, "n1", "Alpha", 10, 10000, north["id"], "suspended")
     extension = extension_at(store, seeder, "1001", "assigned", site=north["id"])
-    refused(
-        "trunk_site_extensions_assigned",
-        act,
+    refuse_action(
         store,
+        "trunk_site_extensions_assigned",
         "decommission_trunk_guard",
         trunk=trunk["code"],
         reason="end of life",
@@ -541,19 +531,17 @@ def test_decommission_trunk_guard(store, seeder):
         "channels": 10,
         "site": north["code"],
     }
-    refused(
-        "trunk_not_suspended",
-        act,
+    refuse_action(
         store,
+        "trunk_not_suspended",
         "decommission_trunk_guard",
         trunk=trunk["code"],
         reason="again",
     )
     active = trunk_at(store, seeder, "n2", "Beta", 5, 5000, north["id"], "active")
-    refused(
-        "trunk_not_suspended",
-        act,
+    refuse_action(
         store,
+        "trunk_not_suspended",
         "decommission_trunk_guard",
         trunk=active["code"],
         reason="early",
@@ -603,36 +591,32 @@ def test_assign_extension_site_check(store, seeder):
         == north["code"]
     )
     south_ext = extension_at(store, seeder, "2001", "available", site=south["id"])
-    refused(
-        "extension_site_mismatch",
-        act,
+    refuse_action(
         store,
+        "extension_site_mismatch",
         "assign_extension_site_check",
         extension=south_ext["code"],
         agent=amy["code"],
     )
     assert status_of(store, "extension", south_ext["code"]) == "available"
-    refused(
-        "agent_not_active",
-        act,
+    refuse_action(
         store,
+        "agent_not_active",
         "assign_extension_site_check",
         extension=south_ext["code"],
         agent=cid["code"],
     )
-    refused(
-        "agent_without_site",
-        act,
+    refuse_action(
         store,
+        "agent_without_site",
         "assign_extension_site_check",
         extension=south_ext["code"],
         agent=dee["code"],
     )
     disabled = extension_at(store, seeder, "1003", "disabled", site=north["id"])
-    refused(
-        "extension_disabled",
-        act,
+    refuse_action(
         store,
+        "extension_disabled",
         "assign_extension_site_check",
         extension=disabled["code"],
         agent=amy["code"],
@@ -647,10 +631,9 @@ def test_retire_ivr_flow_live_guard(store, seeder):
     first = flow_at(store, seeder, "main", support, 1, "100", "live")
     second = flow_at(store, seeder, "main", support, 2, "100", "live")
     draft = flow_at(store, seeder, "next", support, 1, "102", "draft")
-    refused(
-        "ivr_flow_not_live",
-        act,
+    refuse_action(
         store,
+        "ivr_flow_not_live",
         "retire_ivr_flow_live_guard",
         flow=draft["code"],
         reason="early",
@@ -662,10 +645,9 @@ def test_retire_ivr_flow_live_guard(store, seeder):
         "queue": support["code"],
         "remaining_live_flows": 1,
     }
-    refused(
-        "queue_left_without_live_flow",
-        act,
+    refuse_action(
         store,
+        "queue_left_without_live_flow",
         "retire_ivr_flow_live_guard",
         flow=second["code"],
         reason="last one",
@@ -682,10 +664,9 @@ def test_recording_legal_hold_place_and_release(store, seeder):
         "previous_status": "stored",
         "retention_until": "2026-07-01",
     }
-    refused(
-        "recording_not_holdable",
-        act,
+    refuse_action(
         store,
+        "recording_not_holdable",
         "place_recording_legal_hold",
         recording=stored["code"],
         reason="again",
@@ -697,10 +678,9 @@ def test_recording_legal_hold_place_and_release(store, seeder):
         "previous_status": "legal_hold",
         "retention_until": "2026-07-01",
     }
-    refused(
-        "recording_not_on_hold",
-        act,
+    refuse_action(
         store,
+        "recording_not_on_hold",
         "release_recording_hold",
         recording=stored["code"],
         reason="again",
@@ -714,10 +694,9 @@ def test_recording_legal_hold_place_and_release(store, seeder):
         == "reviewed"
     )
     fresh = recording_at(store, seeder, support, 100, "stored")
-    refused(
-        "recording_not_on_hold",
-        act,
+    refuse_action(
         store,
+        "recording_not_on_hold",
         "release_recording_hold",
         recording=fresh["code"],
         reason="not held",

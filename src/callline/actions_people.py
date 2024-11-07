@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action, simple_move
-from callline.specs import ActionSpec, count, ref, text
+from callline.specs import count, ref, text
 
 simple_move(
     "approve_leave",
@@ -46,13 +46,7 @@ simple_move(
 
 
 @action(
-    ActionSpec(
-        "approve_swap",
-        "scheduling",
-        "Approve a shift swap and reassign",
-        "approve_swap",
-        (ref("swap", "shift_swap"),),
-    )
+    "approve_swap", "scheduling", "Approve a shift swap and reassign", ref("swap", "shift_swap")
 )
 def approve_swap(ctx: ActionContext) -> dict[str, Any]:
     swap = ctx.record("shift_swap", ctx.param("swap"))
@@ -60,15 +54,7 @@ def approve_swap(ctx: ActionContext) -> dict[str, Any]:
     return {"swap": done["code"], "shift": shift["code"], "cover": swap["cover"]}
 
 
-@action(
-    ActionSpec(
-        "publish_roster",
-        "people",
-        "Publish planned roster entries for a date",
-        "publish_roster",
-        (text("work_date"),),
-    )
-)
+@action("publish_roster", "people", "Publish planned roster entries for a date", text("work_date"))
 def publish_roster(ctx: ActionContext) -> dict[str, Any]:
     rows = ctx.store.conn.execute(
         "SELECT id FROM roster_entry WHERE work_date = ? AND status = 'planned' ORDER BY id",
@@ -79,13 +65,12 @@ def publish_roster(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "complete_coaching",
-        "quality",
-        "Complete a coaching session",
-        "complete_coaching",
-        (ref("session", "coaching_session"), text("outcome"), text("completed_at")),
-    )
+    "complete_coaching",
+    "quality",
+    "Complete a coaching session",
+    ref("session", "coaching_session"),
+    text("outcome"),
+    text("completed_at"),
 )
 def complete_coaching(ctx: ActionContext) -> dict[str, Any]:
     session = ctx.update(
@@ -98,13 +83,12 @@ def complete_coaching(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "enrol_agent",
-        "quality",
-        "Enrol an agent on a training course",
-        "enrol_agent",
-        (ref("course", "training_course"), ref("agent", "agent"), text("enrolled_on")),
-    )
+    "enrol_agent",
+    "quality",
+    "Enrol an agent on a training course",
+    ref("course", "training_course"),
+    ref("agent", "agent"),
+    text("enrolled_on"),
 )
 def enrol_agent(ctx: ActionContext) -> dict[str, Any]:
     enrollment = ctx.create(
@@ -119,13 +103,12 @@ def enrol_agent(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "record_absence",
-        "scheduling",
-        "Record and verify an absence",
-        "record_absence",
-        (ref("agent", "agent"), text("absence_date"), text("kind")),
-    )
+    "record_absence",
+    "scheduling",
+    "Record and verify an absence",
+    ref("agent", "agent"),
+    text("absence_date"),
+    text("kind"),
 )
 def record_absence(ctx: ActionContext) -> dict[str, Any]:
     absence = ctx.create(
@@ -141,13 +124,12 @@ def record_absence(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "move_agent_team",
-        "people",
-        "Move an agent to another team",
-        "move_agent_team",
-        (ref("agent", "agent"), ref("team", "team"), text("joined_on")),
-    )
+    "move_agent_team",
+    "people",
+    "Move an agent to another team",
+    ref("agent", "agent"),
+    ref("team", "team"),
+    text("joined_on"),
 )
 def move_agent_team(ctx: ActionContext) -> dict[str, Any]:
     rows = ctx.store.conn.execute(
@@ -169,18 +151,13 @@ def move_agent_team(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "certify_skill",
-        "people",
-        "Certify an agent skill at a level",
-        "certify_skill",
-        (
-            ref("agent", "agent"),
-            ref("skill", "skill"),
-            count("level", minimum=1, maximum=5),
-            text("certified_on"),
-        ),
-    )
+    "certify_skill",
+    "people",
+    "Certify an agent skill at a level",
+    ref("agent", "agent"),
+    ref("skill", "skill"),
+    count("level", minimum=1, maximum=5),
+    text("certified_on"),
 )
 def certify_skill(ctx: ActionContext) -> dict[str, Any]:
     row = ctx.store.conn.execute(
