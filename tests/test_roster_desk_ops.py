@@ -9,9 +9,16 @@ by its stable code with the records unchanged.
 import callline.actions_roster_desk
 import callline.reports_roster_desk  # noqa: F401  (registers the reports)
 from callline import records
-from callline.actions_engine import ACTIONS
-from callline.reports_engine import REPORTS, run_report
-from harness import ACTOR, act, refused, status_of
+from callline.reports_engine import run_report
+from harness import (
+    ACTOR,
+    act,
+    assert_desk_registered,
+    assert_reports_empty_quiet,
+    refuse_action,
+    row_tuples,
+    status_of,
+)
 from harness import move_record as move
 from harness import walk_record as walk
 
@@ -50,13 +57,6 @@ def result_of(store, name):
     assert result["report"] == name
     assert result["row_count"] == len(result["rows"])
     return result
-
-
-def table(result, keys):
-    """Whole ordered rows as tuples, asserting no column is left out."""
-    keys = keys.split()
-    assert all(set(row) == set(keys) for row in result["rows"])
-    return [tuple(row[key] for key in keys) for row in result["rows"]]
 
 
 def agent(seeder, store, name, stage="active"):
@@ -154,12 +154,8 @@ def count_rows(store, table):
 
 def test_roster_desk_registration_and_empty_reports(store):
     assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 5
-    for name in REPORT_NAMES:
-        assert REPORTS[name].group == "scheduling"
-        result = result_of(store, name)
-        assert result["rows"] == [] and result["alerts"] == 0
-    for name in ACTION_NAMES:
-        assert ACTIONS[name].group == "scheduling"
+    assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "scheduling")
+    assert_reports_empty_quiet(store, REPORT_NAMES, "2026-04-06")
 
 
 # --- Coverage, missed rates, breaks, and the hours balance -----------------
@@ -197,7 +193,7 @@ def test_coverage_missed_break_and_balance_reports(store, seeder):
 
     coverage = result_of(store, "queue_day_coverage")
     assert coverage["alerts"] == 0
-    assert table(
+    assert row_tuples(
         coverage, "queue work_date shifts agents scheduled_minutes break_minutes net_minutes"
     ) == [
         ("Alpha Rd", "2026-04-06", 3, 3, 960, 105, 855),
@@ -207,7 +203,7 @@ def test_coverage_missed_break_and_balance_reports(store, seeder):
     ]
     gap = result_of(store, "roster_coverage_gap_by_queue_day")
     assert gap["alerts"] == 1  # only 2026-04-08 Alpha has roster without shifts
-    assert table(gap, "queue work_date rostered shifts gap") == [
+    assert row_tuples(gap, "queue work_date rostered shifts gap") == [
         ("Alpha Rd", "2026-04-06", 2, 3, -1),
         ("Beta Rd", "2026-04-06", 0, 1, -1),
         ("Alpha Rd", "2026-04-07", 0, 1, -1),
@@ -217,18 +213,18 @@ def test_coverage_missed_break_and_balance_reports(store, seeder):
     by_queue = result_of(store, "missed_shift_rate_by_queue")
     assert by_queue["alerts"] == 2
     keys = "queue decided completed missed missed_pct_x100"
-    assert table(by_queue, keys) == [("Beta Rd", 3, 1, 2, 6666), ("Alpha Rd", 3, 2, 1, 3333)]
+    assert row_tuples(by_queue, keys) == [("Beta Rd", 3, 1, 2, 6666), ("Alpha Rd", 3, 2, 1, 3333)]
     by_agent = result_of(store, "missed_shift_rate_by_agent")
     assert by_agent["alerts"] == 3
     keys = "agent decided completed missed missed_pct_x100"
-    assert table(by_agent, keys) == [(n, 2, 1, 1, 5000) for n in ("Ada Rd", "Ben Rd", "Cy Rd")]
+    assert row_tuples(by_agent, keys) == [(n, 2, 1, 1, 5000) for n in ("Ada Rd", "Ben Rd", "Cy Rd")]
     breaks = result_of(store, "break_minute_load_by_agent")
     assert breaks["alerts"] == 1  # only Cy breaks past 15% of scheduled time
     keys = (
         "agent shifts scheduled_minutes break_minutes net_minutes "
         "break_pct_x100 break_per_shift_x100"
     )
-    assert table(breaks, keys) == [
+    assert row_tuples(breaks, keys) == [
         ("Cy Rd", 1, 240, 60, 180, 2500, 6000),
         ("Ada Rd", 3, 960, 80, 880, 833, 2666),
         ("Ben Rd", 2, 720, 60, 660, 833, 3000),
@@ -257,7 +253,7 @@ def test_coverage_missed_break_and_balance_reports(store, seeder):
         "agent status shifts net_shift_minutes overtime_hours overtime_minutes "
         "worked_minutes leave_days absences committed_minutes"
     )
-    assert table(balance, keys) == [
+    assert row_tuples(balance, keys) == [
         ("Ada Rd", "active", 3, 880, 4, 240, 1120, 2, 1, 2080),
         ("Ben Rd", "active", 2, 660, 2, 120, 780, 1, 0, 1260),
         ("Cy Rd", "training", 1, 180, 0, 0, 180, 0, 2, 180),
@@ -283,7 +279,7 @@ def test_overtime_concentration_and_premium_reports(store, seeder):
 
     by_agent = result_of(store, "overtime_concentration_by_agent")
     assert by_agent["alerts"] == 2  # Ada 50% and Ben 31.25% exceed a quarter
-    assert table(by_agent, "agent requests hours share_pct_x100") == [
+    assert row_tuples(by_agent, "agent requests hours share_pct_x100") == [
         ("Ada Ot", 2, 16, 5000),
         ("Ben Ot", 2, 10, 3125),
         ("Cy Ot", 1, 4, 1250),
@@ -291,14 +287,14 @@ def test_overtime_concentration_and_premium_reports(store, seeder):
     ]
     by_team = result_of(store, "overtime_concentration_by_team")
     assert by_team["alerts"] == 1
-    assert table(by_team, "team requests hours share_pct_x100") == [
+    assert row_tuples(by_team, "team requests hours share_pct_x100") == [
         ("North Ot", 4, 26, 8666),
         ("South Ot", 1, 4, 1333),
     ]
     premium = result_of(store, "overtime_premium_load_by_agent")
     assert premium["alerts"] == 1  # only Ada passes 1500 premium points
     keys = "agent requests hours premium_points weighted_rate_pct_x100 top_rate_pct"
-    assert table(premium, keys) == [
+    assert row_tuples(premium, keys) == [
         ("Ada Ot", 2, 16, 1600, 10000, 100),
         ("Ben Ot", 2, 10, 300, 3000, 50),
         ("Cy Ot", 1, 4, 300, 7500, 75),
@@ -330,7 +326,7 @@ def test_leave_overlap_reports(store, seeder):
         "first_agent second_agent first_kind second_kind overlap_starts_on "
         "overlap_ends_on overlap_days"
     )
-    assert table(pairs, keys) == [
+    assert row_tuples(pairs, keys) == [
         ("Ada Lo", "Ben Lo", "annual", "sick", "2026-05-06", "2026-05-08", 3),
         ("Ben Lo", "Cy Lo", "sick", "annual", "2026-05-08", "2026-05-10", 3),
         ("Ben Lo", "Dee Lo", "sick", "annual", "2026-05-07", "2026-05-09", 3),
@@ -341,7 +337,7 @@ def test_leave_overlap_reports(store, seeder):
     risk = result_of(store, "leave_overlap_risk_by_team")
     assert risk["alerts"] == 1
     keys = "team overlapping_pairs overlap_days longest_overlap_days"
-    assert table(risk, keys) == [("North Lo", 3, 7, 3)]
+    assert row_tuples(risk, keys) == [("North Lo", 3, 7, 3)]
 
 
 # --- Absence patterns --------------------------------------------------------
@@ -360,13 +356,13 @@ def test_absence_pattern_reports(store, seeder):
     assert pattern_rows["alerts"] == 1
     keys = "agent absences sick unauthorised emergency "
     keys += "other_kind verified first_absence last_absence span_days density_pct_x100"
-    assert table(pattern_rows, keys) == [
+    assert row_tuples(pattern_rows, keys) == [
         ("Ada Ab", 4, 2, 1, 1, 0, 3, "2026-04-06", "2026-04-21", 16, 2500),
         ("Ben Ab", 2, 1, 0, 0, 1, 1, "2026-04-06", "2026-04-08", 3, 6666),
     ]
     weekday = result_of(store, "absence_by_weekday_kind")
     assert weekday["alerts"] == 0  # three Monday sick absences do not exceed three
-    assert table(weekday, "weekday kind absences share_pct_x100") == [
+    assert row_tuples(weekday, "weekday kind absences share_pct_x100") == [
         (1, "emergency", 1, 1666),
         (1, "sick", 3, 5000),
         (2, "unauthorised", 1, 1666),
@@ -375,7 +371,7 @@ def test_absence_pattern_reports(store, seeder):
     lag = result_of(store, "absence_notice_lag_by_agent")
     assert lag["alerts"] == 2
     keys = "agent absences notified late_notice same_day_notice early_notice still_reported"
-    assert table(lag, keys) == [("Ada Ab", 4, 3, 1, 1, 1, 1), ("Ben Ab", 2, 2, 1, 1, 0, 1)]
+    assert row_tuples(lag, keys) == [("Ada Ab", 4, 3, 1, 1, 1, 1), ("Ben Ab", 2, 2, 1, 1, 0, 1)]
 
 
 # --- Roster backlog and pattern outcomes -------------------------------------
@@ -403,7 +399,7 @@ def test_roster_backlog_and_outcome_reports(store, seeder):
     assert backlog["alerts"] == 2
     keys = "queue entries planned published "
     keys += "worked absent cancelled unpublished_pct_x100 earliest_planned_date"
-    assert table(backlog, keys) == [
+    assert row_tuples(backlog, keys) == [
         ("Beta Ro", 3, 1, 0, 2, 0, 0, 3333, "2026-04-09"),
         ("Alpha Ro", 5, 1, 1, 1, 1, 1, 2000, "2026-04-10"),
     ]
@@ -411,7 +407,7 @@ def test_roster_backlog_and_outcome_reports(store, seeder):
     assert outcome["alerts"] == 1  # only the retired pattern has two absences
     keys = "pattern pattern_status break_minutes entries planned "
     keys += "published worked absent cancelled worked_pct_x100 planned_break_total"
-    assert table(outcome, keys) == [
+    assert row_tuples(outcome, keys) == [
         ("Early Ro", "active", 30, 4, 1, 1, 1, 1, 0, 5000, 120),
         ("Late Ro", "active", 45, 4, 1, 0, 2, 0, 1, 10000, 180),
         ("Old Ro", "retired", 15, 2, 0, 0, 0, 2, 0, 0, 30),
@@ -464,7 +460,7 @@ def test_swap_and_holiday_staffing_reports(store, seeder):
     by_requester = result_of(store, "swap_completion_by_requester")
     assert by_requester["alerts"] == 1  # Ada has three open swaps
     keys = "requester swaps completed rejected open_swaps completion_pct_x100"
-    assert table(by_requester, keys) == [
+    assert row_tuples(by_requester, keys) == [
         ("Ada Sw", 5, 2, 0, 3, 4000),
         ("Ben Sw", 1, 0, 0, 1, 0),
         ("Cy Sw", 1, 1, 0, 0, 10000),
@@ -472,7 +468,7 @@ def test_swap_and_holiday_staffing_reports(store, seeder):
     cover_load = result_of(store, "swap_cover_load_by_agent")
     assert cover_load["alerts"] == 1  # Ben completed three covers
     keys = "cover covers completed rejected open_covers requesters"
-    assert table(cover_load, keys) == [("Ben Sw", 4, 3, 0, 1, 2), ("Cy Sw", 3, 0, 0, 3, 2)]
+    assert row_tuples(cover_load, keys) == [("Ben Sw", 4, 3, 0, 1, 2), ("Cy Sw", 3, 0, 0, 3, 2)]
 
     early = pattern(seeder, store, "Early Sw", 30)
     roster(seeder, store, ada, early, "2026-04-06", where, ("published",))
@@ -493,7 +489,7 @@ def test_swap_and_holiday_staffing_reports(store, seeder):
     assert staffing["alerts"] == 1
     keys = "holiday holiday_date paid status roster_entries "
     keys += "rostered_agents shifts shift_agents scheduled_minutes unstaffed"
-    assert table(staffing, keys) == [
+    assert row_tuples(staffing, keys) == [
         ("Founders Sw", "2026-04-06", 1, "observed", 2, 2, 2, 2, 720, 0),
         ("Quiet Sw", "2026-04-13", 0, "declared", 0, 0, 0, 0, 0, 1),
         ("Busy Sw", "2026-04-20", 1, "declared", 1, 1, 1, 1, 480, 0),
@@ -551,10 +547,9 @@ def test_cancel_shift_with_cover_action_and_refusals(store, seeder):
         ("shift_not_cancellable", gone, ben),
     ]
     for code, target, cover in cases:
-        refused(
-            code,
-            act,
+        refuse_action(
             store,
+            code,
             "cancel_shift_with_cover",
             shift=target["code"],
             cover=cover["code"],
@@ -573,20 +568,18 @@ def test_approve_leave_with_balance_action_and_refusals(store, seeder):
     wanted = leave(seeder, store, ada, "annual", "2026-06-01", "2026-06-05", 5)
     for day in ("2026-06-01", "2026-06-03", "2026-06-08"):
         shift(seeder, store, ada, where, day, "08:00", "16:00")
-    refused(
-        "leave_allowance_exceeded",
-        act,
+    refuse_action(
         store,
+        "leave_allowance_exceeded",
         "approve_leave_with_balance",
         leave=wanted["code"],
         allowance_days=14,
-    )  # 10 used + 5 wanted > 14
+    )
     assert status_of(store, "leave_request", wanted["code"]) == "requested"
     overlap = leave(seeder, store, ada, "unpaid", "2026-05-12", "2026-05-14", 3)
-    refused(
-        "leave_overlap",
-        act,
+    refuse_action(
         store,
+        "leave_overlap",
         "approve_leave_with_balance",
         leave=overlap["code"],
         allowance_days=99,
@@ -602,18 +595,16 @@ def test_approve_leave_with_balance_action_and_refusals(store, seeder):
         "scheduled_shifts": 2,
     }
     assert status_of(store, "leave_request", wanted["code"]) == "approved"
-    refused(
-        "leave_not_requested",
-        act,
+    refuse_action(
         store,
+        "leave_not_requested",
         "approve_leave_with_balance",
         leave=wanted["code"],
         allowance_days=99,
     )
-    refused(
-        "out_of_range",
-        act,
+    refuse_action(
         store,
+        "out_of_range",
         "approve_leave_with_balance",
         leave=overlap["code"],
         allowance_days=0,
@@ -637,7 +628,12 @@ def test_complete_swap_action_and_refusals(store, seeder):
     }
     assert records.get_record(store, "shift", main_shift["code"])["agent"] == ben["id"]
     assert status_of(store, "shift_swap", main["code"]) == "completed"
-    refused("swap_not_open", act, store, "complete_swap", swap=main["code"])
+    refuse_action(
+        store,
+        "swap_not_open",
+        "complete_swap",
+        swap=main["code"],
+    )
     approved_shift = shift(seeder, store, ada, where, "2026-06-02", "08:00", "16:00")
     approved = swap(seeder, store, approved_shift, ada, ben, ("approved",))
     assert act(store, "complete_swap", swap=approved["code"])["cover"] == ben["code"]
@@ -670,7 +666,12 @@ def test_complete_swap_action_and_refusals(store, seeder):
         ("cover_absent", absent, absent_shift, ada["id"]),
     ]
     for code, record, target, owner in cases:
-        refused(code, act, store, "complete_swap", swap=record["code"])
+        refuse_action(
+            store,
+            code,
+            "complete_swap",
+            swap=record["code"],
+        )
         assert status_of(store, "shift_swap", record["code"]) == "requested"
         assert records.get_record(store, "shift", target["code"])["agent"] == owner
 
@@ -695,10 +696,9 @@ def test_mark_roster_worked_action_and_refusals(store, seeder):
     assert status_of(store, "roster_entry", second["code"]) == "worked"
     assert status_of(store, "roster_entry", elsewhere["code"]) == "planned"
     assert status_of(store, "roster_entry", tomorrow["code"]) == "published"
-    refused(
-        "roster_none_published",
-        act,
+    refuse_action(
         store,
+        "roster_none_published",
         "mark_roster_worked",
         work_date="2026-06-01",
         queue=where["code"],
@@ -706,39 +706,35 @@ def test_mark_roster_worked_action_and_refusals(store, seeder):
 
     published = roster(seeder, store, ada, early, "2026-06-03", where, ("published",))
     roster(seeder, store, ben, early, "2026-06-03", where)
-    refused(
-        "roster_unpublished_entries",
-        act,
+    refuse_action(
         store,
+        "roster_unpublished_entries",
         "mark_roster_worked",
         work_date="2026-06-03",
         queue=where["code"],
     )
     assert status_of(store, "roster_entry", published["code"]) == "published"
-    refused(
-        "roster_none_published",
-        act,
+    refuse_action(
         store,
+        "roster_none_published",
         "mark_roster_worked",
         work_date="2026-06-04",
         queue=where["code"],
     )
     absence(seeder, store, cy, "2026-06-05", "sick")
     absent = roster(seeder, store, cy, early, "2026-06-05", where, ("published",))
-    refused(
-        "roster_agent_absent",
-        act,
+    refuse_action(
         store,
+        "roster_agent_absent",
         "mark_roster_worked",
         work_date="2026-06-05",
         queue=where["code"],
     )
     assert status_of(store, "roster_entry", absent["code"]) == "published"
     drafted = roster(seeder, store, dee, draft, "2026-06-06", where, ("published",))
-    refused(
-        "roster_pattern_not_active",
-        act,
+    refuse_action(
         store,
+        "roster_pattern_not_active",
         "mark_roster_worked",
         work_date="2026-06-06",
         queue=where["code"],
@@ -770,29 +766,26 @@ def test_reject_overtime_over_cap_action_and_refusals(store, seeder):
     rejected = records.get_record(store, "overtime_request", wanted["code"])
     assert rejected["status"] == "rejected" and "monthly cap reached" in rejected["notes"]
     fits = overtime(seeder, store, ada, "2026-06-11", 4)  # 20 + 4 reaches, not breaches, 24
-    refused(
-        "overtime_within_cap",
-        act,
+    refuse_action(
         store,
+        "overtime_within_cap",
         "reject_overtime_over_cap",
         request=fits["code"],
         cap_hours=24,
         reason="cap",
     )
     assert status_of(store, "overtime_request", fits["code"]) == "requested"
-    refused(
-        "overtime_not_requested",
-        act,
+    refuse_action(
         store,
+        "overtime_not_requested",
         "reject_overtime_over_cap",
         request=wanted["code"],
         cap_hours=1,
         reason="cap",
     )
-    refused(
-        "out_of_range",
-        act,
+    refuse_action(
         store,
+        "out_of_range",
         "reject_overtime_over_cap",
         request=fits["code"],
         cap_hours=0,

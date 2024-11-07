@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action, simple_move
-from callline.specs import ActionSpec, count, money, ref, text
+from callline.specs import count, money, ref, text
 
 simple_move(
     "pause_campaign", "campaigns", "Pause an active campaign", "campaign", "paused", reason=True
@@ -30,13 +30,11 @@ simple_move(
 
 
 @action(
-    ActionSpec(
-        "assign_ticket",
-        "interactions",
-        "Assign a ticket to an agent",
-        "assign_ticket",
-        (ref("ticket", "ticket"), ref("agent", "agent")),
-    )
+    "assign_ticket",
+    "interactions",
+    "Assign a ticket to an agent",
+    ref("ticket", "ticket"),
+    ref("agent", "agent"),
 )
 def assign_ticket(ctx: ActionContext) -> dict[str, Any]:
     ticket = ctx.update("ticket", ctx.param("ticket"), {"agent": ctx.param("agent")})
@@ -46,19 +44,14 @@ def assign_ticket(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "escalate_ticket",
-        "interactions",
-        "Escalate a ticket",
-        "escalate_ticket",
-        (
-            ref("ticket", "ticket"),
-            ref("raised_by", "agent"),
-            count("level", minimum=1, maximum=3),
-            text("reason"),
-            text("raised_at"),
-        ),
-    )
+    "escalate_ticket",
+    "interactions",
+    "Escalate a ticket",
+    ref("ticket", "ticket"),
+    ref("raised_by", "agent"),
+    count("level", minimum=1, maximum=3),
+    text("reason"),
+    text("raised_at"),
 )
 def escalate_ticket(ctx: ActionContext) -> dict[str, Any]:
     escalation = ctx.create(
@@ -75,28 +68,17 @@ def escalate_ticket(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "complete_callback",
-        "interactions",
-        "Complete a scheduled callback",
-        "complete_callback",
-        (ref("callback", "callback"),),
-    )
+    "complete_callback",
+    "interactions",
+    "Complete a scheduled callback",
+    ref("callback", "callback"),
 )
 def complete_callback(ctx: ActionContext) -> dict[str, Any]:
     done = ctx.increment_and_move("callback", ctx.param("callback"), "attempts", "due", "completed")
     return {"callback": done["code"], "attempts": done["attempts"]}
 
 
-@action(
-    ActionSpec(
-        "start_campaign",
-        "campaigns",
-        "Start a draft campaign",
-        "start_campaign",
-        (ref("campaign", "campaign"),),
-    )
-)
+@action("start_campaign", "campaigns", "Start a draft campaign", ref("campaign", "campaign"))
 def start_campaign(ctx: ActionContext) -> dict[str, Any]:
     campaign = ctx.record("campaign", ctx.param("campaign"))
     ready = ctx.tally(
@@ -109,13 +91,13 @@ def start_campaign(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "record_lead_attempt",
-        "campaigns",
-        "Record a lead attempt outcome",
-        "record_lead_attempt",
-        (ref("lead", "lead"), ref("agent", "agent"), text("attempted_at"), text("outcome")),
-    )
+    "record_lead_attempt",
+    "campaigns",
+    "Record a lead attempt outcome",
+    ref("lead", "lead"),
+    ref("agent", "agent"),
+    text("attempted_at"),
+    text("outcome"),
 )
 def record_lead_attempt(ctx: ActionContext) -> dict[str, Any]:
     lead = ctx.record("lead", ctx.param("lead"))
@@ -142,15 +124,7 @@ def record_lead_attempt(ctx: ActionContext) -> dict[str, Any]:
     return {"attempt": attempt["code"], "attempts": attempts}
 
 
-@action(
-    ActionSpec(
-        "issue_invoice",
-        "clients",
-        "Issue a draft invoice",
-        "issue_invoice",
-        (ref("invoice", "client_invoice"),),
-    )
-)
+@action("issue_invoice", "clients", "Issue a draft invoice", ref("invoice", "client_invoice"))
 def issue_invoice(ctx: ActionContext) -> dict[str, Any]:
     invoice = ctx.record("client_invoice", ctx.param("invoice"))
     lines = ctx.tally(
@@ -167,13 +141,11 @@ def issue_invoice(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "pay_invoice",
-        "clients",
-        "Mark an invoice paid",
-        "pay_invoice",
-        (ref("invoice", "client_invoice"), money("amount")),
-    )
+    "pay_invoice",
+    "clients",
+    "Mark an invoice paid",
+    ref("invoice", "client_invoice"),
+    money("amount"),
 )
 def pay_invoice(ctx: ActionContext) -> dict[str, Any]:
     invoice = ctx.record("client_invoice", ctx.param("invoice"))
@@ -192,13 +164,11 @@ def pay_invoice(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "resolve_finding",
-        "compliance",
-        "Resolve an audit finding",
-        "resolve_finding",
-        (ref("finding", "audit_finding"), text("reason")),
-    )
+    "resolve_finding",
+    "compliance",
+    "Resolve an audit finding",
+    ref("finding", "audit_finding"),
+    text("reason"),
 )
 def resolve_finding(ctx: ActionContext) -> dict[str, Any]:
     finding = ctx.record("audit_finding", ctx.param("finding"))
@@ -209,13 +179,11 @@ def resolve_finding(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "assign_extension",
-        "telephony",
-        "Assign an extension to an agent",
-        "assign_extension",
-        (ref("extension", "extension"), ref("agent", "agent")),
-    )
+    "assign_extension",
+    "telephony",
+    "Assign an extension to an agent",
+    ref("extension", "extension"),
+    ref("agent", "agent"),
 )
 def assign_extension(ctx: ActionContext) -> dict[str, Any]:
     extension = ctx.update(
@@ -227,13 +195,11 @@ def assign_extension(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    ActionSpec(
-        "close_ticket",
-        "interactions",
-        "Resolve and close a ticket",
-        "close_ticket",
-        (ref("ticket", "ticket"), text("reason")),
-    )
+    "close_ticket",
+    "interactions",
+    "Resolve and close a ticket",
+    ref("ticket", "ticket"),
+    text("reason"),
 )
 def close_ticket(ctx: ActionContext) -> dict[str, Any]:
     ticket = ctx.record("ticket", ctx.param("ticket"))

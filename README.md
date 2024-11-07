@@ -8,8 +8,8 @@ facilities, and the money that ties client contracts to invoices.
 Callline keeps one SQLite database per operation. Every mutation is
 audited with the acting operator, every record carries a stable sequence
 code, and every report is a declared query over live data — no cached
-totals to drift. The catalogue declares 72 entities, 243 reports,
-69 actions, and 754 CLI leaves.
+totals to drift. The catalogue declares 72 entities, 376 reports,
+104 actions, and 922 CLI leaves.
 
 ## Installation
 
@@ -66,6 +66,35 @@ stdout machine-readable.
 - **Compliance** — checks, findings, data requests, breaches, complaints.
 - **Facilities** — sites, workstations, headsets, licences, vendors.
 - **Finance** — budgets, expenses, payroll, timesheets, bonuses, referrals.
+
+## Desk depth
+
+Beyond the base catalogue, each operational desk declares its own
+exact-figure reports and guarded actions over the same records:
+
+- **Service desk** — ticket ageing, breach risk, escalation load, and
+  guarded assignment, resolution, and reopen actions.
+- **Roster desk** — queue-day coverage gaps, missed-shift and overtime
+  concentration, leave overlap risk, and roster publication guards.
+- **Quality desk** — QA score bands, calibration drift, coaching
+  completion, training backlog, and evaluation finalisation guards.
+- **Campaign desk** — lead ageing and exhaustion, conversion yield by
+  list and source, cost per conversion, and do-not-call guards.
+- **Telephony desk** — trunk headroom, extension assignment, IVR
+  flow coverage, recording retention, and licence expiry guards.
+- **Workforce desk** — forecast accuracy, staffing gaps, adherence
+  patterns, shrinkage, and forecast publication guards.
+- **Compliance desk** — finding ageing bands, data-request windows,
+  breach notification risk, consent coverage, and complaint uphold
+  rates, with escalation and erasure guards.
+- **Billing desk** — credit utilisation, ageing bands, overdue
+  concentration, contract seat coverage, and guarded void, partial
+  credit, suspension, renewal, and rate-card supersession actions.
+
+Desk reports use integer basis points and whole-day ages from a
+caller-supplied `--as-of` date, so every figure is exact and
+reproducible. Desk actions refuse with stable error codes before any
+write when their guards fail, and a refusal changes nothing.
 
 ## Documentation
 
@@ -148,3 +177,18 @@ The test suite exercises the real entry point: lifecycle walks and
 refusals for every entity, exact-figure report scenarios, action
 transactions with rollback, transfer round-trips, and the examples in
 this README. See `CONTRIBUTING.md` for the full gate list.
+
+## Exit codes
+
+Every command follows one contract, in text and `--json` modes alike:
+
+- `0` — the command answered completely.
+- `1` — a negative or partial answer: a report alert fired, or an
+  import applied with per-row failures that are listed in the output.
+- `2` — unusable input or environment: unknown fields, missing
+  references, invalid transitions, fractional cents, or an unwritable
+  database path. The error carries a stable machine-readable code.
+
+Refusals are typed and loud. Nothing is silently clamped, rounded,
+defaulted, or skipped, so scripts can branch on the exit code and the
+error code without parsing prose.

@@ -122,11 +122,12 @@ def entity_sweep_cases() -> list[tuple[str, str]]:
     return [(spec.group, spec.name) for spec in ENTITIES.values()]
 
 
-def refused(code: str, fn: Any, *args: Any, **kwargs: Any) -> None:
+def refused(code: str, fn: Any, *args: Any, **kwargs: Any) -> CalllineError:
     """Assert a call refuses with exactly this stable error code."""
     with pytest.raises(CalllineError) as caught:
         fn(*args, **kwargs)
     assert caught.value.code == code
+    return caught.value
 
 
 def status_of(store: Store, entity: str, code: object) -> str:
@@ -170,3 +171,66 @@ def named_agent(seeder: Seeder, name: str) -> dict[str, Any]:
 
 def named_queue(seeder: Seeder, name: str) -> dict[str, Any]:
     return seeder.seed("queue", name=name)
+
+
+def expect_rows(result: dict[str, Any], columns: str, *rows: tuple[Any, ...]) -> None:
+    """Whole ordered rows, exact: columns name every key of every row."""
+    keys = columns.split()
+    assert result["rows"] == [dict(zip(keys, row, strict=True)) for row in rows]
+
+
+def table_rows(keys: str, *tuples: tuple[Any, ...]) -> list[dict[str, Any]]:
+    """Whole ordered rows from compact tuples, keys named once."""
+    return [dict(zip(keys.split(), values, strict=True)) for values in tuples]
+
+
+def row_tuples(result: dict[str, Any], keys: str) -> list[tuple[Any, ...]]:
+    """Rows as tuples in named-column order, asserting no column is left out."""
+    columns = keys.split()
+    assert all(set(row) == set(columns) for row in result["rows"])
+    return [tuple(row[column] for column in columns) for row in result["rows"]]
+
+
+def refuse_action(store: Store, code: str, name: str, **params: Any) -> None:
+    """Assert an action refuses with exactly this stable error code."""
+    refused(code, act, store, name, **params)
+
+
+def assert_desk_registered(report_names: Any, action_names: Any, group: str) -> None:
+    """Every named report/action is registered under exactly this group."""
+    from callline.actions_engine import ACTIONS
+    from callline.reports_engine import REPORTS
+
+    assert {n: REPORTS[n].group for n in report_names} == dict.fromkeys(report_names, group)
+    assert {n: ACTIONS[n].group for n in action_names} == dict.fromkeys(action_names, group)
+
+
+def assert_reports_empty_quiet(
+    store: Store,
+    report_names: Any,
+    as_of: str,
+    banded: dict[str, tuple[str, list[tuple[Any, ...]]]] | None = None,
+) -> None:
+    """On an empty database every report is quiet: no alerts, no rows.
+
+    Banded reports return their fixed band rows instead of no rows;
+    ``banded`` maps those names to (columns, expected tuples).
+    """
+    from callline.reports_engine import REPORTS
+
+    for name in report_names:
+        params = {
+            p: as_of
+            if p in ("as_of", "from_date", "on_date")
+            else "2026-12-31"
+            if "until" in p
+            else 14
+            for p in REPORTS[name].params
+        }
+        result = report_result(store, name, **params)
+        assert result["alerts"] == 0, name
+        if banded and name in banded:
+            columns, expected = banded[name]
+            assert row_tuples(result, columns) == expected, name
+        else:
+            assert result["rows"] == [], name

@@ -1,3 +1,6 @@
+from callline.actions import ACTIONS
+from callline.registry import ENTITIES
+from callline.reports import REPORTS
 from harness import error_payload, run_cli, run_json
 
 
@@ -9,9 +12,9 @@ def test_init_health_catalogue(db_path, capsys):
     assert payload["status"] == "ok"
     code, out, _ = run_cli(db_path, capsys, "catalogue")
     assert code == 0
-    assert "72 entities" in out
-    assert "116 reports" in out
-    assert "36 actions" in out
+    assert f"{len(ENTITIES)} entities" in out
+    assert f"{len(REPORTS)} reports" in out
+    assert f"{len(ACTIONS)} actions" in out
 
 
 def test_client_add_list_show(db_path, capsys):

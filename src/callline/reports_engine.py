@@ -16,6 +16,10 @@ from callline.store import Store
 
 REPORTS: dict[str, ReportSpec] = {}
 
+# Parameters compared numerically in SQL; CLI strings must be coerced
+# before binding or SQLite compares them as text.
+NUMERIC_PARAMS = frozenset({"within_days", "below"})
+
 
 def declare(spec: ReportSpec) -> ReportSpec:
     if spec.name in REPORTS:
@@ -55,7 +59,18 @@ def run_report(store: Store, name: str, params: dict[str, object] | None = None)
     missing = [p for p in spec.params if p not in supplied]
     if missing:
         raise validation("missing_param", f"report {name} needs: {', '.join(missing)}")
-    rows = [dict(row) for row in store.conn.execute(spec.sql, supplied).fetchall()]
+    bound: dict[str, object] = {}
+    for key, value in supplied.items():
+        if key in NUMERIC_PARAMS and isinstance(value, str):
+            try:
+                bound[key] = int(value)
+            except ValueError:
+                raise validation(
+                    "bad_param", f"report {name} parameter {key} must be an integer"
+                ) from None
+        else:
+            bound[key] = value
+    rows = [dict(row) for row in store.conn.execute(spec.sql, bound).fetchall()]
     alerts = 0
     if spec.alert_column and spec.alert_above is not None:
         for row in rows:

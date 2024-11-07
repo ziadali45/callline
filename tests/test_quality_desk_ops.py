@@ -8,9 +8,14 @@ Averages are scaled by ten and rates are per-mille integers.
 import callline.actions_quality_desk
 import callline.reports_quality_desk  # noqa: F401  (registers the reports)
 from callline import records
-from callline.actions_engine import ACTIONS
-from callline.reports_engine import REPORTS
-from harness import ACTOR, act, refused, status_of
+from harness import (
+    ACTOR,
+    act,
+    assert_desk_registered,
+    assert_reports_empty_quiet,
+    refuse_action,
+    status_of,
+)
 from harness import named_agent as agent
 from harness import report_result as rows
 
@@ -145,28 +150,20 @@ def count_rows(store, table):
 
 
 def test_quality_desk_registration_and_empty_quiet(store):
-    assert {name: REPORTS[name].group for name in REPORT_NAMES} == {
-        name: "quality" for name in REPORT_NAMES
-    }
-    assert {name: ACTIONS[name].group for name in ACTION_NAMES} == {
-        name: "quality" for name in ACTION_NAMES
-    }
+    assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "quality")
     assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 5
-    for name in REPORT_NAMES:
-        params = {}
-        if name == "certification_expiry_risk":
-            params = {"from_date": "2026-01-01", "until_date": "2026-06-30"}
-        result = rows(store, name, **params)
-        assert result["alerts"] == 0, name
-        if name == "qa_score_bands":
-            assert result["rows"] == [
-                {"band": "below_60", "band_start": 0, "evaluations": 0, "share_per_mille": 0},
-                {"band": "60_to_79", "band_start": 60, "evaluations": 0, "share_per_mille": 0},
-                {"band": "80_to_89", "band_start": 80, "evaluations": 0, "share_per_mille": 0},
-                {"band": "90_to_100", "band_start": 90, "evaluations": 0, "share_per_mille": 0},
-            ]
-        else:
-            assert result["rows"] == [], name
+    banded = {
+        "qa_score_bands": (
+            "band band_start evaluations share_per_mille",
+            [
+                ("below_60", 0, 0, 0),
+                ("60_to_79", 60, 0, 0),
+                ("80_to_89", 80, 0, 0),
+                ("90_to_100", 90, 0, 0),
+            ],
+        )
+    }
+    assert_reports_empty_quiet(store, REPORT_NAMES, "2026-01-01", banded)
 
 
 def test_qa_bands_spread_calibration_and_disputes_exact(store, seeder):
@@ -819,20 +816,18 @@ def test_dispute_qa_with_reason_exact_and_refusals(store, seeder):
     )
     assert result["status"] == "disputed" and result["score"] == 60
     short = qa(store, seeder, ada, eve, 50, "submitted")
-    refused(
-        "dispute_reason_short",
-        act,
+    refuse_action(
         store,
+        "dispute_reason_short",
         "dispute_qa_with_reason",
         evaluation=short["code"],
         reason="  nope  ",
     )
     assert status_of(store, "qa_evaluation", short["code"]) == "submitted"
     passing = qa(store, seeder, ada, eve, 80, "calibrated")  # pass mark boundary
-    refused(
-        "qa_dispute_not_needed",
-        act,
+    refuse_action(
         store,
+        "qa_dispute_not_needed",
         "dispute_qa_with_reason",
         evaluation=passing["code"],
         reason="still unhappy here",
@@ -840,10 +835,9 @@ def test_dispute_qa_with_reason_exact_and_refusals(store, seeder):
     assert status_of(store, "qa_evaluation", passing["code"]) == "calibrated"
     for target in ("draft", "final", "disputed"):
         other = qa(store, seeder, ada, eve, 50, target)
-        refused(
-            "qa_not_disputable",
-            act,
+        refuse_action(
             store,
+            "qa_not_disputable",
             "dispute_qa_with_reason",
             evaluation=other["code"],
             reason="please look again",
@@ -866,10 +860,9 @@ def test_complete_coaching_with_outcome_exact_and_refusals(store, seeder):
     assert (done["status"], done["completed_at"]) == ("completed", "2026-01-15T11:00:00+00:00")
     follow = coaching(store, seeder, ada, cara, "billing")
     before = count_rows(store, "coaching_session")
-    refused(
-        "follow_up_required",
-        act,
+    refuse_action(
         store,
+        "follow_up_required",
         "complete_coaching_with_outcome",
         session=follow["code"],
         outcome="needs_follow_up",
@@ -896,10 +889,9 @@ def test_complete_coaching_with_outcome_exact_and_refusals(store, seeder):
     assert created["scheduled_at"] == "2026-01-22T10:00:00+00:00"
     for outcome, code in [("great", "bad_coaching_outcome"), ("", "bad_coaching_outcome")]:
         other = coaching(store, seeder, ada, cara, "empathy")
-        refused(
-            code,
-            act,
+        refuse_action(
             store,
+            code,
             "complete_coaching_with_outcome",
             session=other["code"],
             outcome=outcome,
@@ -908,10 +900,9 @@ def test_complete_coaching_with_outcome_exact_and_refusals(store, seeder):
         kept = records.get_record(store, "coaching_session", other["code"])
         assert (kept["status"], kept["outcome"]) == ("scheduled", None)
     early = coaching(store, seeder, ada, cara, "empathy")
-    refused(
-        "coaching_time_order",
-        act,
+    refuse_action(
         store,
+        "coaching_time_order",
         "complete_coaching_with_outcome",
         session=early["code"],
         outcome="escalated",
@@ -920,10 +911,9 @@ def test_complete_coaching_with_outcome_exact_and_refusals(store, seeder):
     assert status_of(store, "coaching_session", early["code"]) == "scheduled"
     for target in ("completed", "missed", "cancelled"):
         other = coaching(store, seeder, ada, cara, "empathy", target)
-        refused(
-            "coaching_not_scheduled",
-            act,
+        refuse_action(
             store,
+            "coaching_not_scheduled",
             "complete_coaching_with_outcome",
             session=other["code"],
             outcome="no_change",
@@ -936,10 +926,9 @@ def test_pass_enrollment_score_guard_exact_and_refusals(store, seeder):
     ada, ben, cid, dee = (agent(seeder, n) for n in ("Ada", "Ben", "Cid", "Dee"))
     running = course(store, seeder, "Running Course", target="running")
     attending = enrol(store, seeder, running, ada, "attending")
-    refused(
-        "pass_score_too_low",
-        act,
+    refuse_action(
         store,
+        "pass_score_too_low",
         "pass_enrollment_score_guard",
         enrollment=attending["code"],
         score=59,
@@ -950,10 +939,9 @@ def test_pass_enrollment_score_guard_exact_and_refusals(store, seeder):
     assert result == {"enrollment": attending["code"], "score": 60, "course": running["code"]}
     assert status_of(store, "training_enrollment", attending["code"]) == "passed"
     enrolled = enrol(store, seeder, running, ben, "enrolled")
-    refused(
-        "enrollment_not_attending",
-        act,
+    refuse_action(
         store,
+        "enrollment_not_attending",
         "pass_enrollment_score_guard",
         enrollment=enrolled["code"],
         score=90,
@@ -962,10 +950,9 @@ def test_pass_enrollment_score_guard_exact_and_refusals(store, seeder):
     for target, who in [("draft", cid), ("completed", dee)]:
         settled = course(store, seeder, f"Course {target}", target=target)
         seat = enrol(store, seeder, settled, who, "attending")
-        refused(
-            "course_not_running",
-            act,
+        refuse_action(
             store,
+            "course_not_running",
             "pass_enrollment_score_guard",
             enrollment=seat["code"],
             score=90,
@@ -997,10 +984,9 @@ def test_schedule_coaching_for_low_qa_exact_and_refusals(store, seeder):
         "scheduled",
     )
     before = count_rows(store, "coaching_session")
-    refused(
-        "coaching_already_scheduled",
-        act,
+    refuse_action(
         store,
+        "coaching_already_scheduled",
         "schedule_coaching_for_low_qa",
         agent=ada["code"],
         coach=cara["code"],
@@ -1014,10 +1000,9 @@ def test_schedule_coaching_for_low_qa_exact_and_refusals(store, seeder):
     qa(store, seeder, dee, eve, 30, "calibrated")
     qa(store, seeder, dee, eve, 40, "calibrated")  # calibrated never counts
     for who in (ben, cid, dee):
-        refused(
-            "low_qa_not_established",
-            act,
+        refuse_action(
             store,
+            "low_qa_not_established",
             "schedule_coaching_for_low_qa",
             agent=who["code"],
             coach=cara["code"],
@@ -1025,10 +1010,9 @@ def test_schedule_coaching_for_low_qa_exact_and_refusals(store, seeder):
             scheduled_at="2026-02-01T09:00:00+00:00",
         )
     assert count_rows(store, "coaching_session") == before
-    refused(
-        "low_qa_coaching_parties",
-        act,
+    refuse_action(
         store,
+        "low_qa_coaching_parties",
         "schedule_coaching_for_low_qa",
         agent=ada["code"],
         coach=ada["code"],
@@ -1046,14 +1030,20 @@ def test_close_review_acknowledged_exact_and_refusals(store, seeder):
     assert status_of(store, "performance_review", ready["code"]) == "closed"
     for target in ("draft", "shared", "closed"):
         other = review(store, seeder, ada, ruth, 3, "2026-02-01", target)
-        refused(
-            "review_not_acknowledged", act, store, "close_review_acknowledged", review=other["code"]
+        refuse_action(
+            store,
+            "review_not_acknowledged",
+            "close_review_acknowledged",
+            review=other["code"],
         )
         assert status_of(store, "performance_review", other["code"]) == target
     blocked = review(store, seeder, ben, ruth, 2, "2026-01-01", "acknowledged")
     dispute = qa(store, seeder, ben, eve, 45, "disputed")
-    refused(
-        "review_blocked_by_dispute", act, store, "close_review_acknowledged", review=blocked["code"]
+    refuse_action(
+        store,
+        "review_blocked_by_dispute",
+        "close_review_acknowledged",
+        review=blocked["code"],
     )
     assert status_of(store, "performance_review", blocked["code"]) == "acknowledged"
     records.transition_record(store, "qa_evaluation", dispute["code"], "calibrated", ACTOR)

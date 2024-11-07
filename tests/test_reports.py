@@ -19,12 +19,101 @@ def default_params(spec):
     return {name: PARAM_DEFAULTS.get(name, 1) for name in spec.params}
 
 
+# Banded reports return their fixed band rows even with no data;
+# every other report returns no rows and no alerts on an empty store.
+BANDED_EMPTY = {
+    "finding_ageing_bands": [
+        {"band": "0-14", "findings": 0, "high_or_critical": 0, "overdue": 0, "share_bp": 0},
+        {"band": "15-30", "findings": 0, "high_or_critical": 0, "overdue": 0, "share_bp": 0},
+        {"band": "31-90", "findings": 0, "high_or_critical": 0, "overdue": 0, "share_bp": 0},
+        {"band": "91+", "findings": 0, "high_or_critical": 0, "overdue": 0, "share_bp": 0},
+    ],
+    "qa_score_bands": [
+        {"band": "below_60", "band_start": 0, "evaluations": 0, "share_per_mille": 0},
+        {"band": "60_to_79", "band_start": 60, "evaluations": 0, "share_per_mille": 0},
+        {"band": "80_to_89", "band_start": 80, "evaluations": 0, "share_per_mille": 0},
+        {"band": "90_to_100", "band_start": 90, "evaluations": 0, "share_per_mille": 0},
+    ],
+}
+
+
+def _banded(bands, columns):
+    return [
+        dict(zip(columns.split(), (band, *([0] * (len(columns.split()) - 1))), strict=True))
+        for band in bands
+    ]
+
+
+BANDED_EMPTY.update(
+    {
+        "expense_ageing_bands": _banded(
+            ("0-7", "8-30", "31-60", "61+"),
+            "band claims amount_cents largest_cents share_bp avg_age_days_x10",
+        ),
+        "headset_age_bands": _banded(
+            ("0-364", "365-729", "730-1094", "1095+"),
+            "band headsets issued repair retired cost_cents share_bp",
+        ),
+        "purchase_order_ageing_bands": _banded(
+            ("0-7", "8-30", "31-60", "61+"),
+            "band orders amount_cents overdue_expected draft approved received share_bp",
+        ),
+        "agent_skill_breadth_bands": _banded(
+            ("0", "1", "2", "3+"), "band agents expert_agents share_bp"
+        ),
+        "agent_tenure_bands": _banded(
+            ("0-89", "90-364", "365-729", "730+"),
+            "band agents active training on_leave share_bp avg_days_x10",
+        ),
+        "handle_time_bands": _banded(
+            ("0-119", "120-299", "300-599", "600-1199", "1200+"),
+            "band calls share_bp talk_seconds wrapup_seconds avg_handle_x100",
+        ),
+        "language_coverage_by_language": _banded(
+            ("ar", "de", "en", "es", "fr"),
+            "language speakers share_bp teams_covered expert_speakers "
+            "on_leave_speakers uncovered_teams",
+        ),
+        "roster_load_by_weekday": _banded(
+            ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"),
+            "weekday entries agents patterns planned published worked "
+            "absent cancelled absent_bp share_bp",
+        ),
+        "staffing_plan_horizon_bands": _banded(
+            ("past", "0-7", "8-30", "31+"),
+            "band plans approved draft required_agents planned_agents "
+            "effective_agents share_bp stale_approved",
+        ),
+        "team_membership_tenure_bands": _banded(
+            ("0-89", "90-364", "365-729", "730+"), "band members teams agents leads share_bp"
+        ),
+        "contract_elapsed_bands": _banded(
+            ("not_started", "0-25", "26-50", "51-75", "76-100", "past_end"),
+            "band contracts seats service_hours share_bp",
+        ),
+        "contract_end_horizon_counts": _banded(
+            ("past_end", "0-30", "31-90", "91-180", "181+"),
+            "band contracts clients seats service_hours share_bp urgent_contracts",
+        ),
+        "contract_term_bands": _banded(
+            ("0-90", "91-180", "181-365", "366+"),
+            "band contracts live_contracts seats service_hours share_bp",
+        ),
+        "rate_card_freshness_bands": _banded(
+            ("0-90", "91-180", "181-365", "366+"),
+            "band cards contracts clients max_uplift_pct share_bp",
+        ),
+    }
+)
+
+
 @pytest.mark.parametrize("name", sorted(REPORTS))
 def test_report_runs_empty(store, name):
     result = run_report(store, name, default_params(REPORTS[name]))
     assert result["report"] == name
-    assert isinstance(result["rows"], list)
-    assert result["alerts"] >= 0
+    assert result["alerts"] == 0
+    assert result["rows"] == BANDED_EMPTY.get(name, [])
+    assert result["row_count"] == len(result["rows"])
 
 
 def test_unknown_report_refused(store):
@@ -46,7 +135,6 @@ def test_unknown_param_refused(store):
 
 
 def test_calls_by_queue_exact(store, seeder):
-    queue = seeder.seed("queue")
     seeder.seed("call", queue=queue["id"])
     seeder.seed("call", queue=queue["id"])
     result = run_report(store, "calls_by_queue", {})
@@ -72,9 +160,22 @@ def test_agents_without_team_exact(store, seeder):
 
 
 def test_service_levels_exact(store, seeder):
-    queue = seeder.seed("queue")
     seeder.seed("service_snapshot", queue=queue["id"], offered=100, answered=95, abandoned=5)
     result = run_report(store, "service_levels", {})
     row = next(r for r in result["rows"] if r["queue"] == queue["name"])
     assert row["offered"] == 100
     assert row["answered"] == 95
+
+
+def test_numeric_report_param_coerced_from_string(store, seeder):
+    agent = seeder.seed("agent")
+    evaluation = seeder.seed("qa_evaluation", agent=agent["id"], score=40)
+    for target in ("submitted", "calibrated", "final"):
+        records.transition_record(store, "qa_evaluation", evaluation["code"], target, ACTOR)
+    result = run_report(store, "low_qa_scores", {"below": "50"})
+    assert result["rows"] and result["rows"][0]["avg_score"] == 40
+    refused = run_report(store, "billing_due_within_window_by_client", {"as_of": "2026-06-01", "within_days": "14"})
+    assert refused["rows"] == []
+    with pytest.raises(CalllineError) as caught:
+        run_report(store, "low_qa_scores", {"below": "soon"})
+    assert caught.value.code == "bad_param"

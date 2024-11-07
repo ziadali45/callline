@@ -170,8 +170,13 @@ class ActionSpec:
     name: str
     group: str
     title: str
-    handler: str
     params: tuple[Field, ...] = ()
+
+    @property
+    def handler(self) -> str:
+        # The handler is registered under the action name itself; the
+        # two were never allowed to differ, so one is derived.
+        return self.name
 
     @property
     def label(self) -> str:

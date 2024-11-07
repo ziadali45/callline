@@ -11,7 +11,7 @@ from callline import actions_service_desk, records, reports_service_desk
 from callline.actions import run_action
 from callline.actions_engine import ACTIONS
 from callline.reports_engine import REPORTS, run_report
-from harness import ACTOR, refused, status_of
+from harness import ACTOR, assert_reports_empty_quiet, refuse_action, status_of
 
 REGISTERED = (actions_service_desk, reports_service_desk)
 AS_OF = "2026-04-10T12:00:00+00:00"
@@ -473,22 +473,16 @@ def test_service_desk_reports_empty_quiet(store):
         "disposition_callback_debt_by_queue",
     )
     assert len(timed) + len(plain) == 20
-    for name in timed:
-        result = report(store, name, as_of=AS_OF)
-        assert (result["rows"], result["alerts"]) == ([], 0), name
-    for name in plain:
-        result = report(store, name)
-        assert (result["rows"], result["alerts"]) == ([], 0), name
+    assert_reports_empty_quiet(store, timed + plain, AS_OF)
 
 
 def test_reopen_ticket_action_and_refusals(store, seeder):
     where = queue(seeder, "Reopen Q")
     ada = agent(seeder, "Ada Reopen")
     live = ticket(seeder, where, "2026-04-01T09:00:00+00:00", "2026-04-02T09:00:00+00:00")
-    refused(
-        "ticket_not_finished",
-        act,
+    refuse_action(
         store,
+        "ticket_not_finished",
         "reopen_ticket",
         ticket=live["code"],
         opened_at="2026-04-10T09:00:00+00:00",
@@ -508,10 +502,9 @@ def test_reopen_ticket_action_and_refusals(store, seeder):
         subject="printer jam",
         customer="C-9",
     )
-    refused(
-        "reopen_due_before_opened",
-        act,
+    refuse_action(
         store,
+        "reopen_due_before_opened",
         "reopen_ticket",
         ticket=done["code"],
         opened_at="2026-04-11T09:00:00+00:00",
@@ -540,10 +533,9 @@ def test_reopen_ticket_action_and_refusals(store, seeder):
         ada["id"],
     )
     assert status_of(store, "ticket", done["code"]) == "resolved"
-    refused(
-        "reopen_already_open",
-        act,
+    refuse_action(
         store,
+        "reopen_already_open",
         "reopen_ticket",
         ticket=done["code"],
         opened_at="2026-04-10T10:00:00+00:00",
@@ -557,10 +549,9 @@ def test_escalate_overdue_ticket_action_and_refusals(store, seeder):
     where = queue(seeder, "Overdue Q")
     ada = agent(seeder, "Ada Overdue")
     early = ticket(seeder, where, "2026-04-09T09:00:00+00:00", "2026-04-12T09:00:00+00:00")
-    refused(
-        "ticket_not_overdue",
-        act,
+    refuse_action(
         store,
+        "ticket_not_overdue",
         "escalate_overdue_ticket",
         ticket=early["code"],
         raised_by=ada["code"],
@@ -585,10 +576,9 @@ def test_escalate_overdue_ticket_action_and_refusals(store, seeder):
         "status": "raised",
     }
     for level in (1, 2):
-        refused(
-            "escalation_already_open",
-            act,
+        refuse_action(
             store,
+            "escalation_already_open",
             "escalate_overdue_ticket",
             ticket=late["code"],
             raised_by=ada["code"],
@@ -615,10 +605,9 @@ def test_escalate_overdue_ticket_action_and_refusals(store, seeder):
         "2026-04-01T09:00:00+00:00",
         "2026-04-02T09:00:00+00:00",
     )
-    refused(
-        "ticket_finished",
-        act,
+    refuse_action(
         store,
+        "ticket_finished",
         "escalate_overdue_ticket",
         ticket=finished["code"],
         raised_by=ada["code"],
@@ -645,10 +634,9 @@ def test_complete_callback_with_outcome_action_and_refusals(store, seeder):
         "attempts": 3,
         "outcome": "completed",
     }
-    refused(
-        "callback_closed",
-        act,
+    refuse_action(
         store,
+        "callback_closed",
         "complete_callback_with_outcome",
         callback=first["code"],
         outcome="failed",
@@ -671,10 +659,9 @@ def test_complete_callback_with_outcome_action_and_refusals(store, seeder):
         "outcome": "failed",
     }
     spent = callback_at(store, seeder, where, "2026-04-10T09:00:00+00:00", attempts=5)
-    refused(
-        "callback_attempts_exhausted",
-        act,
+    refuse_action(
         store,
+        "callback_attempts_exhausted",
         "complete_callback_with_outcome",
         callback=spent["code"],
         outcome="completed",
@@ -683,10 +670,9 @@ def test_complete_callback_with_outcome_action_and_refusals(store, seeder):
     left = records.get_record(store, "callback", spent["code"])
     assert (left["status"], left["attempts"]) == ("scheduled", 5)
     cancelled = callback_at(store, seeder, where, "2026-04-10T09:00:00+00:00", status="cancelled")
-    refused(
-        "callback_closed",
-        act,
+    refuse_action(
         store,
+        "callback_closed",
         "complete_callback_with_outcome",
         callback=cancelled["code"],
         outcome="completed",
@@ -711,20 +697,18 @@ def test_assign_ticket_to_agent_skill_guard(store, seeder):
     seeder.seed("agent_skill", agent=ada["id"], skill=billing["id"], level=3)
     weak = seeder.seed("agent_skill", agent=ada["id"], skill=tech["id"], level=1)
     made = ticket(seeder, where, "2026-04-09T09:00:00+00:00", "2026-04-12T09:00:00+00:00")
-    refused(
-        "agent_skill_gap",
-        act,
+    refuse_action(
         store,
+        "agent_skill_gap",
         "assign_ticket_to_agent",
         ticket=made["code"],
         agent=ada["code"],
     )
     left = records.get_record(store, "ticket", made["code"])
     assert (left["status"], left["agent"]) == ("open", None)
-    refused(
-        "agent_not_active",
-        act,
+    refuse_action(
         store,
+        "agent_not_active",
         "assign_ticket_to_agent",
         ticket=made["code"],
         agent=rookie["code"],
@@ -745,10 +729,9 @@ def test_assign_ticket_to_agent_skill_guard(store, seeder):
         "2026-04-01T09:00:00+00:00",
         "2026-04-02T09:00:00+00:00",
     )
-    refused(
-        "ticket_finished",
-        act,
+    refuse_action(
         store,
+        "ticket_finished",
         "assign_ticket_to_agent",
         ticket=finished["code"],
         agent=ada["code"],
@@ -773,28 +756,25 @@ def test_close_survey_actioned_detractor_followup(store, seeder):
         "callback": "",
     }
     assert count(store, "callback") == 0
-    refused(
-        "survey_already_actioned",
-        act,
+    refuse_action(
         store,
+        "survey_already_actioned",
         "close_survey_actioned",
         survey=happy["code"],
         followup_due="2026-04-12T09:00:00+00:00",
     )
     silent = survey(store, seeder, ada, 1, "2026-04-09T09:00:00+00:00")
-    refused(
-        "detractor_comment_missing",
-        act,
+    refuse_action(
         store,
+        "detractor_comment_missing",
         "close_survey_actioned",
         survey=silent["code"],
         followup_due="2026-04-12T09:00:00+00:00",
     )
     orphan = survey(store, seeder, ada, 2, "2026-04-09T09:00:00+00:00", comment="poor")
-    refused(
-        "survey_call_missing",
-        act,
+    refuse_action(
         store,
+        "survey_call_missing",
         "close_survey_actioned",
         survey=orphan["code"],
         followup_due="2026-04-12T09:00:00+00:00",

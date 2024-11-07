@@ -96,6 +96,25 @@ def import_data(store: Store, payload: dict[str, Any], actor: str) -> dict[str, 
                 failures.append({"entity": name, "code": None, "error": "bad_export"})
                 continue
             pending.extend((name, row) for row in rows if isinstance(row, dict))
+        # Order by reference depth so most rows resolve on the first
+        # pass instead of rescanning the pending list per layer.
+        depth: dict[str, int] = {}
+
+        def entity_depth(name: str, seen: frozenset[str]) -> int:
+            if name in depth:
+                return depth[name]
+            if name in seen:
+                return 0
+            refs = [
+                field.ref
+                for field in ENTITIES[name].ref_fields()
+                if field.ref and field.ref != name
+            ]
+            value = 1 + max((entity_depth(ref, seen | {name}) for ref in refs), default=-1)
+            depth[name] = value
+            return value
+
+        pending.sort(key=lambda item: entity_depth(item[0], frozenset()))
         progress = True
         while pending and progress:
             progress = False

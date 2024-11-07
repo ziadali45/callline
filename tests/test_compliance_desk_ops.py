@@ -9,9 +9,13 @@ action refusals assert nothing changed. Ages are whole days at
 
 import callline.actions_compliance_desk
 import callline.reports_compliance_desk  # noqa: F401  (registers both modules)
-from callline.actions_engine import ACTIONS
-from callline.reports_engine import REPORTS
-from harness import report_result, walk_record
+from harness import (
+    assert_desk_registered,
+    assert_reports_empty_quiet,
+    report_result,
+    row_tuples,
+    walk_record,
+)
 
 AS_OF = "2026-02-15"
 REPORT_NAMES = [
@@ -164,35 +168,28 @@ def scenario(store, seeder):
     return {"breach_codes": [b["code"] for b in seeded["breach_incident"]]}
 
 
-def tuples(result, keys):
-    return [tuple(row[key] for key in keys.split()) for row in result["rows"]]
-
-
 def test_compliance_desk_registration_and_empty_quiet(store):
-    assert {n: REPORTS[n].group for n in REPORT_NAMES} == dict.fromkeys(REPORT_NAMES, "compliance")
-    assert {n: ACTIONS[n].group for n in ACTION_NAMES} == dict.fromkeys(ACTION_NAMES, "compliance")
+    assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "compliance")
     assert len(REPORT_NAMES) == 12 and len(ACTION_NAMES) == 3
-    for name in REPORT_NAMES:
-        params = {"as_of": AS_OF} if "as_of" in REPORTS[name].params else {}
-        result = report_result(store, name, **params)
-        assert result["alerts"] == 0, name
-        if name == "finding_ageing_bands":
-            keys = "band findings high_or_critical overdue share_bp"
-            assert tuples(result, keys) == [
+    banded = {
+        "finding_ageing_bands": (
+            "band findings high_or_critical overdue share_bp",
+            [
                 ("0-14", 0, 0, 0, 0),
                 ("15-30", 0, 0, 0, 0),
                 ("31-90", 0, 0, 0, 0),
                 ("91+", 0, 0, 0, 0),
-            ]
-        else:
-            assert result["rows"] == [], name
+            ],
+        )
+    }
+    assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF, banded)
 
 
 def test_finding_ageing_repeat_owner_and_check_pass_exact(store, seeder):
     scenario(store, seeder)
     bands = report_result(store, "finding_ageing_bands", as_of=AS_OF)
     assert bands["alerts"] == 3
-    assert tuples(bands, "band findings high_or_critical overdue share_bp") == [
+    assert row_tuples(bands, "band findings high_or_critical overdue share_bp") == [
         ("0-14", 2, 0, 1, 4000),
         ("15-30", 1, 1, 0, 2000),
         ("31-90", 1, 1, 1, 2000),
@@ -201,14 +198,14 @@ def test_finding_ageing_repeat_owner_and_check_pass_exact(store, seeder):
     owners = report_result(store, "repeat_findings_by_owner", as_of=AS_OF)
     assert owners["alerts"] == 1
     keys = "owner checks findings open_findings resolved accepted_risk critical_open"
-    assert tuples(owners, keys + " oldest_open_days open_bp") == [
+    assert row_tuples(owners, keys + " oldest_open_days open_bp") == [
         ("Maya", 3, 5, 5, 0, 0, 2, 106, 10000),
         ("Omar", 2, 2, 0, 1, 1, 0, 0, 0),
     ]
     areas = report_result(store, "check_pass_rate_by_area", as_of=AS_OF)
     assert areas["alerts"] == 1
     keys = "area checks passed failed waived pending overdue_pending pass_bp"
-    assert tuples(areas, keys) == [
+    assert row_tuples(areas, keys) == [
         ("access", 2, 1, 0, 0, 1, 1, 10000),
         ("retention", 2, 0, 1, 0, 1, 0, 0),
         ("vendor", 1, 0, 0, 1, 0, 0, 0),
@@ -220,7 +217,7 @@ def test_data_request_and_breach_reports_exact(store, seeder):
     overdue = report_result(store, "overdue_data_requests_by_kind", as_of=AS_OF)
     assert overdue["alerts"] == 2
     keys = "kind open_requests overdue due_within_7 oldest_overdue_days avg_age_days_x10"
-    assert tuples(overdue, keys + " overdue_bp") == [
+    assert row_tuples(overdue, keys + " overdue_bp") == [
         ("erasure", 1, 1, 0, 21, 360, 10000),
         ("access", 2, 1, 1, 11, 275, 5000),
         ("export", 1, 0, 1, 0, 50, 0),
@@ -228,7 +225,7 @@ def test_data_request_and_breach_reports_exact(store, seeder):
     turnaround = report_result(store, "data_request_turnaround_by_kind", as_of=AS_OF)
     assert turnaround["alerts"] == 2
     keys = "kind requests fulfilled rejected open_requests fulfil_bp avg_window_days_x10"
-    assert tuples(turnaround, keys + " overdue_open") == [
+    assert row_tuples(turnaround, keys + " overdue_open") == [
         ("access", 3, 1, 0, 2, 10000, 263, 1),
         ("erasure", 2, 1, 0, 1, 10000, 225, 1),
         ("export", 1, 0, 0, 1, 0, 120, 0),
@@ -237,7 +234,7 @@ def test_data_request_and_breach_reports_exact(store, seeder):
     window = report_result(store, "breach_notification_window_risk", as_of=AS_OF)
     assert window["alerts"] == 2
     keys = "code title severity status records_affected hours_since_discovery hours_to_72h"
-    assert tuples(window, keys + " window_state") == [
+    assert row_tuples(window, keys + " window_state") == [
         (codes[0], "CRM leak", "critical", "reported", 5000, 120, -48, "past_72h"),
         (codes[1], "Chat exposure", "high", "contained", 300, 60, 12, "48_to_72h"),
         (codes[2], "Misdirected mail", "medium", "reported", 12, 6, 66, "within_48h"),
@@ -245,7 +242,7 @@ def test_data_request_and_breach_reports_exact(store, seeder):
     exposure = report_result(store, "breach_records_exposure_by_severity")
     assert exposure["alerts"] == 3
     keys = "severity incidents records_affected unnotified_incidents unnotified_records"
-    assert tuples(exposure, keys + " largest_incident unnotified_record_bp") == [
+    assert row_tuples(exposure, keys + " largest_incident unnotified_record_bp") == [
         ("critical", 1, 5000, 1, 5000, 5000, 10000),
         ("high", 2, 1200, 1, 300, 900, 2500),
         ("medium", 1, 12, 1, 12, 12, 10000),
@@ -258,7 +255,7 @@ def test_consent_and_complaint_reports_exact(store, seeder):
     channels = report_result(store, "consent_coverage_by_channel")
     assert channels["alerts"] == 1
     keys = "channel records customers active_granted active_not_granted withdrawn expired"
-    assert tuples(channels, keys + " coverage_bp") == [
+    assert row_tuples(channels, keys + " coverage_bp") == [
         ("chat", 3, 3, 1, 1, 0, 1, 3333),
         ("email", 2, 2, 1, 0, 1, 0, 5000),
         ("voice", 4, 4, 3, 0, 1, 0, 7500),
@@ -266,7 +263,7 @@ def test_consent_and_complaint_reports_exact(store, seeder):
     purposes = report_result(store, "consent_withdrawal_by_purpose")
     assert purposes["alerts"] == 1
     keys = "purpose records customers active_granted withdrawn expired withdrawal_bp"
-    assert tuples(purposes, keys) == [
+    assert row_tuples(purposes, keys) == [
         ("surveys", 2, 2, 1, 1, 0, 5000),
         ("marketing", 4, 4, 2, 1, 1, 2500),
         ("service_updates", 3, 3, 2, 0, 0, 0),
@@ -274,7 +271,7 @@ def test_consent_and_complaint_reports_exact(store, seeder):
     uphold = report_result(store, "complaint_uphold_rate_by_category")
     assert uphold["alerts"] == 1
     keys = "category complaints open_cases upheld rejected closed decided uphold_bp"
-    assert tuples(uphold, keys + " high_severity") == [
+    assert row_tuples(uphold, keys + " high_severity") == [
         ("billing", 3, 2, 1, 0, 0, 1, 10000, 1),
         ("conduct", 3, 1, 1, 1, 0, 2, 5000, 1),
         ("service", 2, 1, 0, 0, 1, 0, 0, 1),
@@ -282,7 +279,7 @@ def test_consent_and_complaint_reports_exact(store, seeder):
     ageing = report_result(store, "complaint_ageing_by_severity", as_of=AS_OF)
     assert ageing["alerts"] == 2
     keys = "severity open_complaints investigating received oldest_open_days"
-    assert tuples(ageing, keys + " avg_open_age_days_x10 stale_over_30 stale_bp") == [
+    assert row_tuples(ageing, keys + " avg_open_age_days_x10 stale_over_30 stale_bp") == [
         ("low", 1, 1, 0, 40, 400, 1, 10000),
         ("high", 2, 1, 1, 45, 230, 1, 5000),
         ("medium", 1, 0, 1, 5, 50, 0, 0),
@@ -290,7 +287,7 @@ def test_consent_and_complaint_reports_exact(store, seeder):
     load = report_result(store, "complaint_load_by_client")
     assert load["alerts"] == 1
     keys = "client complaints open_cases upheld rejected high_severity uphold_bp"
-    assert tuples(load, keys) == [
+    assert row_tuples(load, keys) == [
         ("Alpha", 4, 2, 1, 0, 1, 10000),
         ("Beta", 3, 1, 1, 1, 2, 5000),
         ("unassigned", 1, 1, 0, 0, 0, 0),
