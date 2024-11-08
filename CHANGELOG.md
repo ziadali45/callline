@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Restore queue seeds in exact report tests; coverage floor 92.
+
 ## 0.3.0
 
 - Desk depth for billing, estate, finance, queues, people,

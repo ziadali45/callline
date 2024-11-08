@@ -135,6 +135,7 @@ def test_unknown_param_refused(store):
 
 
 def test_calls_by_queue_exact(store, seeder):
+    queue = seeder.seed("queue")
     seeder.seed("call", queue=queue["id"])
     seeder.seed("call", queue=queue["id"])
     result = run_report(store, "calls_by_queue", {})
@@ -160,6 +161,7 @@ def test_agents_without_team_exact(store, seeder):
 
 
 def test_service_levels_exact(store, seeder):
+    queue = seeder.seed("queue")
     seeder.seed("service_snapshot", queue=queue["id"], offered=100, answered=95, abandoned=5)
     result = run_report(store, "service_levels", {})
     row = next(r for r in result["rows"] if r["queue"] == queue["name"])
