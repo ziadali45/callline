@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "callline"
-version = "0.3.0"
+version = "0.3.1"
 description = "Contact centre operations CLI: queues, agents, shifts, calls, quality, campaigns, telephony, and workforce planning"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -69,6 +69,6 @@ branch = true
 source = ["callline"]
 
 [tool.coverage.report]
-fail_under = 90
+fail_under = 92
 show_missing = true
 skip_covered = true
