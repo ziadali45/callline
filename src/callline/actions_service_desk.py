@@ -56,12 +56,7 @@ def reopen_ticket(ctx: ActionContext) -> dict[str, Any]:
     successor = ctx.create("ticket", values)
     if ticket["agent"] is not None:
         successor = ctx.move("ticket", successor["id"], "assigned", str(ctx.param("reason")))
-    return {
-        "ticket": successor["code"],
-        "reopened_from": ticket["code"],
-        "status": successor["status"],
-        "priority": successor["priority"],
-    }
+    return ctx.result_of(successor, "ticket", "status", "priority", reopened_from=ticket["code"])
 
 
 @action(
@@ -105,12 +100,7 @@ def escalate_overdue_ticket(ctx: ActionContext) -> dict[str, Any]:
             "raised_at": ctx.param("raised_at"),
         },
     )
-    return {
-        "escalation": escalation["code"],
-        "ticket": ticket["code"],
-        "level": escalation["level"],
-        "status": escalation["status"],
-    }
+    return ctx.result_of(escalation, "escalation", "level", "status", ticket=ticket["code"])
 
 
 @action(
@@ -137,12 +127,7 @@ def complete_callback_with_outcome(ctx: ActionContext) -> dict[str, Any]:
     done = ctx.move_through(
         "callback", updated, "due", str(ctx.param("outcome")), str(ctx.param("reason"))
     )
-    return {
-        "callback": done["code"],
-        "status": done["status"],
-        "attempts": done["attempts"],
-        "outcome": ctx.param("outcome"),
-    }
+    return ctx.result_of(done, "callback", "status", "attempts", outcome=ctx.param("outcome"))
 
 
 @action(
@@ -184,12 +169,9 @@ def assign_ticket_to_agent(ctx: ActionContext) -> dict[str, Any]:
     assigned = ctx.update("ticket", ticket["id"], {"agent": agent["id"]})
     if assigned["status"] == "open":
         assigned = ctx.move("ticket", assigned["id"], "assigned")
-    return {
-        "ticket": assigned["code"],
-        "agent": agent["code"],
-        "status": assigned["status"],
-        "queue_skills_checked": checked,
-    }
+    return ctx.result_of(
+        assigned, "ticket", "status", agent=agent["code"], queue_skills_checked=checked
+    )
 
 
 @action(
@@ -232,9 +214,4 @@ def close_survey_actioned(ctx: ActionContext) -> dict[str, Any]:
         )
         callback_code = str(callback["code"])
     done = ctx.move_through("survey_response", survey, "reviewed", "actioned")
-    return {
-        "survey": done["code"],
-        "status": done["status"],
-        "score": done["score"],
-        "callback": callback_code,
-    }
+    return ctx.result_of(done, "survey", "status", "score", callback=callback_code)
