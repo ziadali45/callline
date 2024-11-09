@@ -196,6 +196,18 @@ def refuse_action(store: Store, code: str, name: str, **params: Any) -> None:
     refused(code, act, store, name, **params)
 
 
+def refusals(store: Store, name: str, *cases: tuple[str, dict[str, Any]]) -> None:
+    """A refusal table for one action: (stable code, params) rows, each
+    asserted exactly, in order, against the same seeded state."""
+    for code, params in cases:
+        refuse_action(store, code, name, **params)
+
+
+def exact(result: dict[str, Any], **expected: Any) -> None:
+    """Whole-result equality: every key and figure, nothing extra."""
+    assert result == expected
+
+
 def assert_desk_registered(report_names: Any, action_names: Any, group: str) -> None:
     """Every named report/action is registered under exactly this group."""
     from callline.actions_engine import ACTIONS

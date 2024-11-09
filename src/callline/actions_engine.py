@@ -191,6 +191,24 @@ class ActionContext:
         if not condition:
             raise conflict(code, message)
 
+    def guards(self, *checks: tuple[bool, str, str]) -> None:
+        """Refuse on the first failing guard in a declared table.
+
+        Each row is (condition, stable code, message); handlers declare
+        their cross-entity guards as data instead of repeating the
+        require call shape for every check.
+        """
+        for condition, code, message in checks:
+            self.require(condition, code, message)
+
+    def result_of(self, record: Record, key: str, *fields: str, **extra: Any) -> dict[str, Any]:
+        """The standard action result: the record code under ``key``,
+        then named fields copied from the record, then computed extras."""
+        result: dict[str, Any] = {key: record["code"]}
+        result.update({field: record[field] for field in fields})
+        result.update(extra)
+        return result
+
 
 def _register(
     spec: ActionSpec,
