@@ -1,17 +1,9 @@
 import pytest
 
 from callline import records
-from callline.actions import run_action
 from callline.errors import CalllineError
-from harness import ACTOR
-
-
-def act(store, name, **params):
-    return run_action(store, name, params, ACTOR)["result"]
-
-
-def status(store, entity, code):
-    return records.get_record(store, entity, code)["status"]
+from harness import ACTOR, act, refusals
+from harness import status_of as status
 
 
 def test_unknown_action_refused(store):
@@ -207,3 +199,25 @@ def test_move_actions(store, seeder):
     contract = seeder.seed("contract")
     act(store, "activate_contract", contract=contract["code"])
     assert status(store, "contract", contract["code"]) == "active"
+
+
+def test_guard_table_and_result_shape(store, seeder):
+    from callline.actions_engine import ActionContext
+
+    ctx = ActionContext(store, ACTOR, {})
+    ctx.guards((True, "never", "unused"), (1 == 1, "never", "unused"))
+    with pytest.raises(CalllineError) as caught:
+        ctx.guards((True, "never", "unused"), (False, "guard_code", "guard message"))
+    assert caught.value.code == "guard_code"
+    queue = seeder.seed("queue")
+    assert ctx.result_of(queue, "queue", "status", extra=3) == {
+        "queue": queue["code"],
+        "status": queue["status"],
+        "extra": 3,
+    }
+    refusals(
+        store,
+        "activate_queue",
+        ("unknown_param", {"queue": queue["code"], "bogus": 1}),
+        ("missing_param", {}),
+    )
