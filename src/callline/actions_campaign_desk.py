@@ -106,13 +106,14 @@ def convert_lead_sale_disposition(ctx: ActionContext) -> dict[str, Any]:
         {"attempts": attempts, "last_attempt_at": ctx.param("attempted_at")},
     )
     current = _walk_lead(ctx, lead, "converted")
-    return {
-        "lead": current["code"],
-        "status": current["status"],
-        "attempt": attempt["code"],
-        "attempts": attempts,
-        "disposition": disposition["name"],
-    }
+    return ctx.result_of(
+        current,
+        "lead",
+        "status",
+        attempt=attempt["code"],
+        attempts=attempts,
+        disposition=disposition["name"],
+    )
 
 
 @action(
@@ -138,15 +139,16 @@ def pause_campaign_budget_guard(ctx: ActionContext) -> dict[str, Any]:
         (campaign["id"],),
     )
     paused = ctx.move("campaign", campaign["id"], "paused", ctx.param("reason"))
-    return {
-        "campaign": paused["code"],
-        "status": paused["status"],
-        "budget_cents": campaign["budget"],
-        "spent_cents": spent,
-        "converted": converted,
-        "target_conversions": campaign["target_conversions"],
-        "cost_per_conversion_cents": spent // converted if converted else spent,
-    }
+    return ctx.result_of(
+        paused,
+        "campaign",
+        "status",
+        budget_cents=campaign["budget"],
+        spent_cents=spent,
+        converted=converted,
+        target_conversions=campaign["target_conversions"],
+        cost_per_conversion_cents=spent // converted if converted else spent,
+    )
 
 
 @action(
@@ -165,12 +167,7 @@ def retire_script_superseded(ctx: ActionContext) -> dict[str, Any]:
     )
     ctx.require(newer > 0, "script_not_superseded", "no newer active version of this script")
     retired = ctx.move("script", script["id"], "retired", ctx.param("reason"))
-    return {
-        "script": retired["code"],
-        "status": retired["status"],
-        "version": script["version"],
-        "newer_active": newer,
-    }
+    return ctx.result_of(retired, "script", "status", version=script["version"], newer_active=newer)
 
 
 @action(
@@ -204,9 +201,6 @@ def archive_knowledge_reviewed(ctx: ActionContext) -> dict[str, Any]:
         "no newer published article in this category",
     )
     archived = ctx.move("knowledge_article", article["id"], "archived", ctx.param("reason"))
-    return {
-        "article": archived["code"],
-        "status": archived["status"],
-        "category": article["category"],
-        "replacements": replacements,
-    }
+    return ctx.result_of(
+        archived, "article", "status", category=article["category"], replacements=replacements
+    )
