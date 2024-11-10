@@ -60,14 +60,15 @@ def reschedule_callback_promise(ctx: ActionContext) -> dict[str, Any]:
         ctx.refuse("bad_date", "callback due times must be ISO timestamps")
     done = ctx.update("callback", callback["id"], {"due_at": new_due})
     pushed = new_stamp - old_stamp
-    return {
-        "callback": done["code"],
-        "status": done["status"],
-        "attempts": done["attempts"],
-        "old_due_at": callback["due_at"],
-        "new_due_at": done["due_at"],
-        "pushed_hours": int(pushed.total_seconds()) // 3600,
-    }
+    return ctx.result_of(
+        done,
+        "callback",
+        "status",
+        "attempts",
+        old_due_at=callback["due_at"],
+        new_due_at=done["due_at"],
+        pushed_hours=int(pushed.total_seconds()) // 3600,
+    )
 
 
 @action(
@@ -98,13 +99,9 @@ def acknowledge_escalation_guard(ctx: ActionContext) -> dict[str, Any]:
         "the ticket behind this escalation is already finished",
     )
     done = ctx.move("escalation", escalation["id"], "acknowledged", reason)
-    return {
-        "escalation": done["code"],
-        "status": done["status"],
-        "level": done["level"],
-        "ticket": ticket["code"],
-        "acknowledged_by": agent["code"],
-    }
+    return ctx.result_of(
+        done, "escalation", "status", "level", ticket=ticket["code"], acknowledged_by=agent["code"]
+    )
 
 
 @action(
@@ -141,13 +138,9 @@ def resolve_escalation_guard(ctx: ActionContext) -> dict[str, Any]:
         "SELECT COUNT(*) FROM escalation WHERE ticket = ? AND status != 'resolved'",
         (escalation["ticket"],),
     )
-    return {
-        "escalation": done["code"],
-        "status": done["status"],
-        "level": done["level"],
-        "ticket": ticket["code"],
-        "remaining_open": remaining,
-    }
+    return ctx.result_of(
+        done, "escalation", "status", "level", ticket=ticket["code"], remaining_open=remaining
+    )
 
 
 @action(
@@ -184,12 +177,7 @@ def close_interaction_guard(ctx: ActionContext) -> dict[str, Any]:
         "an open ticket still covers this customer on the queue",
     )
     done = ctx.move_through("interaction", interaction, "resolved", "closed", reason)
-    return {
-        "interaction": done["code"],
-        "status": done["status"],
-        "channel": done["channel"],
-        "customer_ref": done["customer_ref"],
-    }
+    return ctx.result_of(done, "interaction", "status", "channel", "customer_ref")
 
 
 @action(
@@ -247,10 +235,11 @@ def complete_call_disposition_guard(ctx: ActionContext) -> dict[str, Any]:
         if call["agent"] is not None:
             values["agent"] = call["agent"]
         callback_code = str(ctx.create("callback", values)["code"])
-    return {
-        "call": done["code"],
-        "status": done["status"],
-        "disposition": disposition["code"],
-        "handle_seconds": int(done["talk_seconds"]) + int(done["wrapup_seconds"]),
-        "callback": callback_code,
-    }
+    return ctx.result_of(
+        done,
+        "call",
+        "status",
+        disposition=disposition["code"],
+        handle_seconds=int(done["talk_seconds"]) + int(done["wrapup_seconds"]),
+        callback=callback_code,
+    )
