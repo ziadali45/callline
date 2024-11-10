@@ -48,13 +48,9 @@ def assign_workstation_guard(ctx: ActionContext) -> dict[str, Any]:
     ctx.update("workstation", seat["id"], {"agent": agent["id"]})
     done = ctx.move("workstation", seat["id"], "assigned", reason)
     site = ctx.record("site", seat["site"])
-    return {
-        "workstation": done["code"],
-        "label": done["label"],
-        "site": site["code"],
-        "agent": agent["code"],
-        "status": done["status"],
-    }
+    return ctx.result_of(
+        done, "workstation", "label", "status", site=site["code"], agent=agent["code"]
+    )
 
 
 @action(
@@ -86,14 +82,9 @@ def retire_headset_guard(ctx: ActionContext) -> dict[str, Any]:
     age_days = (as_of - purchased).days
     ctx.require(age_days >= 730, "headset_too_new_to_retire", "headset is under two years old")
     done = ctx.move_through("headset_asset", headset, "repair", "retired", reason)
-    return {
-        "headset": done["code"],
-        "serial": done["serial"],
-        "model": done["model"],
-        "status": done["status"],
-        "age_days": age_days,
-        "cost_cents": done["cost"],
-    }
+    return ctx.result_of(
+        done, "headset", "serial", "model", "status", age_days=age_days, cost_cents=done["cost"]
+    )
 
 
 @action(
@@ -152,16 +143,17 @@ def renew_software_license(ctx: ActionContext) -> dict[str, Any]:
     done = licence
     if licence["status"] == "active":
         done = ctx.move("software_license", licence["id"], "expiring")
-    return {
-        "license": licence["code"],
-        "successor": successor["code"],
-        "product": licence["product"],
-        "seats": licence["seats"],
-        "status": done["status"],
-        "successor_status": successor["status"],
-        "expires_on": successor["expires_on"],
-        "days_left": days_left,
-    }
+    return ctx.result_of(
+        licence,
+        "license",
+        "product",
+        "seats",
+        successor=successor["code"],
+        status=done["status"],
+        successor_status=successor["status"],
+        expires_on=successor["expires_on"],
+        days_left=days_left,
+    )
 
 
 @action(
@@ -194,14 +186,15 @@ def receive_purchase_order_guard(ctx: ActionContext) -> dict[str, Any]:
         int(order["amount"]) > 0, "order_amount_not_positive", "order amount must be positive"
     )
     done = ctx.move("purchase_order", order["id"], "received", reason)
-    return {
-        "order": done["code"],
-        "vendor": vendor["code"],
-        "status": done["status"],
-        "amount_cents": done["amount"],
-        "lead_days": (received - ordered).days,
-        "late_days": max(0, (received - expected).days),
-    }
+    return ctx.result_of(
+        done,
+        "order",
+        "status",
+        vendor=vendor["code"],
+        amount_cents=done["amount"],
+        lead_days=(received - ordered).days,
+        late_days=max(0, (received - expected).days),
+    )
 
 
 @action(
