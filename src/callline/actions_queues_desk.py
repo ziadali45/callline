@@ -32,23 +32,24 @@ def pause_queue_guard(ctx: ActionContext) -> dict[str, Any]:
         "an active queue overflows into this queue",
     )
     done = ctx.move("queue", queue["id"], "paused", reason)
-    return {
-        "queue": done["code"],
-        "status_from": queue["status"],
-        "status": done["status"],
-        "active_skills": ctx.tally(
+    return ctx.result_of(
+        done,
+        "queue",
+        "status",
+        status_from=queue["status"],
+        active_skills=ctx.tally(
             "SELECT COUNT(*) FROM queue_skill WHERE queue = ? AND status = 'active'",
             (queue["id"],),
         ),
-        "active_policies": ctx.tally(
+        active_policies=ctx.tally(
             "SELECT COUNT(*) FROM sla_policy WHERE queue = ? AND status = 'active'",
             (queue["id"],),
         ),
-        "inbound_overflow_queues": ctx.tally(
+        inbound_overflow_queues=ctx.tally(
             "SELECT COUNT(*) FROM queue WHERE overflow_queue = ? AND status != 'retired'",
             (queue["id"],),
         ),
-    }
+    )
 
 
 @action(
@@ -82,14 +83,15 @@ def activate_sla_policy_guard(ctx: ActionContext) -> dict[str, Any]:
     for row in rows:
         ctx.move("sla_policy", int(row[0]), "superseded", reason)
     done = ctx.move("sla_policy", policy["id"], "active", reason)
-    return {
-        "policy": done["code"],
-        "queue": queue["code"],
-        "status": done["status"],
-        "superseded": superseded,
-        "answer_within_seconds": done["answer_within_seconds"],
-        "answer_pct": done["answer_pct"],
-    }
+    return ctx.result_of(
+        done,
+        "policy",
+        "status",
+        "answer_within_seconds",
+        "answer_pct",
+        queue=queue["code"],
+        superseded=superseded,
+    )
 
 
 @action(
@@ -160,12 +162,9 @@ def retire_disposition_guard(ctx: ActionContext) -> dict[str, Any]:
         "calls already carry this disposition",
     )
     done = ctx.move("disposition", disposition["id"], "retired", reason)
-    return {
-        "disposition": done["code"],
-        "category": done["category"],
-        "status": done["status"],
-        "counts_as_sale": bool(done["counts_as_sale"]),
-    }
+    return ctx.result_of(
+        done, "disposition", "category", "status", counts_as_sale=bool(done["counts_as_sale"])
+    )
 
 
 @action(
@@ -196,14 +195,15 @@ def approve_staffing_plan_guard(ctx: ActionContext) -> dict[str, Any]:
         "planned agents do not cover required seats after shrinkage",
     )
     done = ctx.move("staffing_plan", plan["id"], "approved", reason)
-    return {
-        "plan": done["code"],
-        "queue": queue["code"],
-        "status": done["status"],
-        "plan_date": done["plan_date"],
-        "days_until": days_until,
-        "required_agents": done["required_agents"],
-        "planned_agents": done["planned_agents"],
-        "effective_agents": effective,
-        "coverage_bp": effective * 10000 // max(int(plan["required_agents"]), 1),
-    }
+    return ctx.result_of(
+        done,
+        "plan",
+        "status",
+        "plan_date",
+        "required_agents",
+        "planned_agents",
+        queue=queue["code"],
+        days_until=days_until,
+        effective_agents=effective,
+        coverage_bp=effective * 10000 // max(int(plan["required_agents"]), 1),
+    )
