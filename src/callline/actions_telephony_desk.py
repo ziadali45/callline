@@ -46,13 +46,7 @@ def decommission_trunk_guard(ctx: ActionContext) -> dict[str, Any]:
         f"{assigned} assigned extension(s) still sit at the trunk site",
     )
     done = ctx.move("trunk", trunk["id"], "decommissioned", str(ctx.param("reason")))
-    return {
-        "trunk": done["code"],
-        "status": done["status"],
-        "provider": done["provider"],
-        "channels": done["channels"],
-        "site": site_code,
-    }
+    return ctx.result_of(done, "trunk", "status", "provider", "channels", site=site_code)
 
 
 @action(
@@ -90,13 +84,14 @@ def assign_extension_site_check(ctx: ActionContext) -> dict[str, Any]:
     )
     if updated["status"] == "available":
         updated = ctx.move("extension", updated["id"], "assigned")
-    return {
-        "extension": updated["code"],
-        "number": updated["number"],
-        "agent": agent["code"],
-        "site": ctx.record("site", agent["site"])["code"],
-        "status": updated["status"],
-    }
+    return ctx.result_of(
+        updated,
+        "extension",
+        "number",
+        "status",
+        agent=agent["code"],
+        site=ctx.record("site", agent["site"])["code"],
+    )
 
 
 @action(
@@ -121,12 +116,13 @@ def retire_ivr_flow_live_guard(ctx: ActionContext) -> dict[str, Any]:
         "retiring this flow would leave its queue with no live IVR flow",
     )
     done = ctx.move("ivr_flow", flow["id"], "retired", str(ctx.param("reason")))
-    return {
-        "flow": done["code"],
-        "status": done["status"],
-        "queue": ctx.record("queue", flow["queue"])["code"],
-        "remaining_live_flows": others,
-    }
+    return ctx.result_of(
+        done,
+        "flow",
+        "status",
+        queue=ctx.record("queue", flow["queue"])["code"],
+        remaining_live_flows=others,
+    )
 
 
 @action(
@@ -173,6 +169,6 @@ def _hold_result(done: dict[str, Any], previous: str) -> dict[str, Any]:
     return {
         "recording": done["code"],
         "status": done["status"],
-        "previous_status": previous,
         "retention_until": done["retention_until"],
+        "previous_status": previous,
     }
