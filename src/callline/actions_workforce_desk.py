@@ -52,15 +52,16 @@ def approve_staffing_plan_gap_guard(ctx: ActionContext) -> dict[str, Any]:
     )
     approved = ctx.move("staffing_plan", plan["id"], "approved")
     queue = ctx.record("queue", plan["queue"])
-    return {
-        "plan": approved["code"],
-        "queue": queue["code"],
-        "plan_date": plan["plan_date"],
-        "required": required,
-        "planned": planned,
-        "effective": effective,
-        "gap": gap,
-    }
+    return ctx.result_of(
+        approved,
+        "plan",
+        queue=queue["code"],
+        plan_date=plan["plan_date"],
+        required=required,
+        planned=planned,
+        effective=effective,
+        gap=gap,
+    )
 
 
 @action(
@@ -94,13 +95,14 @@ def excuse_adherence_event(ctx: ActionContext) -> dict[str, Any]:
         "adherence agent is not active",
     )
     excused = ctx.move("adherence_event", event["id"], "excused", reason=str(ctx.param("reason")))
-    return {
-        "event": excused["code"],
-        "agent": agent["code"],
-        "kind": event["kind"],
-        "minutes": minutes,
-        "max_minutes": max_minutes,
-    }
+    return ctx.result_of(
+        excused,
+        "event",
+        agent=agent["code"],
+        kind=event["kind"],
+        minutes=minutes,
+        max_minutes=max_minutes,
+    )
 
 
 @action(
@@ -123,14 +125,15 @@ def flag_break_overrun(ctx: ActionContext) -> dict[str, Any]:
     )
     flagged = ctx.move("break_entry", entry["id"], "flagged", reason=str(ctx.param("reason")))
     agent = ctx.record("agent", entry["agent"])
-    return {
-        "entry": flagged["code"],
-        "agent": agent["code"],
-        "aux_code": aux["code"],
-        "minutes": minutes,
-        "max_minutes": limit,
-        "utilisation_bp": (minutes * 10000) // limit,
-    }
+    return ctx.result_of(
+        flagged,
+        "entry",
+        agent=agent["code"],
+        aux_code=aux["code"],
+        minutes=minutes,
+        max_minutes=limit,
+        utilisation_bp=(minutes * 10000) // limit,
+    )
 
 
 @action(
@@ -157,14 +160,15 @@ def publish_forecast_supersede(ctx: ActionContext) -> dict[str, Any]:
     published = ctx.move("forecast", forecast["id"], "published")
     superseded = [ctx.move("forecast", row["id"], "superseded")["code"] for row in rows]
     queue = ctx.record("queue", forecast["queue"])
-    return {
-        "forecast": published["code"],
-        "queue": queue["code"],
-        "forecast_date": forecast["forecast_date"],
-        "interval_start": forecast["interval_start"],
-        "expected_contacts": forecast["expected_contacts"],
-        "superseded": superseded,
-    }
+    return ctx.result_of(
+        published,
+        "forecast",
+        queue=queue["code"],
+        forecast_date=forecast["forecast_date"],
+        interval_start=forecast["interval_start"],
+        expected_contacts=forecast["expected_contacts"],
+        superseded=superseded,
+    )
 
 
 @action(
@@ -192,11 +196,12 @@ def close_break_entry(ctx: ActionContext) -> dict[str, Any]:
     ctx.update("break_entry", entry["id"], {"ended_at": ended_at, "minutes": minutes})
     closed = ctx.move("break_entry", entry["id"], "closed")
     agent = ctx.record("agent", entry["agent"])
-    return {
-        "entry": closed["code"],
-        "agent": agent["code"],
-        "aux_code": aux["code"],
-        "minutes": minutes,
-        "max_minutes": limit,
-        "ended_at": ended_at,
-    }
+    return ctx.result_of(
+        closed,
+        "entry",
+        agent=agent["code"],
+        aux_code=aux["code"],
+        minutes=minutes,
+        max_minutes=limit,
+        ended_at=ended_at,
+    )
