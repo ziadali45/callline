@@ -89,7 +89,8 @@ report(
         "SUM(c.talk_seconds + c.wrapup_seconds <= 120) AS short_calls, SUM(c.talk_seconds "
         "+ c.wrapup_seconds >= 600) AS long_calls, SUM(c.talk_seconds + c.wrapup_seconds "
         ">= 600) * 10000 / COUNT(*) AS long_bp, SUM(c.talk_seconds) AS talk_seconds, "
-        "SUM(c.wrapup_seconds) AS wrapup_seconds, SUM(c.wrapup_seconds) * 10000 / SUM(c."
+        "SUM(c.wrapup_seconds) AS wrapup_seconds, SUM(c.wait_seconds) * 100 / COUNT(*) AS "
+        "avg_wait_x100, SUM(c.wrapup_seconds) * 10000 / SUM(c."
         "talk_seconds + c.wrapup_seconds) AS wrapup_share_bp FROM call c JOIN queue q ON "
         "q.id = c.queue WHERE c.status = 'completed' GROUP BY q.name ORDER BY long_bp "
         "DESC, q.name"
@@ -113,22 +114,6 @@ report(
         "'completed' GROUP BY a.name ORDER BY spread_seconds DESC, a.name"
     ),
     alert=("long_bp", 2500),
-)
-
-report(
-    "call_outcome_mix_by_queue",
-    "interactions",
-    "Call outcome mix by queue",
-    (
-        "SELECT q.name AS queue, COUNT(*) AS offered, SUM(c.status = 'completed') AS "
-        "completed, SUM(c.status = 'abandoned') AS abandoned, SUM(c.status IN ('queued',"
-        "'ringing','answered')) AS in_flight, SUM(c.status = 'completed') * 10000 / "
-        "COUNT(*) AS completed_bp, SUM(c.status = 'abandoned') * 10000 / COUNT(*) AS "
-        "abandon_bp, SUM(c.agent IS NULL) AS unassigned, SUM(c.disposition IS NOT NULL) "
-        "AS dispositioned FROM call c JOIN queue q ON q.id = c.queue GROUP BY q.name "
-        "ORDER BY abandon_bp DESC, q.name"
-    ),
-    alert=("abandon_bp", 1000),
 )
 
 report(
