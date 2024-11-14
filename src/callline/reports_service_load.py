@@ -58,6 +58,7 @@ report(
         "SUM(CASE WHEN s.score = 5 THEN 1 ELSE 0 END) AS promoters, "
         "SUM(CASE WHEN s.score = 4 THEN 1 ELSE 0 END) AS passives, "
         "SUM(CASE WHEN s.score <= 3 THEN 1 ELSE 0 END) AS detractors, "
+        "SUM(s.score) * 100 / COUNT(*) AS avg_score_x100, "
         "((SUM(CASE WHEN s.score = 5 THEN 1 ELSE 0 END) - "
         "SUM(CASE WHEN s.score <= 3 THEN 1 ELSE 0 END)) * 10000) / COUNT(*) AS net_bp "
         "FROM survey_response s JOIN agent a ON a.id = s.agent GROUP BY a.name "
@@ -130,20 +131,6 @@ report(
         "AS avg_seconds_x100, MAX(i.first_response_seconds) AS slowest_seconds "
         "FROM interaction i JOIN queue q ON q.id = i.queue GROUP BY q.name "
         "ORDER BY interactions DESC, q.name"
-    ),
-)
-
-report(
-    "interaction_resolution_by_channel",
-    "interactions",
-    "Interaction resolution by channel",
-    (
-        "SELECT channel, COUNT(*) AS interactions, SUM(resolved) AS resolved_flag, "
-        "SUM(CASE WHEN status IN ('resolved', 'closed') THEN 1 ELSE 0 END) AS finished, "
-        "SUM(CASE WHEN status IN ('open', 'pending') THEN 1 ELSE 0 END) AS still_open, "
-        "(SUM(CASE WHEN status IN ('resolved', 'closed') THEN 1 ELSE 0 END) * 10000) "
-        "/ COUNT(*) AS finished_bp FROM interaction GROUP BY channel "
-        "ORDER BY finished_bp DESC, channel"
     ),
 )
 

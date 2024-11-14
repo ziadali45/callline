@@ -200,12 +200,9 @@ def test_call_reports_exact(store, seeder):
     expected = [("Sales Ca", 4, 1), ("Support Ca", 1, 0)]
     assert pairs(abandon, "queue", "offered", "abandoned") == expected
     assert abandon["alerts"] == 1  # any abandonment alerts
-    avg = report(store, "avg_handle_time")
-    expected = [("Support Ca", 360.0, 15.0), ("Sales Ca", 180.0, 20.0)]
-    assert pairs(avg, "queue", "avg_handle_seconds", "avg_wait_seconds") == expected
-    totals = report(store, "handle_time_by_queue")
-    expected = [("Support Ca", 1, 360.0), ("Sales Ca", 2, 180.0)]
-    assert pairs(totals, "queue", "calls", "avg_handle_seconds") == expected
+    spread = report(store, "handle_time_distribution_by_queue")
+    expected = [("Sales Ca", 2, 18000, 2000), ("Support Ca", 1, 36000, 1500)]
+    assert pairs(spread, "queue", "calls", "avg_handle_x100", "avg_wait_x100") == expected
 
 
 def test_ticket_callback_survey_and_escalation_reports(store, seeder):
@@ -223,10 +220,10 @@ def test_ticket_callback_survey_and_escalation_reports(store, seeder):
     resolved = ticket(seeder, where, "high", subject="already resolved")
     for target in ("assigned", "in_progress", "waiting", "resolved"):
         move(store, "ticket", resolved["code"], target)
-    by_priority = report(store, "tickets_by_priority")
-    expected = [("urgent", 26), ("normal", 21), ("high", 2), ("low", 1)]
-    assert pairs(by_priority, "priority", "tickets") == expected
-    assert by_priority["alerts"] == 1  # 26 > 25, 21 is not
+    by_priority = report(store, "ticket_overdue_by_priority", as_of="2026-01-15T00:00:00+00:00")
+    expected = [("high", 2, 0), ("low", 1, 0), ("normal", 21, 0), ("urgent", 26, 0)]
+    assert pairs(by_priority, "priority", "open_tickets", "overdue") == expected
+    assert by_priority["alerts"] == 0
     by_agent = report(store, "tickets_by_agent")
     assert pairs(by_agent, "agent", "tickets") == [("Ada Tk", 21), ("Ben Tk", 2)]
     assert by_agent["alerts"] == 1  # 21 > 20
@@ -246,18 +243,18 @@ def test_ticket_callback_survey_and_escalation_reports(store, seeder):
     assert due["alerts"] == 1  # 4 attempts exceeds 3
     for who, score in [(ada, 5), (ada, 4), (ada, 4), (ben, 2)]:
         seeder.seed("survey_response", agent=who["id"], score=score)
-    scores = report(store, "survey_scores")
-    expected = [("Ada Sv", 3, 13 / 3), ("Ben Sv", 1, 2.0)]
-    assert pairs(scores, "agent", "responses", "avg_score") == expected
+    scores = report(store, "survey_promoter_detractor_by_agent")
+    expected = [("Ada Sv", 3, 433), ("Ben Sv", 1, 200)]
+    assert pairs(scores, "agent", "responses", "avg_score_x100") == expected
     raised = ticket(seeder, where, "urgent", subject="escalate me")
     for level in (1, 2, 2, 3):
         seeder.seed("escalation", ticket=raised["id"], raised_by=ada["id"], level=level)
     settled = seeder.seed("escalation", ticket=raised["id"], raised_by=ben["id"], level=3)
     move(store, "escalation", settled["code"], "acknowledged")
     move(store, "escalation", settled["code"], "resolved")  # excluded
-    open_rows = report(store, "escalations_open")
-    assert pairs(open_rows, "level", "escalations") == [(1, 1), (2, 2), (3, 1)]
-    assert open_rows["alerts"] == 3  # every open level alerts
+    open_rows = report(store, "escalation_ageing_bands", as_of="2026-01-15T12:00:00+00:00")
+    assert pairs(open_rows, "level", "open_escalations") == [(1, 1), (2, 2), (3, 1)]
+    assert open_rows["alerts"] == 0
 
 
 # --- Actions
@@ -614,8 +611,12 @@ def test_cli_ticket_callback_and_param_reports(db_path, capsys):
     tcode = ticket_row["code"]
     code, payload, _ = cli(db, cs, "action", "assign_ticket", "--ticket", tcode, "--agent", ada)
     assert payload["result"] == {"ticket": ticket_row["code"], "status": "assigned"}
-    code, payload, _ = cli(db, cs, "report", "tickets_by_priority")
-    assert payload["rows"] == [{"priority": "urgent", "tickets": 1}]
+    code, payload, _ = cli(
+        db, cs, "report", "ticket_overdue_by_priority", "--as-of", ts("05-19 00")
+    )
+    assert payload["rows"] == [
+        {"priority": "urgent", "open_tickets": 1, "overdue": 0, "overdue_bp": 0}
+    ]
     fields = f"queue={where} phone_number=+446666 due_at={ts('05-19 10')} attempts=4 "
     code, callback_row, _ = add(db, cs, "callback", fields + "reason=follow-up")
     assert code == 0
