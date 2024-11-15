@@ -70,21 +70,6 @@ report(
 )
 
 report(
-    "client_credit_headroom",
-    "clients",
-    "Client credit headroom",
-    (
-        "SELECT c.name AS client, c.credit_limit AS limit_cents, "
-        "COALESCE(SUM(i.total),0) AS outstanding_cents, c.credit_limit - "
-        "COALESCE(SUM(i.total),0) AS headroom_cents FROM client c LEFT JOIN "
-        "contract k ON k.client = c.id LEFT JOIN client_invoice i ON i.contract = "
-        "k.id AND i.status IN ('issued','overdue') GROUP BY c.name, c.credit_limit "
-        "ORDER BY headroom_cents "
-    ),
-    alert=("outstanding_cents", 0),
-)
-
-report(
     "contracts_expiring",
     "clients",
     "Contracts ending within a window",

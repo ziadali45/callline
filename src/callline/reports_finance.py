@@ -59,16 +59,6 @@ report(
 )
 
 report(
-    "referral_funnel",
-    "finance",
-    "Referrals by status",
-    (
-        "SELECT status, COUNT(*) AS referrals, SUM(bonus) AS bonus_cents FROM "
-        "referral GROUP BY status ORDER BY referrals DESC "
-    ),
-)
-
-report(
     "expense_claims_pending",
     "finance",
     "Pending expense claims",
