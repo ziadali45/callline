@@ -5,7 +5,7 @@
 ```bash
 callline --db centre.db init
 callline --db centre.db health
-callline --db centre.db --actor ops.lead report tickets_by_priority
+callline --db centre.db --actor ops.lead report ticket_overdue_by_priority --as-of 2026-01-15T00:00:00+00:00
 callline --db centre.db audit --limit 20
 ```
 

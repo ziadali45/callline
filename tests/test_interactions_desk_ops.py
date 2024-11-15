@@ -29,7 +29,6 @@ REPORT_NAMES = [
     "handle_time_bands",
     "handle_time_distribution_by_queue",
     "handle_time_by_agent_spread",
-    "call_outcome_mix_by_queue",
     "callback_promise_outcomes_by_queue",
     "callback_promise_by_reason",
     "callback_attempt_outcomes",
@@ -237,7 +236,7 @@ def scenario(store, seeder):
 
 def test_interactions_desk_registration_and_empty_quiet(store):
     assert_desk_registered(REPORT_NAMES, ACTION_NAMES, "interactions")
-    assert len(REPORT_NAMES) == 19 and len(ACTION_NAMES) == 5
+    assert len(REPORT_NAMES) == 18 and len(ACTION_NAMES) == 5
     banded = {
         "handle_time_bands": (
             "band calls share_bp talk_seconds wrapup_seconds avg_handle_x100",
@@ -292,9 +291,9 @@ def test_handle_time_and_outcome_reports_exact(store, seeder):
     queues = report_result(store, "handle_time_distribution_by_queue")
     assert queues["alerts"] == 1
     keys = "queue calls min_handle max_handle avg_handle_x100 short_calls long_calls long_bp"
-    assert row_tuples(queues, keys + " talk_seconds wrapup_seconds wrapup_share_bp") == [
-        ("Support", 5, 120, 1800, 60000, 2, 2, 4000, 2490, 510, 1700),
-        ("Digital", 2, 120, 300, 21000, 1, 0, 0, 300, 120, 2857),
+    assert row_tuples(queues, keys + " talk_seconds wrapup_seconds avg_wait_x100 wrapup_share_bp") == [
+        ("Support", 5, 120, 1800, 60000, 2, 2, 4000, 2490, 510, 3540, 1700),
+        ("Digital", 2, 120, 300, 21000, 1, 0, 0, 300, 120, 1000, 2857),
     ]
     agents = report_result(store, "handle_time_by_agent_spread")
     assert agents["alerts"] == 1
@@ -303,12 +302,13 @@ def test_handle_time_and_outcome_reports_exact(store, seeder):
         ("Omar", 4, 120, 1800, 1680, 54000, 1, 2500, 1805),
         ("Maya", 3, 240, 720, 480, 42000, 1, 3333, 1904),
     ]
-    outcomes = report_result(store, "call_outcome_mix_by_queue")
+    outcomes = report_result(store, "queue_outcome_mix_by_queue")
     assert outcomes["alerts"] == 2
-    keys = "queue offered completed abandoned in_flight completed_bp abandon_bp"
-    assert row_tuples(outcomes, keys + " unassigned dispositioned") == [
-        ("Digital", 4, 2, 1, 1, 5000, 2500, 2, 2),
-        ("Support", 8, 5, 1, 2, 6250, 1250, 2, 5),
+    keys = "queue status channel calls completed abandoned ringing sale_calls callback_calls"
+    keys += " complaint_calls avg_wait_seconds_x10 avg_talk_seconds_x10 abandon_bp in_flight"
+    assert row_tuples(outcomes, keys + " completed_bp unassigned dispositioned") == [
+        ("Digital", "planned", "chat", 4, 2, 1, 1, 0, 1, 0, 262, 1500, 2500, 1, 5000, 2, 2),
+        ("Support", "planned", "voice", 8, 5, 1, 0, 1, 1, 0, 408, 4980, 1250, 2, 6250, 2, 5),
     ]
 
 
