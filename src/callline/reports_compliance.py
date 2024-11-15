@@ -41,17 +41,6 @@ report(
 )
 
 report(
-    "breaches_by_severity",
-    "compliance",
-    "Breach incidents by severity",
-    (
-        "SELECT severity, COUNT(*) AS incidents, SUM(records_affected) AS records "
-        "FROM breach_incident GROUP BY severity ORDER BY records DESC "
-    ),
-    alert=("records", 0),
-)
-
-report(
     "consent_by_purpose",
     "compliance",
     "Active consent by purpose",

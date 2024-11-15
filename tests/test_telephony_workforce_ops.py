@@ -75,7 +75,7 @@ TW = sorted(n for n, s in REPORTS.items() if s.group in ("telephony", "workforce
 @pytest.mark.parametrize("name", TW)
 def test_reports_empty(store, name):
     # Base plus desk reports in both groups; exact count guards the catalogue.
-    assert len(TW) == 57
+    assert len(TW) == 53
     params = {
         p: "2026-06-01" if p in ("as_of", "on_date", "from_date") else 14
         for p in REPORTS[name].params
@@ -87,7 +87,7 @@ def test_reports_empty(store, name):
 # --- Telephony reports ---
 
 
-def test_trunks_by_provider_and_headroom(store, seeder):
+def test_provider_cost_and_headroom(store, seeder):
     specs = [
         ("Alpha 1", "AlphaTel", 30, 12345),
         ("Alpha 2", "AlphaTel", 12, 7655),
@@ -110,10 +110,10 @@ def test_trunks_by_provider_and_headroom(store, seeder):
     for trunk in trunks:
         move(store, "trunk", trunk, "active")
     move(store, "trunk", trunks[3], "suspended")
-    # Suspended/provisioning excluded; by channels, Beta 50 beats Alpha 30+12.
-    assert rows(run_report(store, "trunks_by_provider", {})) == [
-        ("BetaCom", 1, 50, 9999),
-        ("AlphaTel", 2, 42, 20000),
+    # Suspended/provisioning excluded; Alpha cost per channel beats Beta.
+    assert rows(run_report(store, "provider_cost_per_channel", {})) == [
+        ("AlphaTel", 2, 42, 20000, 476, 6666),
+        ("BetaCom", 1, 50, 9999, 199, 3333),
     ]
     site_id = site["id"]
     for number in ("7201", "7202"):
@@ -211,10 +211,10 @@ def test_recording_reports(store, seeder):
     )
     recording(store, seeder, billing, 44, ("legal_hold",), retention_until="2026-01-01", **made)
     recording(store, seeder, sales, 222, retention_until="2027-01-01", **made)
-    assert rows(run_report(store, "recordings_by_status", {})) == [
-        ("legal_hold", 1, 44),
-        ("reviewed", 1, 333),
-        ("stored", 2, 333),
+    assert rows(run_report(store, "recording_consent_by_status", {})) == [
+        ("legal_hold", 1, 0, 1, 0, 2500, 44),
+        ("reviewed", 1, 0, 1, 0, 2500, 333),
+        ("stored", 2, 0, 2, 0, 5000, 333),
     ]
     assert rows(run_report(store, "recordings_by_queue", {})) == [
         ("Rec Billing", 3),
@@ -245,7 +245,10 @@ def test_recording_reports(store, seeder):
             legal_basis="consent",
         )
         walk(store, "retention_policy", policy, *targets)
-    assert rows(run_report(store, "retention_policies", {})) == [("chat", 1, 30), ("voice", 2, 365)]
+    assert rows(run_report(store, "retention_policy_coverage", {})) == [
+        ("chat", 2, 1, 0, 1, 30, 720, 375, 1, 5000),
+        ("voice", 3, 2, 1, 0, 90, 999, 484, 1, 6666),
+    ]
 
 
 # --- Workforce reports ---
@@ -315,7 +318,7 @@ def test_adherence_reports(store, seeder):
     assert by_agent["alerts"] == 1  # only the 148-minute row exceeds 120
 
 
-def test_aux_usage_and_breaks_flagged(store, seeder):
+def test_aux_headroom_and_breaks_flagged(store, seeder):
     repeat = seeder.seed("agent", name="Repeat")
     single = seeder.seed("agent", name="Single")
     lunch = seeder.seed("aux_code", name="Lunch", category="meal", max_minutes=60, paid=True)
@@ -332,10 +335,10 @@ def test_aux_usage_and_breaks_flagged(store, seeder):
     for agent, aux, minutes, targets in entries:
         entry = seeder.seed("break_entry", agent=agent["id"], aux_code=aux["id"], minutes=minutes)
         walk(store, "break_entry", entry, *targets)
-    assert rows(run_report(store, "aux_usage", {})) == [
-        ("Comfort", 3, 62),
-        ("Lunch", 3, 60),
-        ("Training", 0, 0),
+    assert rows(run_report(store, "aux_code_headroom_by_code", {})) == [
+        ("Comfort", "break", 0, 45, 3, 62, 2066, 4592, 0),
+        ("Lunch", "meal", 1, 60, 3, 60, 2000, 3333, 0),
+        ("Training", "work", 0, 120, 0, 0, None, None, 0),
     ]
     flagged = run_report(store, "breaks_flagged", {})
     assert rows(flagged) == [("Repeat", 2, 45), ("Single", 1, 41)]
@@ -675,11 +678,11 @@ def test_report_figures_feed_analytics(store, seeder):
     move(store, "trunk", trunk, "active")
     for seconds in (1500, 1200, 300):
         recording(store, seeder, queue, seconds)
-    provider = run_report(store, "trunks_by_provider", {})["rows"][0]
+    provider = run_report(store, "provider_cost_per_channel", {})["rows"][0]
     headroom = run_report(store, "trunk_utilisation_headroom", {})["rows"][0]
     assert headroom["headroom_channels"] == 40
     assert analytics.cost_per_contact(provider["monthly_cost_cents"], 3) == 6667
-    stored = run_report(store, "recordings_by_status", {})["rows"][0]
+    stored = run_report(store, "recording_consent_by_status", {})["rows"][0]
     assert (stored["status"], stored["seconds"]) == ("stored", 3000)
     assert analytics.occupancy(stored["seconds"] - 300, 3600) == 75
 
@@ -747,9 +750,9 @@ def test_cli_extension_and_trunk_leaves(db_path, capsys):
     ) == (24, 19999, "199.99", "provisioning")
     code, payload, _ = run_json(db_path, capsys, "trunk", "transition", payload["code"], "active")
     assert (code, payload["status"]) == (0, "active")
-    code, payload, _ = run_json(db_path, capsys, "report", "trunks_by_provider")
+    code, payload, _ = run_json(db_path, capsys, "report", "provider_cost_per_channel")
     assert code == 0
-    assert jrows(payload, "provider", "trunks", "channels", "monthly_cost_cents") == [
+    assert jrows(payload, "provider", "active_trunks", "channels", "monthly_cost_cents") == [
         ("AlphaTel", 1, 24, 19999)
     ]
 

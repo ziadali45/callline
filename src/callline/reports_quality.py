@@ -14,17 +14,6 @@ report(
 )
 
 report(
-    "qa_criteria_weights",
-    "quality",
-    "QA criteria weight by category",
-    (
-        "SELECT category, COUNT(*) AS criteria, SUM(weight) AS total_weight, "
-        "SUM(critical) AS critical FROM qa_criterion WHERE status = 'active' GROUP "
-        "BY category ORDER BY category "
-    ),
-)
-
-report(
     "coaching_by_coach",
     "quality",
     "Coaching sessions by coach",

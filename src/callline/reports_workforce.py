@@ -51,17 +51,6 @@ report(
 )
 
 report(
-    "aux_usage",
-    "workforce",
-    "Aux code usage",
-    (
-        "SELECT x.name AS aux_code, COUNT(b.id) AS breaks, "
-        "COALESCE(SUM(b.minutes),0) AS minutes FROM aux_code x LEFT JOIN "
-        "break_entry b ON b.aux_code = x.id GROUP BY x.name ORDER BY minutes DESC "
-    ),
-)
-
-report(
     "service_levels",
     "workforce",
     "Service snapshots by queue",

@@ -3,17 +3,6 @@
 from callline.reports_engine import report
 
 report(
-    "trunks_by_provider",
-    "telephony",
-    "Trunk channels and cost by provider",
-    (
-        "SELECT provider, COUNT(*) AS trunks, SUM(channels) AS channels, "
-        "SUM(monthly_cost) AS monthly_cost_cents FROM trunk WHERE status = 'active' "
-        "GROUP BY provider ORDER BY channels DESC "
-    ),
-)
-
-report(
     "extensions_by_status",
     "telephony",
     "Extensions by status",
@@ -41,16 +30,6 @@ report(
 )
 
 report(
-    "recordings_by_status",
-    "telephony",
-    "Recordings by status",
-    (
-        "SELECT status, COUNT(*) AS recordings, SUM(duration_seconds) AS seconds "
-        "FROM recording GROUP BY status ORDER BY status "
-    ),
-)
-
-report(
     "recordings_past_retention",
     "telephony",
     "Recordings past retention",
@@ -60,17 +39,6 @@ report(
         "ORDER BY r.retention_until "
     ),
     alert=("duration_seconds", 0),
-)
-
-report(
-    "retention_policies",
-    "telephony",
-    "Retention policies by category",
-    (
-        "SELECT category, COUNT(*) AS policies, MAX(retain_days) AS max_days FROM "
-        "retention_policy WHERE status = 'active' GROUP BY category ORDER BY "
-        "category "
-    ),
 )
 
 report(
