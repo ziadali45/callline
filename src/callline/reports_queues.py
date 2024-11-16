@@ -13,17 +13,6 @@ report(
 )
 
 report(
-    "queue_skill_coverage",
-    "queues",
-    "Skill coverage per queue",
-    (
-        "SELECT q.name AS queue, COUNT(qs.id) AS skills, AVG(qs.minimum_level) AS "
-        "avg_min_level FROM queue q LEFT JOIN queue_skill qs ON qs.queue = q.id AND "
-        "qs.status = 'active' GROUP BY q.name ORDER BY skills DESC "
-    ),
-)
-
-report(
     "sla_targets",
     "queues",
     "SLA targets by queue",
@@ -41,16 +30,6 @@ report(
     (
         "SELECT d.name AS disposition, COUNT(c.id) AS calls FROM disposition d LEFT "
         "JOIN call c ON c.disposition = d.id GROUP BY d.name ORDER BY calls DESC "
-    ),
-)
-
-report(
-    "wrapup_limits",
-    "queues",
-    "Wrap-up codes by time limit",
-    (
-        "SELECT category, COUNT(*) AS codes, MAX(max_seconds) AS max_seconds FROM "
-        "wrapup_code WHERE status = 'active' GROUP BY category ORDER BY category "
     ),
 )
 
@@ -75,16 +54,6 @@ report(
 )
 
 report(
-    "overflow_chains",
-    "queues",
-    "Queues with overflow targets",
-    (
-        "SELECT q.name AS queue, o.name AS overflow_to FROM queue q JOIN queue o ON "
-        "o.id = q.overflow_queue ORDER BY q.name "
-    ),
-)
-
-report(
     "sla_breaches_by_queue",
     "queues",
     "Queues whose snapshots miss target",
@@ -97,13 +66,3 @@ report(
     alert=("snapshots", 3),
 )
 
-report(
-    "dispositions_by_category",
-    "queues",
-    "Dispositions by category",
-    (
-        "SELECT category, COUNT(*) AS dispositions, SUM(counts_as_sale) AS "
-        "sales_dispositions FROM disposition WHERE status = 'active' GROUP BY "
-        "category ORDER BY dispositions DESC "
-    ),
-)
