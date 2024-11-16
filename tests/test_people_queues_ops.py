@@ -142,28 +142,30 @@ def test_people_reports_exact(seeder):
         ("full_time", 3),
         ("part_time", 1),
     ]
-    result = run_report(seeder.store, "team_sizes", {})
-    assert tuples(result, "team", "max_size", "members") == [
-        ("PQ Alpha", 3, 2),
-        ("PQ Beta", 5, 1),
-        ("PQ Empty", 2, 0),
+    result = run_report(seeder.store, "team_capacity_headroom_by_team", {})
+    assert [(r["team"], r["max_size"], r["members"], r["headroom"]) for r in result["rows"]] == [
+        ("PQ Alpha", 3, 2, 1),
+        ("PQ Beta", 5, 1, 4),
+        ("PQ Empty", 2, 0, 2),
     ]
-    assert result["alerts"] == 2  # every team with at least one member alerts
-    assert rows(seeder, "agents_by_team", "team", "members") == [("PQ Alpha", 2), ("PQ Beta", 1)]
+    assert result["alerts"] == 0
     # Gus never joined; Fay's left membership and Dee's training exclude them.
     assert rows(seeder, "agents_without_team", "code", "name") == [
         (people["gus"]["code"], "PQ Gus")
     ]
-    assert rows(seeder, "agent_skill_levels", "skill", "agents", "avg_level") == [
-        ("PQ Tech", 3, 3.0),
-        ("PQ Billing", 2, 4.0),
-        ("PQ Language", 1, 2.0),
-        ("PQ Unused", 0, None),
+    depth = run_report(seeder.store, "skill_depth_by_skill", {"as_of": "2026-01-15"})
+    assert [(r["skill"], r["certified"], r["avg_level_x100"]) for r in depth["rows"]] == [
+        ("PQ Language", 1, 200),
+        ("PQ Unused", 0, 0),
+        ("PQ Tech", 3, 300),
+        ("PQ Billing", 2, 400),
     ]
-    assert rows(seeder, "certified_skills_by_agent", "agent", "skills", "top_level") == [
-        ("PQ Ann", 3, 5),
+    agents = run_report(seeder.store, "agent_skill_depth_by_agent", {"as_of": "2026-01-15"})
+    assert [(r["agent"], r["skills"], r["max_level"]) for r in agents["rows"]] == [
         ("PQ Bob", 2, 3),
+        ("PQ Ann", 3, 5),
         ("PQ Cid", 1, 3),
+        ("PQ Gus", 0, 0),
     ]
     # Boundary date included; later expiry and the revoked skill excluded.
     assert rows(seeder, "skills_expiring", "agent", "skill", "expires_on", until="2026-03-01") == [
@@ -265,11 +267,12 @@ def test_queues_reports_exact(seeder):
         mk(seeder, "wrapup_code", path, name=f"PQ {name}", category=category, max_seconds=seconds)
     assert rows(seeder, "queues_by_channel", "channel", "queues") == [("chat", 1), ("voice", 2)]
     assert rows(seeder, "queue_priority_load", "priority", "queues") == [(1, 2), (3, 1)]
-    # Overflow chains ignore queue status, so the planned queue appears too.
-    assert rows(seeder, "overflow_chains", "queue", "overflow_to") == [
-        ("PQ Chat Desk", "PQ Hub"),
-        ("PQ Email Planned", "PQ Chat Desk"),
-        ("PQ Voice Overflow", "PQ Hub"),
+    # Overflow depth: the planned queue chains through chat to the hub.
+    overflow = run_report(seeder.store, "overflow_depth_by_queue", {})
+    assert [(r["queue"], r["overflow_to"], r["chain_depth"]) for r in overflow["rows"]] == [
+        ("PQ Email Planned", "PQ Chat Desk", 2),
+        ("PQ Chat Desk", "PQ Hub", 1),
+        ("PQ Voice Overflow", "PQ Hub", 1),
     ]
     assert rows(
         seeder, "sla_targets", "queue", "answer_within_seconds", "answer_pct", "resolution_hours"
@@ -283,18 +286,20 @@ def test_queues_reports_exact(seeder):
         ("PQ Upsell", 1),
         ("PQ Old Code", 0),
     ]
-    assert rows(
-        seeder, "dispositions_by_category", "category", "dispositions", "sales_dispositions"
-    ) == [("PQ sales", 2, 2), ("PQ service", 1, 0)]
-    assert rows(seeder, "wrapup_limits", "category", "codes", "max_seconds") == [
-        ("PQ billing", 2, 180),
-        ("PQ tech", 1, 45),
-    ]
+    outcomes = run_report(seeder.store, "disposition_outcome_by_category", {})
+    assert [
+        (r["category"], r["dispositions"], r["sale_dispositions"], r["calls"])
+        for r in outcomes["rows"]
+    ] == [("PQ sales", 2, 2, 4), ("PQ service", 2, 1, 2)]
+    span = run_report(seeder.store, "wrapup_code_span_by_category", {})
+    assert [
+        (r["category"], r["active_codes"], r["max_max_seconds"]) for r in span["rows"]
+    ] == [("PQ billing", 2, 999), ("PQ legacy", 0, 30), ("PQ tech", 1, 45)]
 
 
 def test_queue_skill_coverage_and_certification_exact(seeder):
-    covered = mk(seeder, "queue", name="PQ Covered")
-    mk(seeder, "queue", name="PQ Bare")
+    covered = mk(seeder, "queue", ("active",), name="PQ Covered")
+    mk(seeder, "queue", ("active",), name="PQ Bare")
     skills = {}
     for name, category, cert, path in [
         ("Certified", "PQ compliance", True, ("active",)),
@@ -316,10 +321,11 @@ def test_queue_skill_coverage_and_certification_exact(seeder):
         )
         if name == "Third":
             walk(seeder, "queue_skill", link["code"], "retired")
-    assert rows(seeder, "queue_skill_coverage", "queue", "skills", "avg_min_level") == [
-        ("PQ Covered", 2, 3.0),
-        ("PQ Bare", 0, None),
-    ]
+    gap = run_report(seeder.store, "queue_skill_gap_by_queue", {})
+    assert [
+        (r["queue"], r["skills_required"], r["avg_min_level_x10"], r["uncovered_skills"])
+        for r in gap["rows"]
+    ] == [("PQ Covered", 2, 30, 2), ("PQ Bare", 0, 0, 0)]
     assert rows(seeder, "skills_requiring_certification", "name", "category") == [
         ("PQ Certified", "PQ compliance")
     ]
@@ -437,9 +443,10 @@ def test_people_queue_action_refusals_roll_back(seeder):
     refused("team_capacity", move_to, full, "2026-04-02")
     # The failed move must not strand the agent outside the home team.
     assert status(seeder, "team_member", home_member["code"]) == "active"
-    assert rows(seeder, "agents_by_team", "team", "members") == [
-        ("PQ Home Team", 2),
+    teams = run_report(seeder.store, "team_capacity_headroom_by_team", {})
+    assert [(r["team"], r["members"]) for r in teams["rows"]] == [
         ("PQ Full Team", 1),
+        ("PQ Home Team", 2),
     ]
     # Rejoining the same team collides with the existing membership row.
     refused("duplicate_value", move_to, home, "2026-04-03")
@@ -514,7 +521,10 @@ def test_team_capacity_and_skill_dates(seeder):
     )
     walk(seeder, "team_member", members[1]["code"], "left")
     assert seed("team_member", team=team["id"], agent=third["id"])["status"] == "active"
-    assert rows(seeder, "team_sizes", "team", "max_size", "members") == [("PQ Tiny Team", 2, 2)]
+    tiny = run_report(seeder.store, "team_capacity_headroom_by_team", {})
+    assert [(r["team"], r["max_size"], r["members"]) for r in tiny["rows"]] == [
+        ("PQ Tiny Team", 2, 2)
+    ]
     what = mk(seeder, "skill", name="PQ Dates Skill", category="PQ")
     refused(
         "skill_dates",
@@ -793,8 +803,11 @@ def test_cli_team_capacity_certify_move_and_expiring(db_path, capsys):
         "action certify_skill --agent AGT-0001 --skill SKL-0001 --level 4 --certified-on 2026-02-03"
     )
     assert result["result"] == {"agent_skill": "ASK-0001", "level": 4}
-    assert run("report certified_skills_by_agent")["rows"] == [
-        {"agent": "PQ CLI Member", "skills": 1, "top_level": 4}
+    run("agent transition AGT-0001 training")
+    run("action activate_agent --agent AGT-0001")
+    depth = run("report agent_skill_depth_by_agent --as-of 2026-02-03")["rows"]
+    assert [(r["agent"], r["skills"], r["max_level"]) for r in depth] == [
+        ("PQ CLI Member", 1, 4)
     ]
     held = run(
         "agent_skill add --agent AGT-0002 --skill SKL-0001 --level 3 "
@@ -813,13 +826,12 @@ def test_cli_team_capacity_certify_move_and_expiring(db_path, capsys):
         f"action move_agent_team --agent AGT-0001 --team {other['code']} --joined-on 2026-02-04"
     )
     assert result["result"] == {"member": "TMB-0002", "left": 1}
-    # team_sizes alerts on non-empty teams, so the leaf exits 1 with its rows.
-    code, payload, _err = run_json(db_path, capsys, "report", "team_sizes")
-    assert code == 1
-    assert payload["alerts"] == 1
-    assert payload["rows"] == [
-        {"team": "PQ CLI Other Team", "max_size": 3, "members": 1},
-        {"team": "PQ CLI Team", "max_size": 1, "members": 0},
+    code, payload, _err = run_json(db_path, capsys, "report", "team_capacity_headroom_by_team")
+    assert code == 0
+    assert payload["alerts"] == 0
+    assert [(r["team"], r["max_size"], r["members"]) for r in payload["rows"]] == [
+        ("PQ CLI Other Team", 3, 1),
+        ("PQ CLI Team", 1, 0),
     ]
     code, _payload, _err = run_json(db_path, capsys, "report", "pq_no_such_report")
     assert code == 2

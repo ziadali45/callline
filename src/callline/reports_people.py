@@ -10,29 +10,6 @@ report(
 )
 
 report(
-    "team_sizes",
-    "people",
-    "Team sizes against capacity",
-    (
-        "SELECT t.name AS team, t.max_size, COUNT(m.id) AS members FROM team t LEFT "
-        "JOIN team_member m ON m.team = t.id AND m.status = 'active' GROUP BY "
-        "t.name, t.max_size ORDER BY members DESC "
-    ),
-    alert=("members", 0),
-)
-
-report(
-    "agent_skill_levels",
-    "people",
-    "Average skill level by skill",
-    (
-        "SELECT s.name AS skill, COUNT(a.id) AS agents, AVG(a.level) AS avg_level "
-        "FROM skill s LEFT JOIN agent_skill a ON a.skill = s.id AND a.status = "
-        "'active' GROUP BY s.name ORDER BY agents DESC "
-    ),
-)
-
-report(
     "skills_expiring",
     "people",
     "Agent skills expiring by a date",
@@ -87,24 +64,3 @@ report(
     ),
 )
 
-report(
-    "agents_by_team",
-    "people",
-    "Active team members by team",
-    (
-        "SELECT t.name AS team, COUNT(*) AS members FROM team_member m JOIN team t "
-        "ON t.id = m.team WHERE m.status = 'active' GROUP BY t.name ORDER BY "
-        "members DESC "
-    ),
-)
-
-report(
-    "certified_skills_by_agent",
-    "people",
-    "Certified skills per agent",
-    (
-        "SELECT a.name AS agent, COUNT(*) AS skills, MAX(s.level) AS top_level FROM "
-        "agent_skill s JOIN agent a ON a.id = s.agent WHERE s.status = 'active' "
-        "GROUP BY a.name ORDER BY skills DESC "
-    ),
-)
