@@ -3,13 +3,6 @@
 from callline.reports_engine import report
 
 report(
-    "extensions_by_status",
-    "telephony",
-    "Extensions by status",
-    ("SELECT status, COUNT(*) AS extensions FROM extension GROUP BY status ORDER BY status "),
-)
-
-report(
     "ivr_flows_live",
     "telephony",
     "Live IVR flows",
@@ -53,24 +46,3 @@ report(
     ),
 )
 
-report(
-    "extensions_by_site",
-    "telephony",
-    "Extensions by site and status",
-    (
-        "SELECT s.name AS site, e.status, COUNT(*) AS extensions FROM extension e "
-        "LEFT JOIN site s ON s.id = e.site GROUP BY s.name, e.status ORDER BY "
-        "extensions DESC "
-    ),
-)
-
-report(
-    "recordings_by_queue",
-    "telephony",
-    "Recordings by queue",
-    (
-        "SELECT q.name AS queue, COUNT(*) AS recordings FROM recording r JOIN call "
-        "c ON c.id = r.call JOIN queue q ON q.id = c.queue GROUP BY q.name ORDER BY "
-        "recordings DESC "
-    ),
-)

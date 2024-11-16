@@ -75,7 +75,7 @@ TW = sorted(n for n, s in REPORTS.items() if s.group in ("telephony", "workforce
 @pytest.mark.parametrize("name", TW)
 def test_reports_empty(store, name):
     # Base plus desk reports in both groups; exact count guards the catalogue.
-    assert len(TW) == 53
+    assert len(TW) == 50
     params = {
         p: "2026-06-01" if p in ("as_of", "on_date", "from_date") else 14
         for p in REPORTS[name].params
@@ -130,7 +130,7 @@ def test_provider_cost_and_headroom(store, seeder):
     ]
 
 
-def test_extensions_by_status_and_site(store, seeder):
+def test_extension_coverage_by_site(store, seeder):
     north = seeder.seed("site", name="North TW")
     south = seeder.seed("site", name="South TW")
     agent = seeder.seed("agent", name="Site Agent")
@@ -150,16 +150,10 @@ def test_extensions_by_status_and_site(store, seeder):
                 site=site["id"] if site else None,
             )
             walk(store, "extension", ext, *targets)
-    assert rows(run_report(store, "extensions_by_status", {})) == [
-        ("assigned", 2),
-        ("available", 7),
-        ("disabled", 1),
-    ]
-    assert rows(run_report(store, "extensions_by_site", {})) == [
-        ("North TW", "available", 4),
-        ("South TW", "available", 3),
-        ("North TW", "assigned", 2),
-        (None, "disabled", 1),
+    assert rows(run_report(store, "extension_assignment_coverage_by_site", {})) == [
+        ("North TW", 6, 2, 4, 0, 6, 0, 0, 3333),
+        ("South TW", 3, 0, 3, 0, 3, 0, 0, 0),
+        ("no-site", 1, 0, 0, 1, 1, 0, 0, 0),
     ]
 
 
@@ -216,9 +210,9 @@ def test_recording_reports(store, seeder):
         ("reviewed", 1, 0, 1, 0, 2500, 333),
         ("stored", 2, 0, 2, 0, 5000, 333),
     ]
-    assert rows(run_report(store, "recordings_by_queue", {})) == [
-        ("Rec Billing", 3),
-        ("Rec Sales", 1),
+    assert rows(run_report(store, "recording_consent_coverage_by_queue", {})) == [
+        ("Rec Billing", 3, 0, 3, 0, 488, 488),
+        ("Rec Sales", 1, 0, 1, 0, 222, 222),
     ]
     result = run_report(store, "recordings_past_retention", {"as_of": "2026-02-01"})
     # Legal-hold and in-retention rows excluded; oldest retention first.
