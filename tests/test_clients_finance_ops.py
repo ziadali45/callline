@@ -141,12 +141,12 @@ def test_credit_headroom_exact(store, seeder):
         "client_invoice", contract=contract["id"], subtotal=90000, tax=18000, total=108000
     )
     assert draft["status"] == "draft"
-    result = run_report(store, "client_credit_headroom", {})
+    result = run_report(store, "billing_credit_utilisation_by_client", {})
     row = row_for(result, "client", "Epsilon Bank")
     assert row["limit_cents"] == 200000
     assert row["outstanding_cents"] == 72000
     assert row["headroom_cents"] == 128000
-    assert result["alerts"] == 1
+    assert result["alerts"] == 0
 
 
 def test_contracts_expiring_window(store, seeder):
@@ -314,7 +314,7 @@ def test_timesheet_hours_validator(store, seeder):
     )
 
 
-def test_bonuses_and_referral_funnel(store, seeder):
+def test_bonuses_and_referral_exposure(store, seeder):
     agent = seeder.seed("agent", name="Omar Quality")
     first = seeder.seed("bonus_award", agent=agent["id"], amount=30000)
     second = seeder.seed("bonus_award", agent=agent["id"], amount=20000)
@@ -329,7 +329,7 @@ def test_bonuses_and_referral_funnel(store, seeder):
     move(store, "referral", hired, "screening")
     move(store, "referral", hired, "hired")
     seeder.seed("referral", referrer=agent["id"], candidate_name="Tom Reed", bonus=40000)
-    funnel = run_report(store, "referral_funnel", {})
+    funnel = run_report(store, "referral_bonus_exposure", {})
     assert row_for(funnel, "status", "hired")["referrals"] == 1
     assert row_for(funnel, "status", "submitted")["bonus_cents"] == 40000
 
