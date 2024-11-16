@@ -199,9 +199,11 @@ def test_coaching_training_review_criteria_reports_exact(store, seeder):
             "qa_criterion", name=name, category=category, weight=weight, critical=critical
         )
         walk(store, "qa_criterion", rec, target)
-    assert rows(store, "qa_criteria_weights")["rows"] == [
-        {"category": "empathy", "criteria": 1, "total_weight": 50, "critical": 1},
-        {"category": "greeting", "criteria": 2, "total_weight": 50, "critical": 1},
+    assert rows(store, "critical_weight_concentration")["rows"] == [
+        {"category": "empathy", "criteria": 1, "critical_criteria": 1, "total_weight": 50,
+         "critical_weight": 50, "critical_share_per_mille": 1000},
+        {"category": "greeting", "criteria": 2, "critical_criteria": 1, "total_weight": 50,
+         "critical_weight": 30, "critical_share_per_mille": 600},
     ]
 
 
