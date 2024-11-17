@@ -72,10 +72,10 @@ def test_readme_reports_and_analyse(db_path, capsys):
     assert code == 0, err
     assert payload["rows"] == []
     code, payload, err = run_json(
-        db_path, capsys, "report", "invoice_ageing", "--as-of", "2026-06-01"
+        db_path, capsys, "report", "billing_ageing_band_shares", "--as-of", "2026-06-01"
     )
     assert code == 0, err
-    assert payload["report"] == "invoice_ageing"
+    assert payload["report"] == "billing_ageing_band_shares"
     code, out, err = run_cli(
         db_path,
         capsys,

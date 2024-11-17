@@ -27,18 +27,6 @@ report(
 )
 
 report(
-    "overtime_by_agent",
-    "scheduling",
-    "Overtime hours by agent",
-    (
-        "SELECT a.name AS agent, SUM(o.hours) AS hours FROM overtime_request o JOIN "
-        "agent a ON a.id = o.agent WHERE o.status IN ('approved','worked') GROUP BY "
-        "a.name ORDER BY hours DESC "
-    ),
-    alert=("hours", 40),
-)
-
-report(
     "swap_outcomes",
     "scheduling",
     "Shift swap outcomes",
@@ -53,18 +41,6 @@ report(
         "SELECT name, holiday_date, paid FROM holiday WHERE holiday_date >= "
         ":from_date ORDER BY holiday_date "
     ),
-)
-
-report(
-    "missed_shifts",
-    "scheduling",
-    "Missed shifts by agent",
-    (
-        "SELECT a.name AS agent, COUNT(*) AS missed FROM shift s JOIN agent a ON "
-        "a.id = s.agent WHERE s.status = 'missed' GROUP BY a.name ORDER BY missed "
-        "DESC "
-    ),
-    alert=("missed", 2),
 )
 
 report(
@@ -91,14 +67,3 @@ report(
     alert=("days", 20),
 )
 
-report(
-    "overtime_hours_by_team",
-    "scheduling",
-    "Approved overtime hours by team",
-    (
-        "SELECT t.name AS team, SUM(o.hours) AS hours FROM overtime_request o JOIN "
-        "agent a ON a.id = o.agent JOIN team_member m ON m.agent = a.id JOIN team t "
-        "ON t.id = m.team WHERE o.status = 'approved' GROUP BY t.name ORDER BY "
-        "hours DESC "
-    ),
-)

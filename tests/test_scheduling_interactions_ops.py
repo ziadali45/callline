@@ -111,9 +111,9 @@ def test_shift_absence_swap_and_missed_reports(store, seeder):
     assert pairs(by_status, "status", "shifts") == [*expected, ("missed", 4), ("scheduled", 4)]
     outcomes = report(store, "swap_outcomes")
     assert pairs(outcomes, "status", "swaps") == [("completed", 1), ("requested", 1)]
-    missed = report(store, "missed_shifts")
-    assert pairs(missed, "agent", "missed") == [("Ada St", 3), ("Ben St", 1)]
-    assert missed["alerts"] == 1  # only 3 exceeds 2
+    missed = report(store, "missed_shift_rate_by_agent")
+    assert pairs(missed, "agent", "missed") == [("Ben St", 1), ("Ada St", 3)]
+    assert missed["alerts"] == 2
     kinds = ["sick", "sick", "sick", "emergency", "emergency", "unauthorised"]
     for index, kind in enumerate(kinds):
         seeder.seed("absence", agent=ada["id"], kind=kind, absence_date=f"2026-04-0{index + 1}")
@@ -153,11 +153,10 @@ def test_leave_overtime_holiday_and_shift_hour_reports(store, seeder):
     move(store, "overtime_request", worked["code"], "worked")
     denied = overtime(seeder, ben, 6, "2026-03-03")
     move(store, "overtime_request", denied["code"], "rejected")
-    by_agent = report(store, "overtime_by_agent")
+    by_agent = report(store, "overtime_concentration_by_agent")
     assert pairs(by_agent, "agent", "hours") == [("Ada Lv", 41), ("Cy Lv", 11), ("Ben Lv", 7)]
-    assert by_agent["alerts"] == 1  # 41 > 40; worked hours count in this report
-    by_team = report(store, "overtime_hours_by_team")
-    assert pairs(by_team, "team", "hours") == [("North Lv", 41), ("South Lv", 11)]
+    by_team = report(store, "overtime_concentration_by_team")
+    assert pairs(by_team, "team", "hours") == [("North Lv", 48), ("South Lv", 11)]
     holidays = [("Early", "2026-12-24", True), ("Boundary", "2026-12-25", True)]
     holidays += [("Boxing", "2026-12-26", False), ("New Year", "2027-01-01", True)]
     for name, day, paid in holidays:
