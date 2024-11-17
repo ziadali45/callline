@@ -75,7 +75,7 @@ TW = sorted(n for n, s in REPORTS.items() if s.group in ("telephony", "workforce
 @pytest.mark.parametrize("name", TW)
 def test_reports_empty(store, name):
     # Base plus desk reports in both groups; exact count guards the catalogue.
-    assert len(TW) == 50
+    assert len(TW) == 48
     params = {
         p: "2026-06-01" if p in ("as_of", "on_date", "from_date") else 14
         for p in REPORTS[name].params
@@ -304,12 +304,21 @@ def test_adherence_reports(store, seeder):
     seeder.seed("adherence_event", agent=light["id"], kind="aux_overrun", minutes=99)
     excused = seeder.seed("adherence_event", agent=heavy["id"], kind="early_logout", minutes=88)
     move(store, "adherence_event", excused, "excused")
-    by_kind = run_report(store, "adherence_by_kind", {})
-    assert rows(by_kind) == [("long_break", 2, 100), ("late_login", 2, 93)]
-    assert by_kind["alerts"] == 2
-    by_agent = run_report(store, "adherence_by_agent", {})
-    assert rows(by_agent) == [("Heavy", 3, 148), ("Light", 1, 45)]
-    assert by_agent["alerts"] == 1  # only the 148-minute row exceeds 120
+    by_kind = run_report(store, "adherence_excused_share_by_kind", {})
+    assert rows(by_kind) == [
+        ("long_break", 2, 0, 0, 2, 100, 0),
+        ("late_login", 2, 0, 0, 2, 93, 0),
+        ("aux_overrun", 1, 1, 0, 0, 0, 0),
+        ("early_logout", 1, 0, 1, 0, 0, 10000),
+    ]
+    assert by_kind["alerts"] == 1
+    by_agent = run_report(store, "adherence_kind_mix_by_agent", {})
+    assert [(r["agent"], r["kind"], r["minutes"]) for r in by_agent["rows"]] == [
+        ("Heavy", "late_login", 93),
+        ("Heavy", "long_break", 55),
+        ("Light", "long_break", 45),
+    ]
+    assert by_agent["alerts"] == 1
 
 
 def test_aux_headroom_and_breaks_flagged(store, seeder):
