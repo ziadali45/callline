@@ -27,30 +27,6 @@ report(
 )
 
 report(
-    "adherence_by_kind",
-    "workforce",
-    "Adherence events by kind",
-    (
-        "SELECT kind, COUNT(*) AS events, SUM(minutes) AS minutes FROM "
-        "adherence_event WHERE status = 'confirmed' GROUP BY kind ORDER BY minutes "
-        "DESC "
-    ),
-    alert=("minutes", 0),
-)
-
-report(
-    "adherence_by_agent",
-    "workforce",
-    "Adherence minutes by agent",
-    (
-        "SELECT a.name AS agent, COUNT(*) AS events, SUM(e.minutes) AS minutes FROM "
-        "adherence_event e JOIN agent a ON a.id = e.agent WHERE e.status = "
-        "'confirmed' GROUP BY a.name ORDER BY minutes DESC "
-    ),
-    alert=("minutes", 120),
-)
-
-report(
     "service_levels",
     "workforce",
     "Service snapshots by queue",

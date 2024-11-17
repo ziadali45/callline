@@ -13,17 +13,6 @@ report(
 )
 
 report(
-    "expenses_by_category",
-    "finance",
-    "Approved expenses by category",
-    (
-        "SELECT category, COUNT(*) AS claims, SUM(amount) AS amount_cents FROM "
-        "expense_claim WHERE status IN ('approved','paid') GROUP BY category ORDER "
-        "BY amount_cents DESC "
-    ),
-)
-
-report(
     "payroll_totals",
     "finance",
     "Payroll runs by status",
@@ -32,19 +21,6 @@ report(
         "SUM(headcount) AS headcount FROM payroll_run GROUP BY status ORDER BY "
         "status "
     ),
-)
-
-report(
-    "timesheet_hours_by_agent",
-    "finance",
-    "Timesheet hours by agent",
-    (
-        "SELECT a.name AS agent, SUM(t.regular_hours) AS regular, "
-        "SUM(t.overtime_hours) AS overtime FROM timesheet t JOIN agent a ON a.id = "
-        "t.agent WHERE t.status IN ('approved','paid') GROUP BY a.name ORDER BY "
-        "overtime DESC "
-    ),
-    alert=("overtime", 40),
 )
 
 report(
@@ -92,13 +68,3 @@ report(
     ),
 )
 
-report(
-    "budgets_by_owner",
-    "finance",
-    "Budget allocation by owner",
-    (
-        "SELECT owner, COUNT(*) AS budgets, SUM(amount) AS amount_cents FROM budget "
-        "WHERE status IN ('approved','active') GROUP BY owner ORDER BY amount_cents "
-        "DESC "
-    ),
-)
