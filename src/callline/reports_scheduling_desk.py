@@ -73,3 +73,46 @@ report(
     ),
     alert=("open_swaps", 2),
 )
+report(
+    "swap_cover_concentration",
+    "scheduling",
+    "Share of completed swap covers held by each agent",
+    (
+        "SELECT a.name AS cover, COUNT(*) AS covers, SUM(w.status = 'completed') AS completed, "
+        "SUM(w.status IN ('requested','approved')) AS open_covers, COUNT(DISTINCT w.requester) "
+        "AS requesters, COUNT(DISTINCT s.queue) AS queues, SUM(w.status = 'completed') * 10000 "
+        "/ MAX((SELECT COUNT(*) FROM shift_swap WHERE status = 'completed'), 1) AS share_bp "
+        "FROM shift_swap w JOIN agent a ON a.id = w.cover JOIN shift s ON s.id = w.shift GROUP "
+        "BY a.id, a.name ORDER BY share_bp DESC, completed DESC, cover"
+    ),
+    alert=("share_bp", 4000),
+)
+report(
+    "absence_repeat_spells_by_agent",
+    "scheduling",
+    "Absence spells, kinds, and density by agent",
+    (
+        "SELECT a.name AS agent, COUNT(*) AS absences, COUNT(DISTINCT b.kind) AS kinds, "
+        "SUM(b.kind = 'sick') AS sick, SUM(b.kind = 'unauthorised') AS unauthorised, "
+        "MIN(b.absence_date) AS first_date, MAX(b.absence_date) AS last_date, "
+        "(unixepoch(MAX(b.absence_date)) - unixepoch(MIN(b.absence_date))) / 86400 AS "
+        "span_days, COUNT(*) * 10000 / ((unixepoch(MAX(b.absence_date)) - "
+        "unixepoch(MIN(b.absence_date))) / 86400 + 1) AS density_bp, SUM(b.status = 'reported') "
+        "AS still_reported FROM absence b JOIN agent a ON a.id = b.agent GROUP BY a.id, a.name "
+        "ORDER BY absences DESC, agent"
+    ),
+    alert=("absences", 2),
+)
+report(
+    "absence_kind_mix_by_month",
+    "scheduling",
+    "Absence kind mix by month",
+    (
+        "SELECT substr(absence_date, 1, 7) AS month, COUNT(*) AS absences, COUNT(DISTINCT "
+        "agent) AS agents, SUM(kind = 'sick') AS sick, SUM(kind = 'unauthorised') AS "
+        "unauthorised, SUM(kind = 'emergency') AS emergency, SUM(kind = 'other') AS other, "
+        "SUM(kind = 'unauthorised') * 10000 / COUNT(*) AS unauthorised_bp FROM absence GROUP "
+        "BY month ORDER BY month"
+    ),
+    alert=("unauthorised_bp", 2500),
+)
