@@ -63,3 +63,51 @@ report(
     ),
     alert=("pending", 0),
 )
+report(
+    "overtime_approval_backlog_by_agent",
+    "scheduling",
+    "Pending overtime approval load by agent",
+    (
+        "SELECT a.name AS agent, COUNT(*) AS pending_requests, SUM(o.hours) AS pending_hours, "
+        "SUM(o.hours * o.rate_multiplier_pct) AS premium_points, MIN(o.work_date) AS "
+        "oldest_work_date, SUM(o.work_date < :as_of) AS overdue_pending, "
+        "SUM(o.rate_multiplier_pct) / COUNT(*) AS avg_rate_pct FROM overtime_request o JOIN "
+        "agent a ON a.id = o.agent WHERE o.status = 'requested' GROUP BY a.id, a.name ORDER BY "
+        "pending_hours DESC, agent"
+    ),
+    alert=("overdue_pending", 0),
+)
+report(
+    "overtime_approval_load_by_month",
+    "scheduling",
+    "Overtime approval load and outcomes by work month",
+    (
+        "SELECT substr(work_date, 1, 7) AS month, COUNT(*) AS requests, SUM(status = "
+        "'requested') AS pending_requests, SUM(CASE WHEN status = 'requested' THEN hours ELSE "
+        "0 END) AS pending_hours, SUM(CASE WHEN status = 'approved' THEN hours ELSE 0 END) AS "
+        "approved_hours, SUM(CASE WHEN status = 'worked' THEN hours ELSE 0 END) AS "
+        "worked_hours, SUM(CASE WHEN status = 'rejected' THEN hours ELSE 0 END) AS "
+        "rejected_hours, SUM(status IN ('approved','worked')) * 10000 / MAX(SUM(status IN "
+        "('approved','worked','rejected')), 1) AS approval_bp FROM overtime_request GROUP BY "
+        "month ORDER BY month"
+    ),
+    alert=("pending_hours", 20),
+)
+report(
+    "overtime_rate_band_mix",
+    "scheduling",
+    "Overtime hours and premium by rate band",
+    (
+        "WITH bands(band, lo, hi) AS (VALUES ('0', 0, 0), ('1-25', 1, 25), ('26-50', 26, 50), "
+        "('51+', 51, 100000)) SELECT b.band AS band, COUNT(o.id) AS requests, "
+        "COALESCE(SUM(o.hours), 0) AS hours, COALESCE(SUM(CASE WHEN o.status IN "
+        "('approved','worked') THEN o.hours ELSE 0 END), 0) AS approved_worked_hours, "
+        "COALESCE(SUM(CASE WHEN o.status = 'requested' THEN o.hours ELSE 0 END), 0) AS "
+        "pending_hours, COALESCE(SUM(o.hours * o.rate_multiplier_pct), 0) AS premium_points, "
+        "COALESCE(SUM(o.hours), 0) * 10000 / MAX(COALESCE((SELECT SUM(hours) FROM "
+        "overtime_request), 0), 1) AS share_bp FROM bands b LEFT JOIN overtime_request o ON "
+        "o.rate_multiplier_pct "
+        "BETWEEN b.lo AND b.hi GROUP BY b.band, b.lo ORDER BY b.lo"
+    ),
+    alert=("pending_hours", 10),
+)
