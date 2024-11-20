@@ -116,3 +116,48 @@ report(
     ),
     alert=("unauthorised_bp", 2500),
 )
+report(
+    "absence_cluster_by_date",
+    "scheduling",
+    "Dates with clustered absences",
+    (
+        "SELECT absence_date, COUNT(*) AS absences, COUNT(DISTINCT agent) AS agents, "
+        "COUNT(DISTINCT kind) AS kinds, SUM(kind = 'sick') AS sick, SUM(kind = 'unauthorised') "
+        "AS unauthorised, COUNT(*) * 10000 / (SELECT COUNT(*) FROM absence) AS share_bp FROM "
+        "absence GROUP BY absence_date HAVING COUNT(*) >= 2 ORDER BY absences DESC, "
+        "absence_date"
+    ),
+    alert=("absences", 2),
+)
+report(
+    "absence_after_leave_by_agent",
+    "scheduling",
+    "Absences within seven days after approved leave ends",
+    (
+        "SELECT a.name AS agent, COUNT(DISTINCT b.id) AS absences, COUNT(DISTINCT CASE WHEN "
+        "l.id IS NOT NULL THEN b.id END) AS after_leave_7d, COUNT(DISTINCT CASE WHEN l.id IS "
+        "NOT NULL THEN b.id END) * 10000 / COUNT(DISTINCT b.id) AS after_bp FROM absence b "
+        "JOIN agent a ON a.id = b.agent LEFT JOIN leave_request l ON l.agent = b.agent AND "
+        "l.status IN ('approved','taken') AND b.absence_date > l.ends_on AND "
+        "unixepoch(b.absence_date) - unixepoch(l.ends_on) <= 7 * 86400 GROUP BY a.id, a.name "
+        "ORDER BY after_leave_7d DESC, agent"
+    ),
+    alert=("after_leave_7d", 1),
+)
+report(
+    "absence_unverified_ageing_bands",
+    "scheduling",
+    "Unverified absences by age band",
+    (
+        "WITH bands(band, lo, hi) AS (VALUES ('0-7', -100000, 7), ('8-14', 8, 14), ('15-30', "
+        "15, 30), ('31+', 31, 100000)) SELECT b.band AS band, COUNT(x.id) AS reported, "
+        "COUNT(DISTINCT x.agent) AS agents, COALESCE(SUM(x.kind = 'unauthorised'), 0) AS "
+        "unauthorised, COUNT(x.id) * 10000 / MAX((SELECT COUNT(*) FROM absence WHERE status = "
+        "'reported'), 1) AS share_bp, COALESCE(SUM((unixepoch(:as_of) - "
+        "unixepoch(x.absence_date)) / 86400 > 7), 0) AS overdue_unverified FROM bands b LEFT "
+        "JOIN absence x ON x.status = 'reported' AND (unixepoch(:as_of) - "
+        "unixepoch(x.absence_date)) / 86400 BETWEEN b.lo AND b.hi GROUP BY b.band, b.lo ORDER "
+        "BY b.lo"
+    ),
+    alert=("overdue_unverified", 0),
+)
