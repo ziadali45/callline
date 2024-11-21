@@ -111,3 +111,61 @@ report(
     ),
     alert=("pending_hours", 10),
 )
+report(
+    "holiday_coverage_by_site",
+    "scheduling",
+    "Holiday coverage and uncovered holidays by site",
+    (
+        "WITH per_holiday AS (SELECT h.id, h.site, h.paid, h.status, h.holiday_date, "
+        "COUNT(s.id) AS shifts, COUNT(DISTINCT s.agent) AS agents FROM holiday h LEFT JOIN "
+        "shift s ON date(s.starts_at) = h.holiday_date AND "
+        "s.status IN ('scheduled','in_progress','completed') GROUP BY h.id), site_queues AS "
+        "(SELECT h.site AS site, COUNT(DISTINCT s.queue) AS queues FROM holiday h JOIN shift s "
+        "ON date(s.starts_at) = h.holiday_date AND s.status IN "
+        "('scheduled','in_progress','completed') GROUP BY h.site) SELECT "
+        "COALESCE(st.name, 'all_sites') AS site, COUNT(*) AS holidays, SUM(p.paid) AS paid, "
+        "SUM(p.status = 'declared') AS declared, SUM(p.status = 'observed') AS observed, "
+        "SUM(p.holiday_date >= :as_of) AS upcoming, SUM(p.shifts) AS shifts, SUM(p.agents) AS "
+        "shift_agents, COALESCE(MAX(sq.queues), 0) AS queues, SUM(p.shifts = 0) AS uncovered "
+        "FROM per_holiday p LEFT JOIN site st ON st.id = p.site LEFT JOIN site_queues sq ON "
+        "sq.site IS p.site GROUP BY st.id, st.name ORDER BY uncovered DESC, site"
+    ),
+    alert=("uncovered", 0),
+)
+report(
+    "holiday_shift_load_by_queue",
+    "scheduling",
+    "Holiday shift load by queue",
+    (
+        "SELECT q.name AS queue, COUNT(*) AS holiday_shifts, COUNT(DISTINCT s.agent) AS "
+        "agents, SUM((unixepoch(s.ends_at) - unixepoch(s.starts_at)) / 60) AS minutes, "
+        "SUM(EXISTS (SELECT 1 FROM holiday h WHERE h.holiday_date = date(s.starts_at) AND "
+        "h.paid = 1)) AS paid_holiday_shifts, COUNT(*) * 10000 / MAX((SELECT COUNT(*) FROM "
+        "shift x WHERE x.status IN ('scheduled','in_progress','completed') AND EXISTS (SELECT "
+        "1 FROM holiday h WHERE h.holiday_date = date(x.starts_at))), 1) AS share_bp FROM "
+        "shift s JOIN queue q ON q.id = s.queue WHERE s.status IN "
+        "('scheduled','in_progress','completed') AND EXISTS (SELECT 1 FROM holiday h WHERE "
+        "h.holiday_date = date(s.starts_at)) GROUP BY q.id, q.name ORDER BY minutes DESC, queue"
+    ),
+    alert=("share_bp", 4000),
+)
+report(
+    "holiday_leave_collision",
+    "scheduling",
+    "Approved leave colliding with upcoming holiday cover",
+    (
+        "SELECT h.name AS holiday, h.holiday_date, h.paid, h.status, COUNT(DISTINCT l.agent) "
+        "AS agents_on_leave, (SELECT COUNT(*) FROM shift s WHERE date(s.starts_at) = "
+        "h.holiday_date AND s.status IN ('scheduled','in_progress','completed')) AS shifts, "
+        "(SELECT COUNT(*) FROM shift s WHERE date(s.starts_at) = h.holiday_date AND s.status "
+        "IN ('scheduled','in_progress','completed')) - COUNT(DISTINCT l.agent) AS coverage_gap, "
+        "CASE WHEN COUNT(DISTINCT l.agent) > 0 AND (SELECT COUNT(*) FROM shift s WHERE "
+        "date(s.starts_at) = h.holiday_date AND s.status IN "
+        "('scheduled','in_progress','completed')) <= COUNT(DISTINCT l.agent) THEN 1 ELSE 0 END "
+        "AS at_risk FROM holiday h LEFT JOIN leave_request l ON l.status IN "
+        "('approved','taken') AND l.starts_on <= h.holiday_date AND l.ends_on >= h.holiday_date "
+        "WHERE h.holiday_date >= :as_of GROUP BY h.id, h.name, h.holiday_date, h.paid, h.status "
+        "ORDER BY h.holiday_date, holiday"
+    ),
+    alert=("at_risk", 0),
+)
