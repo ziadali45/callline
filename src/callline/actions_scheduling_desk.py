@@ -1,0 +1,119 @@
+"""Scheduling-desk actions: fairness, verification, and load guards.
+
+Each handler rechecks the records around the one it moves -- cover
+fairness and availability, absence evidence, overtime load, leave
+liability, holiday cover -- and refuses with a stable code before
+writing anything, so a refusal leaves every record as it was.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+from callline.actions_engine import ActionContext, action
+from callline.specs import count, ref, text
+
+
+def _reason(ctx: ActionContext, code: str) -> str:
+    reason = str(ctx.param("reason")).strip()
+    ctx.require(len(reason) >= 8, code, "a reason of at least eight characters is required")
+    return reason
+
+
+@action(
+    "approve_swap_with_fairness",
+    "scheduling",
+    "Approve a swap while the cover's net giving stays under a cap",
+    ref("swap", "shift_swap"),
+    count("max_net_covers", minimum=0, maximum=99),
+    text("reason"),
+)
+def approve_swap_with_fairness(ctx: ActionContext) -> dict[str, Any]:
+    swap = ctx.record("shift_swap", ctx.param("swap"))
+    reason = _reason(ctx, "swap_reason_short")
+    ctx.require_status(swap, ("requested",), "swap_not_requested", "only a requested swap approves")
+    cap = int(ctx.param("max_net_covers"))
+    ctx.require(0 <= cap <= 99, "out_of_range", "max_net_covers is out of range")
+    shift = ctx.require_swap_current(swap)
+    ctx.require_status(shift, ("scheduled",), "swap_shift_not_scheduled", "shift is not scheduled")
+    cover = ctx.record("agent", swap["cover"])
+    ctx.require_status(cover, ("active",), "cover_not_active", "cover agent is not active")
+    ctx.require_zero(
+        "SELECT COUNT(*) FROM shift WHERE agent = ? AND status NOT IN ('cancelled','missed') "
+        "AND starts_at < ? AND ends_at > ?",
+        (cover["id"], shift["ends_at"], shift["starts_at"]),
+        "cover_overlapping_shift",
+        "cover already has an overlapping shift",
+    )
+    ctx.require_zero(
+        "SELECT COUNT(*) FROM leave_request WHERE agent = ? AND status IN ('approved','taken') "
+        "AND starts_on <= date(?) AND ends_on >= date(?)",
+        (cover["id"], shift["starts_at"], shift["starts_at"]),
+        "cover_on_leave",
+        "cover has approved leave over the shift",
+    )
+    ctx.require_zero(
+        "SELECT COUNT(*) FROM absence WHERE agent = ? AND absence_date = date(?)",
+        (cover["id"], shift["starts_at"]),
+        "cover_absent",
+        "cover is recorded absent on the shift date",
+    )
+    given = ctx.tally(
+        "SELECT COUNT(*) FROM shift_swap WHERE cover = ? AND status = 'completed'", (cover["id"],)
+    )
+    taken = ctx.tally(
+        "SELECT COUNT(*) FROM shift_swap WHERE requester = ? AND status = 'completed'",
+        (cover["id"],),
+    )
+    ctx.require(given - taken < cap, "swap_cover_overloaded", "cover gives more than the cap")
+    done = ctx.move("shift_swap", swap["id"], "approved", reason)
+    requester = ctx.record("agent", swap["requester"])
+    return {
+        "swap": done["code"], "shift": shift["code"],
+        "requester": requester["code"], "cover": cover["code"],
+        "status": done["status"], "cover_net_before": given - taken,
+        "max_net_covers": cap,
+    }
+@action(
+    "verify_absence_guard",
+    "scheduling",
+    "Verify a reported absence once its evidence clears",
+    ref("absence", "absence"),
+    text("as_of"),
+    text("reason"),
+)
+def verify_absence_guard(ctx: ActionContext) -> dict[str, Any]:
+    absence = ctx.record("absence", ctx.param("absence"))
+    reason = _reason(ctx, "absence_reason_short")
+    ctx.require_status(absence, ("reported",), "absence_not_reported", "absence not reported")
+    ctx.require(
+        str(absence["absence_date"]) <= str(ctx.param("as_of")),
+        "absence_in_future",
+        "absence date has not arrived yet",
+    )
+    ctx.require(bool(absence["notified_at"]), "absence_unnotified", "absence was never notified")
+    ctx.require_zero(
+        "SELECT COUNT(*) FROM absence WHERE agent = ? AND absence_date = ? AND id != ?",
+        (absence["agent"], absence["absence_date"], absence["id"]),
+        "absence_duplicate",
+        "another absence already covers that agent and date",
+    )
+    ctx.require_zero(
+        "SELECT COUNT(*) FROM leave_request WHERE agent = ? AND status IN ('approved','taken') "
+        "AND starts_on <= ? AND ends_on >= ?",
+        (absence["agent"], absence["absence_date"], absence["absence_date"]),
+        "absence_on_leave",
+        "agent was on approved leave that date",
+    )
+    done = ctx.move("absence", absence["id"], "verified", reason)
+    agent = ctx.record("agent", absence["agent"])
+    lag = (
+        date.fromisoformat(str(absence["notified_at"])[:10])
+        - date.fromisoformat(str(absence["absence_date"]))
+    ).days
+    return {
+        "absence": done["code"], "agent": agent["code"],
+        "kind": done["kind"], "status": done["status"],
+        "notice_lag_days": lag,
+    }
