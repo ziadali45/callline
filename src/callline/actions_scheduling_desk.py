@@ -117,3 +117,94 @@ def verify_absence_guard(ctx: ActionContext) -> dict[str, Any]:
         "kind": done["kind"], "status": done["status"],
         "notice_lag_days": lag,
     }
+@action(
+    "approve_overtime_within_load",
+    "scheduling",
+    "Approve overtime inside the monthly load cap",
+    ref("request", "overtime_request"),
+    text("as_of"),
+    count("cap_hours", minimum=1, maximum=744),
+    text("reason"),
+)
+def approve_overtime_within_load(ctx: ActionContext) -> dict[str, Any]:
+    request = ctx.record("overtime_request", ctx.param("request"))
+    reason = _reason(ctx, "overtime_reason_short")
+    ctx.require_status(
+        request, ("requested",), "overtime_not_requested", "only requested overtime approves"
+    )
+    cap = int(ctx.param("cap_hours"))
+    ctx.require(1 <= cap <= 744, "out_of_range", "cap_hours is out of range")
+    ctx.require(
+        str(request["work_date"]) >= str(ctx.param("as_of")),
+        "overtime_in_past",
+        "overtime work date has already passed",
+    )
+    ctx.require(
+        int(request["rate_multiplier_pct"]) <= 75,
+        "overtime_rate_excessive",
+        "overtime rate premium is above the desk ceiling",
+    )
+    agent = ctx.record("agent", request["agent"])
+    ctx.require_status(agent, ("active",), "overtime_agent_not_active", "agent is not active")
+    ctx.require_zero(
+        "SELECT COUNT(*) FROM absence WHERE agent = ? AND absence_date = ?",
+        (agent["id"], request["work_date"]),
+        "overtime_agent_absent",
+        "agent is recorded absent on the work date",
+    )
+    ctx.require_zero(
+        "SELECT COUNT(*) FROM leave_request WHERE agent = ? AND status IN ('approved','taken') "
+        "AND starts_on <= ? AND ends_on >= ?",
+        (agent["id"], request["work_date"], request["work_date"]),
+        "overtime_on_leave",
+        "agent has approved leave over the work date",
+    )
+    month = str(request["work_date"])[:7]
+    approved = ctx.tally(
+        "SELECT COALESCE(SUM(hours), 0) FROM overtime_request WHERE agent = ? "
+        "AND status IN ('approved','worked') AND substr(work_date, 1, 7) = ?",
+        (agent["id"], month),
+    )
+    ctx.require(
+        approved + int(request["hours"]) <= cap,
+        "overtime_cap_exceeded",
+        "overtime would breach the monthly load cap",
+    )
+    done = ctx.move("overtime_request", request["id"], "approved", reason)
+    return {
+        "request": done["code"], "agent": agent["code"],
+        "hours": request["hours"], "month": month,
+        "approved_before": approved, "remaining_after": cap - approved - int(request["hours"]),
+        "status": done["status"],
+    }
+@action(
+    "reject_leave_over_liability",
+    "scheduling",
+    "Reject leave that would breach its kind allowance",
+    ref("leave", "leave_request"),
+    count("allowance_days", minimum=1, maximum=366),
+    text("reason"),
+)
+def reject_leave_over_liability(ctx: ActionContext) -> dict[str, Any]:
+    leave = ctx.record("leave_request", ctx.param("leave"))
+    reason = _reason(ctx, "leave_reason_short")
+    ctx.require_status(leave, ("requested",), "leave_not_requested", "only requested leave rejects")
+    allowance = int(ctx.param("allowance_days"))
+    ctx.require(1 <= allowance <= 366, "out_of_range", "allowance_days is out of range")
+    used = ctx.tally(
+        "SELECT COALESCE(SUM(days), 0) FROM leave_request WHERE agent = ? AND kind = ? "
+        "AND status IN ('approved','taken')",
+        (leave["agent"], leave["kind"]),
+    )
+    ctx.require(
+        used + int(leave["days"]) > allowance,
+        "leave_within_allowance",
+        "leave fits within the allowance for its kind",
+    )
+    done = ctx.move("leave_request", leave["id"], "rejected", reason)
+    return {
+        "leave": done["code"], "kind": leave["kind"],
+        "days": leave["days"], "used_before": used,
+        "allowance_days": allowance, "excess_days": used + int(leave["days"]) - allowance,
+        "status": done["status"],
+    }
