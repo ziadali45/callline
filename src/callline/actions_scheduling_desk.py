@@ -208,3 +208,53 @@ def reject_leave_over_liability(ctx: ActionContext) -> dict[str, Any]:
         "allowance_days": allowance, "excess_days": used + int(leave["days"]) - allowance,
         "status": done["status"],
     }
+@action(
+    "observe_holiday_guard",
+    "scheduling",
+    "Observe a holiday once its cover clears the floor",
+    ref("holiday", "holiday"),
+    text("as_of"),
+    count("min_agents", minimum=0, maximum=999),
+    text("reason"),
+)
+def observe_holiday_guard(ctx: ActionContext) -> dict[str, Any]:
+    holiday = ctx.record("holiday", ctx.param("holiday"))
+    reason = _reason(ctx, "holiday_reason_short")
+    ctx.require_status(
+        holiday, ("declared",), "holiday_not_declared", "only a declared holiday observes"
+    )
+    ctx.require(
+        str(holiday["holiday_date"]) <= str(ctx.param("as_of")),
+        "holiday_not_due",
+        "holiday date has not arrived yet",
+    )
+    floor = int(ctx.param("min_agents"))
+    ctx.require(0 <= floor <= 999, "out_of_range", "min_agents is out of range")
+    shifts = ctx.tally(
+        "SELECT COUNT(*) FROM shift WHERE date(starts_at) = ? "
+        "AND status IN ('scheduled','in_progress','completed')",
+        (holiday["holiday_date"],),
+    )
+    agents = ctx.tally(
+        "SELECT COUNT(DISTINCT agent) FROM shift WHERE date(starts_at) = ? "
+        "AND status IN ('scheduled','in_progress','completed')",
+        (holiday["holiday_date"],),
+    )
+    ctx.require(agents >= floor, "holiday_understaffed", "holiday cover is below the agent floor")
+    on_leave = ctx.tally(
+        "SELECT COUNT(DISTINCT agent) FROM leave_request WHERE status IN ('approved','taken') "
+        "AND starts_on <= ? AND ends_on >= ?",
+        (holiday["holiday_date"], holiday["holiday_date"]),
+    )
+    ctx.require(
+        on_leave <= agents,
+        "holiday_leave_collision",
+        "more agents are on leave than are covering the holiday",
+    )
+    done = ctx.move("holiday", holiday["id"], "observed", reason)
+    return {
+        "holiday": done["code"], "name": holiday["name"],
+        "holiday_date": holiday["holiday_date"], "status": done["status"],
+        "shifts": shifts, "shift_agents": agents,
+        "agents_on_leave": on_leave,
+    }
