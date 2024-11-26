@@ -285,3 +285,117 @@ def test_swap_fairness_reports_exact(store, seeder):
         ("Cy", 2, 0, 2, 2, 2, 0),
         ("Dee", 1, 0, 1, 1, 1, 0),
     ]
+
+
+# --- absence reports ---------------------------------------------------------
+
+
+def test_absence_pattern_reports_exact(store, seeder):
+    scenario(store, seeder)
+    spells = report_result(store, "absence_repeat_spells_by_agent")
+    assert spells["alerts"] == 1
+    keys = "agent absences kinds sick unauthorised first_date last_date span_days"
+    assert row_tuples(spells, keys + " density_bp still_reported") == [
+        ("Ada", 3, 2, 2, 1, "2026-02-02", "2026-03-02", 28, 1034, 1),
+        ("Ben", 2, 2, 1, 0, "2026-03-02", "2026-03-03", 1, 10000, 1),
+        ("Cy", 2, 2, 1, 0, "2026-01-12", "2026-03-02", 49, 400, 1),
+        ("Dee", 1, 1, 0, 1, "2026-02-16", "2026-02-16", 0, 10000, 0),
+    ]
+    mix = report_result(store, "absence_kind_mix_by_month")
+    assert mix["alerts"] == 1
+    keys = "month absences agents sick unauthorised emergency other unauthorised_bp"
+    assert row_tuples(mix, keys) == [
+        ("2026-01", 1, 1, 0, 0, 0, 1, 0),
+        ("2026-02", 3, 2, 2, 1, 0, 0, 3333),
+        ("2026-03", 4, 3, 2, 1, 1, 0, 2500),
+    ]
+    cluster = report_result(store, "absence_cluster_by_date")
+    assert cluster["alerts"] == 1
+    keys = "absence_date absences agents kinds sick unauthorised share_bp"
+    assert row_tuples(cluster, keys) == [
+        ("2026-03-02", 3, 3, 2, 2, 1, 3750),
+        ("2026-02-16", 2, 2, 2, 1, 1, 2500),
+    ]
+    after = report_result(store, "absence_after_leave_by_agent")
+    assert after["alerts"] == 1
+    assert row_tuples(after, "agent absences after_leave_7d after_bp") == [
+        ("Ben", 2, 2, 10000),
+        ("Ada", 3, 1, 3333),
+        ("Cy", 2, 0, 0),
+        ("Dee", 1, 0, 0),
+    ]
+    ageing = report_result(store, "absence_unverified_ageing_bands", as_of=AS_OF)
+    assert ageing["alerts"] == 1
+    keys = "band reported agents unauthorised share_bp overdue_unverified"
+    assert row_tuples(ageing, keys) == [
+        ("0-7", 0, 0, 0, 0, 0),
+        ("8-14", 3, 3, 1, 10000, 3),
+        ("15-30", 0, 0, 0, 0, 0),
+        ("31+", 0, 0, 0, 0, 0),
+    ]
+
+
+# --- leave reports -----------------------------------------------------------
+
+
+def test_leave_liability_reports_exact(store, seeder):
+    scenario(store, seeder)
+    by_kind = report_result(store, "leave_liability_by_kind", as_of=AS_OF)
+    assert by_kind["alerts"] == 1
+    keys = "kind requests agents days_total liability_days pending_requests pending_days"
+    assert row_tuples(by_kind, keys + " liability_bp") == [
+        ("annual", 4, 4, 14, 14, 1, 3, 10000),
+        ("parental", 1, 1, 10, 10, 0, 0, 10000),
+        ("sick", 1, 1, 3, 2, 0, 0, 6666),
+        ("unpaid", 0, 0, 0, 0, 1, 5, 0),
+    ]
+    by_agent = report_result(store, "leave_liability_by_agent", as_of=AS_OF)
+    assert by_agent["alerts"] == 1
+    keys = "agent requests kinds days_total liability_days next_start pending_requests"
+    assert row_tuples(by_agent, keys + " pending_days") == [
+        ("Cy", 2, 2, 12, 12, "2026-03-18", 0, 0),
+        ("Ada", 1, 1, 5, 5, "2026-03-23", 0, 0),
+        ("Dee", 1, 1, 5, 5, "2026-05-04", 2, 8),
+        ("Ben", 2, 2, 5, 4, "2026-03-13", 0, 0),
+    ]
+    lead = report_result(store, "leave_start_lead_bands", as_of=AS_OF)
+    assert lead["alerts"] == 2
+    assert row_tuples(lead, "band requests days agents approved pending share_bp") == [
+        ("past", 3, 11, 2, 3, 0, 3000),
+        ("0-7", 3, 7, 3, 2, 1, 3000),
+        ("8-30", 3, 20, 3, 2, 1, 3000),
+        ("31+", 1, 5, 1, 1, 0, 1000),
+    ]
+
+
+# --- overtime reports --------------------------------------------------------
+
+
+def test_overtime_approval_load_reports_exact(store, seeder):
+    scenario(store, seeder)
+    backlog = report_result(store, "overtime_approval_backlog_by_agent", as_of=AS_OF)
+    assert backlog["alerts"] == 1
+    keys = "agent pending_requests pending_hours premium_points oldest_work_date"
+    assert row_tuples(backlog, keys + " overdue_pending avg_rate_pct") == [
+        ("Ben", 2, 12, 900, "2026-03-10", 1, 62),
+        ("Ada", 1, 6, 300, "2026-03-20", 0, 50),
+        ("Dee", 1, 6, 150, "2026-04-02", 0, 25),
+        ("Cy", 1, 3, 225, "2026-03-25", 0, 75),
+    ]
+    load = report_result(store, "overtime_approval_load_by_month")
+    assert load["alerts"] == 1
+    keys = "month requests pending_requests pending_hours approved_hours worked_hours"
+    assert row_tuples(load, keys + " rejected_hours approval_bp") == [
+        ("2026-02", 2, 0, 0, 5, 4, 0, 10000),
+        ("2026-03", 7, 4, 21, 4, 2, 4, 6666),
+        ("2026-04", 1, 1, 6, 0, 0, 0, 0),
+    ]
+    bands = report_result(store, "overtime_rate_band_mix")
+    assert bands["alerts"] == 1
+    keys = "band requests hours approved_worked_hours pending_hours premium_points share_bp"
+    assert row_tuples(bands, keys) == [
+        ("0", 2, 6, 2, 0, 0, 1304),
+        ("1-25", 2, 10, 0, 10, 250, 2173),
+        ("26-50", 4, 19, 13, 6, 950, 4130),
+        ("51+", 2, 11, 0, 11, 1025, 2391),
+    ]
