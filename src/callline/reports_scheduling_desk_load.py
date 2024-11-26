@@ -27,6 +27,7 @@ report(
     ),
     alert=("liability_days", 10),
 )
+
 report(
     "leave_liability_by_agent",
     "scheduling",
@@ -46,6 +47,7 @@ report(
     ),
     alert=("liability_days", 10),
 )
+
 report(
     "leave_start_lead_bands",
     "scheduling",
@@ -63,6 +65,7 @@ report(
     ),
     alert=("pending", 0),
 )
+
 report(
     "overtime_approval_backlog_by_agent",
     "scheduling",
@@ -77,6 +80,7 @@ report(
     ),
     alert=("overdue_pending", 0),
 )
+
 report(
     "overtime_approval_load_by_month",
     "scheduling",
@@ -93,6 +97,7 @@ report(
     ),
     alert=("pending_hours", 20),
 )
+
 report(
     "overtime_rate_band_mix",
     "scheduling",
@@ -111,6 +116,7 @@ report(
     ),
     alert=("pending_hours", 10),
 )
+
 report(
     "holiday_coverage_by_site",
     "scheduling",
@@ -132,6 +138,7 @@ report(
     ),
     alert=("uncovered", 0),
 )
+
 report(
     "holiday_shift_load_by_queue",
     "scheduling",
@@ -149,6 +156,7 @@ report(
     ),
     alert=("share_bp", 4000),
 )
+
 report(
     "holiday_leave_collision",
     "scheduling",

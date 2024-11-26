@@ -28,6 +28,7 @@ report(
     ),
     alert=("net_covers", 0),
 )
+
 report(
     "swap_pair_balance",
     "scheduling",
@@ -44,6 +45,7 @@ report(
     ),
     alert=("open_swaps", 0),
 )
+
 report(
     "open_swap_lead_time_bands",
     "scheduling",
@@ -61,6 +63,7 @@ report(
     ),
     alert=("past_due", 0),
 )
+
 report(
     "swap_outcome_rate_by_queue",
     "scheduling",
@@ -73,6 +76,7 @@ report(
     ),
     alert=("open_swaps", 2),
 )
+
 report(
     "swap_cover_concentration",
     "scheduling",
@@ -87,6 +91,7 @@ report(
     ),
     alert=("share_bp", 4000),
 )
+
 report(
     "absence_repeat_spells_by_agent",
     "scheduling",
@@ -103,6 +108,7 @@ report(
     ),
     alert=("absences", 2),
 )
+
 report(
     "absence_kind_mix_by_month",
     "scheduling",
@@ -116,6 +122,7 @@ report(
     ),
     alert=("unauthorised_bp", 2500),
 )
+
 report(
     "absence_cluster_by_date",
     "scheduling",
@@ -129,6 +136,7 @@ report(
     ),
     alert=("absences", 2),
 )
+
 report(
     "absence_after_leave_by_agent",
     "scheduling",
@@ -144,6 +152,7 @@ report(
     ),
     alert=("after_leave_7d", 1),
 )
+
 report(
     "absence_unverified_ageing_bands",
     "scheduling",

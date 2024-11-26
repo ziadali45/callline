@@ -75,6 +75,8 @@ def approve_swap_with_fairness(ctx: ActionContext) -> dict[str, Any]:
         "status": done["status"], "cover_net_before": given - taken,
         "max_net_covers": cap,
     }
+
+
 @action(
     "verify_absence_guard",
     "scheduling",
@@ -117,6 +119,8 @@ def verify_absence_guard(ctx: ActionContext) -> dict[str, Any]:
         "kind": done["kind"], "status": done["status"],
         "notice_lag_days": lag,
     }
+
+
 @action(
     "approve_overtime_within_load",
     "scheduling",
@@ -177,6 +181,8 @@ def approve_overtime_within_load(ctx: ActionContext) -> dict[str, Any]:
         "approved_before": approved, "remaining_after": cap - approved - int(request["hours"]),
         "status": done["status"],
     }
+
+
 @action(
     "reject_leave_over_liability",
     "scheduling",
@@ -208,6 +214,8 @@ def reject_leave_over_liability(ctx: ActionContext) -> dict[str, Any]:
         "allowance_days": allowance, "excess_days": used + int(leave["days"]) - allowance,
         "status": done["status"],
     }
+
+
 @action(
     "observe_holiday_guard",
     "scheduling",
