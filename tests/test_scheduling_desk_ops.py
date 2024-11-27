@@ -399,3 +399,32 @@ def test_overtime_approval_load_reports_exact(store, seeder):
         ("26-50", 4, 19, 13, 6, 950, 4130),
         ("51+", 2, 11, 0, 11, 1025, 2391),
     ]
+
+
+# --- holiday reports ---------------------------------------------------------
+
+
+def test_holiday_coverage_reports_exact(store, seeder):
+    scenario(store, seeder)
+    coverage = report_result(store, "holiday_coverage_by_site", as_of=AS_OF)
+    assert coverage["alerts"] == 2
+    keys = "site holidays paid declared observed upcoming shifts shift_agents queues uncovered"
+    assert row_tuples(coverage, keys) == [
+        ("North Site", 3, 3, 2, 1, 2, 4, 4, 2, 1),
+        ("all_sites", 1, 0, 1, 0, 1, 0, 0, 0, 1),
+    ]
+    load = report_result(store, "holiday_shift_load_by_queue")
+    assert load["alerts"] == 2
+    keys = "queue holiday_shifts agents minutes paid_holiday_shifts share_bp"
+    assert row_tuples(load, keys) == [
+        ("Alpha", 2, 2, 960, 2, 5000),
+        ("Beta", 2, 2, 720, 2, 5000),
+    ]
+    collision = report_result(store, "holiday_leave_collision", as_of=AS_OF)
+    assert collision["alerts"] == 1
+    keys = "holiday holiday_date paid status agents_on_leave shifts coverage_gap at_risk"
+    assert row_tuples(collision, keys) == [
+        ("Spring Day", "2026-03-17", 1, "declared", 1, 2, 1, 0),
+        ("Founders Day", "2026-03-18", 1, "declared", 2, 2, 0, 1),
+        ("Quiet Day", "2026-04-01", 0, "declared", 0, 0, 0, 0),
+    ]
