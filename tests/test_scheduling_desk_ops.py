@@ -428,3 +428,150 @@ def test_holiday_coverage_reports_exact(store, seeder):
         ("Founders Day", "2026-03-18", 1, "declared", 2, 2, 0, 1),
         ("Quiet Day", "2026-04-01", 0, "declared", 0, 0, 0, 0),
     ]
+
+
+# --- action helpers ----------------------------------------------------------
+
+
+def shift_on(seeder, store, who, queue, day, status="scheduled"):
+    record = seeder.seed(
+        "shift",
+        agent=who["id"],
+        queue=queue["id"],
+        starts_at=f"{day}T08:00:00+00:00",
+        ends_at=f"{day}T16:00:00+00:00",
+        planned_break_minutes=30,
+    )
+    return _walk(store, "shift", record, status)
+
+
+def _walk(store, entity, record, status):
+    steps = PATHS.get((entity, status), ())
+    return walk_record(store, entity, record, *steps) if steps else record
+
+
+def swap_on(seeder, store, shift, requester, cover, status="requested"):
+    record = seeder.seed(
+        "shift_swap", shift=shift["id"], requester=requester["id"], cover=cover["id"]
+    )
+    return _walk(store, "shift_swap", record, status)
+
+
+def absence_on(seeder, store, who, day, kind="sick", notified=None, status="reported"):
+    values = {"agent": who["id"], "absence_date": day, "kind": kind}
+    if notified is not None:
+        values["notified_at"] = f"{notified}T07:30:00+00:00"
+    return _walk(store, "absence", seeder.seed("absence", **values), status)
+
+
+def leave_on(seeder, store, who, kind, starts, ends, days, status="requested"):
+    record = seeder.seed(
+        "leave_request", agent=who["id"], kind=kind, starts_on=starts, ends_on=ends, days=days
+    )
+    return _walk(store, "leave_request", record, status)
+
+
+def overtime_on(seeder, store, who, day, hours, rate=50, status="requested"):
+    record = seeder.seed(
+        "overtime_request",
+        agent=who["id"],
+        work_date=day,
+        hours=hours,
+        rate_multiplier_pct=rate,
+        reason="desk cover",
+    )
+    return _walk(store, "overtime_request", record, status)
+
+
+# --- actions: swap and absence -----------------------------------------------
+
+
+def test_approve_swap_with_fairness_and_refusals(store, seeder):
+    queue = seeder.seed("queue", name="Fair Q")
+    ada, ben, cy, dee, fay = (agent(seeder, store, n) for n in ("Ada", "Ben", "Cy", "Dee", "Fay"))
+    eve = agent(seeder, store, "Eve", stage="applicant")
+    done_a = swap_on(seeder, store, shift_on(seeder, store, ada, queue, "2026-06-01"), ada, ben,
+                     "completed")
+    swap_on(seeder, store, shift_on(seeder, store, cy, queue, "2026-06-02"), cy, ben, "completed")
+    target_shift = shift_on(seeder, store, dee, queue, "2026-06-10")
+    target = swap_on(seeder, store, target_shift, dee, ben)
+    stale = swap_on(seeder, store, shift_on(seeder, store, ada, queue, "2026-06-17"), dee, ben)
+    finished = swap_on(
+        seeder, store, shift_on(seeder, store, fay, queue, "2026-06-11", "completed"), fay, cy
+    )
+    inactive = swap_on(seeder, store, shift_on(seeder, store, dee, queue, "2026-06-12"), dee, eve)
+    shift_on(seeder, store, ben, queue, "2026-06-13")
+    overlap = swap_on(seeder, store, shift_on(seeder, store, fay, queue, "2026-06-13"), fay, ben)
+    leave_on(seeder, store, cy, "annual", "2026-06-14", "2026-06-15", 2, "approved")
+    on_leave = swap_on(seeder, store, shift_on(seeder, store, dee, queue, "2026-06-14"), dee, cy)
+    absence_on(seeder, store, fay, "2026-06-16")
+    absent = swap_on(seeder, store, shift_on(seeder, store, dee, queue, "2026-06-16"), dee, fay)
+    cases = [
+        ("swap_reason_short", target, 3, "short"),
+        ("swap_not_requested", done_a, 3, "fair cover please"),
+        ("out_of_range", target, 100, "fair cover please"),
+        ("swap_stale", stale, 3, "fair cover please"),
+        ("swap_shift_not_scheduled", finished, 3, "fair cover please"),
+        ("cover_not_active", inactive, 3, "fair cover please"),
+        ("cover_overlapping_shift", overlap, 3, "fair cover please"),
+        ("cover_on_leave", on_leave, 3, "fair cover please"),
+        ("cover_absent", absent, 3, "fair cover please"),
+        ("swap_cover_overloaded", target, 2, "fair cover please"),
+    ]
+    for code, swap, cap, reason in cases:
+        refuse_action(
+            store, code, "approve_swap_with_fairness",
+            swap=swap["code"], max_net_covers=cap, reason=reason,
+        )
+        expected = "completed" if swap is done_a else "requested"
+        assert status_of(store, "shift_swap", swap["code"]) == expected
+    result = act(
+        store, "approve_swap_with_fairness",
+        swap=target["code"], max_net_covers=3, reason="fair cover please",
+    )
+    assert result == {
+        "swap": target["code"], "shift": target_shift["code"],
+        "requester": dee["code"], "cover": ben["code"],
+        "status": "approved", "cover_net_before": 2,
+        "max_net_covers": 3,
+    }
+    assert status_of(store, "shift_swap", target["code"]) == "approved"
+
+
+def test_verify_absence_guard_and_refusals(store, seeder):
+    ada, ben, cy, dee, fay, gus = (
+        agent(seeder, store, n) for n in ("Ada", "Ben", "Cy", "Dee", "Fay", "Gus")
+    )
+    target = absence_on(seeder, store, ada, "2026-06-01", notified="2026-05-31")
+    verified = absence_on(seeder, store, ben, "2026-06-01", notified="2026-06-01",
+                          status="verified")
+    future = absence_on(seeder, store, cy, "2026-06-10", notified="2026-06-09")
+    unnotified = absence_on(seeder, store, dee, "2026-06-01")
+    duplicate = absence_on(seeder, store, fay, "2026-06-01", notified="2026-06-01")
+    absence_on(seeder, store, fay, "2026-06-01", "emergency", notified="2026-06-01")
+    leave_on(seeder, store, gus, "annual", "2026-06-01", "2026-06-02", 2, "approved")
+    on_leave = absence_on(seeder, store, gus, "2026-06-01", notified="2026-06-01")
+    cases = [
+        ("absence_reason_short", target, "short"),
+        ("absence_not_reported", verified, "evidence checked"),
+        ("absence_in_future", future, "evidence checked"),
+        ("absence_unnotified", unnotified, "evidence checked"),
+        ("absence_duplicate", duplicate, "evidence checked"),
+        ("absence_on_leave", on_leave, "evidence checked"),
+    ]
+    for code, absence, reason in cases:
+        refuse_action(
+            store, code, "verify_absence_guard",
+            absence=absence["code"], as_of="2026-06-02", reason=reason,
+        )
+        expected = "verified" if absence is verified else "reported"
+        assert status_of(store, "absence", absence["code"]) == expected
+    result = act(
+        store, "verify_absence_guard",
+        absence=target["code"], as_of="2026-06-02", reason="evidence checked",
+    )
+    assert result == {
+        "absence": target["code"], "agent": ada["code"],
+        "kind": "sick", "status": "verified",
+        "notice_lag_days": -1,
+    }
