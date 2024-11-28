@@ -575,3 +575,134 @@ def test_verify_absence_guard_and_refusals(store, seeder):
         "kind": "sick", "status": "verified",
         "notice_lag_days": -1,
     }
+
+
+# --- actions: overtime and leave ---------------------------------------------
+
+
+def test_approve_overtime_within_load_and_refusals(store, seeder):
+    ada, ben, cy, dee, fay = (agent(seeder, store, n) for n in ("Ada", "Ben", "Cy", "Dee", "Fay"))
+    eve = agent(seeder, store, "Eve", stage="applicant")
+    approved = overtime_on(seeder, store, ada, "2026-06-03", 4, status="approved")
+    target = overtime_on(seeder, store, ada, "2026-06-20", 6)
+    past = overtime_on(seeder, store, ben, "2026-06-10", 2)
+    pricey = overtime_on(seeder, store, cy, "2026-06-20", 2, rate=100)
+    inactive = overtime_on(seeder, store, eve, "2026-06-20", 2)
+    absence_on(seeder, store, dee, "2026-06-20")
+    absent = overtime_on(seeder, store, dee, "2026-06-20", 2)
+    leave_on(seeder, store, fay, "annual", "2026-06-19", "2026-06-21", 3, "approved")
+    on_leave = overtime_on(seeder, store, fay, "2026-06-20", 2)
+    cases = [
+        ("overtime_reason_short", target, 10, "short"),
+        ("overtime_not_requested", approved, 10, "load checked"),
+        ("out_of_range", target, 0, "load checked"),
+        ("overtime_in_past", past, 10, "load checked"),
+        ("overtime_rate_excessive", pricey, 10, "load checked"),
+        ("overtime_agent_not_active", inactive, 10, "load checked"),
+        ("overtime_agent_absent", absent, 10, "load checked"),
+        ("overtime_on_leave", on_leave, 10, "load checked"),
+        ("overtime_cap_exceeded", target, 9, "load checked"),
+    ]
+    for code, request, cap, reason in cases:
+        refuse_action(
+            store, code, "approve_overtime_within_load",
+            request=request["code"], as_of="2026-06-15", cap_hours=cap, reason=reason,
+        )
+        expected = "approved" if request is approved else "requested"
+        assert status_of(store, "overtime_request", request["code"]) == expected
+    result = act(
+        store, "approve_overtime_within_load",
+        request=target["code"], as_of="2026-06-15", cap_hours=10, reason="load checked",
+    )
+    assert result == {
+        "request": target["code"], "agent": ada["code"],
+        "hours": 6, "month": "2026-06",
+        "approved_before": 4, "remaining_after": 0,
+        "status": "approved",
+    }
+
+
+def test_reject_leave_over_liability_and_refusals(store, seeder):
+    ada = agent(seeder, store, "Ada")
+    used = leave_on(seeder, store, ada, "annual", "2026-01-05", "2026-01-16", 10, "approved")
+    target = leave_on(seeder, store, ada, "annual", "2026-07-06", "2026-07-10", 5)
+    cases = [
+        ("leave_reason_short", target, 14, "short"),
+        ("leave_not_requested", used, 14, "allowance checked"),
+        ("out_of_range", target, 0, "allowance checked"),
+        ("leave_within_allowance", target, 15, "allowance checked"),
+    ]
+    for code, leave, allowance, reason in cases:
+        refuse_action(
+            store, code, "reject_leave_over_liability",
+            leave=leave["code"], allowance_days=allowance, reason=reason,
+        )
+        expected = "approved" if leave is used else "requested"
+        assert status_of(store, "leave_request", leave["code"]) == expected
+    result = act(
+        store, "reject_leave_over_liability",
+        leave=target["code"], allowance_days=14, reason="allowance checked",
+    )
+    assert result == {
+        "leave": target["code"], "kind": "annual",
+        "days": 5, "used_before": 10,
+        "allowance_days": 14, "excess_days": 1,
+        "status": "rejected",
+    }
+
+
+# --- actions: holiday --------------------------------------------------------
+
+
+def test_observe_holiday_guard_and_refusals(store, seeder):
+    queue = seeder.seed("queue", name="Holiday Q")
+    site = seeder.seed("site", name="North Site")
+    ada, ben, cy = (agent(seeder, store, n) for n in ("Ada", "Ben", "Cy"))
+    spring = seeder.seed(
+        "holiday", name="Spring Day", holiday_date="2026-06-01", site=site["id"], paid=True
+    )
+    shift_on(seeder, store, ada, queue, "2026-06-01")
+    shift_on(seeder, store, ben, queue, "2026-06-01")
+    leave_on(seeder, store, cy, "annual", "2026-06-01", "2026-06-01", 1, "approved")
+    winter = _walk(
+        store,
+        "holiday",
+        seeder.seed(
+            "holiday", name="Winter Day", holiday_date="2026-05-01", site=site["id"], paid=True
+        ),
+        "observed",
+    )
+    future = seeder.seed(
+        "holiday", name="Future Day", holiday_date="2026-06-10", site=site["id"], paid=False
+    )
+    clash = seeder.seed(
+        "holiday", name="Clash Day", holiday_date="2026-06-05", site=site["id"], paid=True
+    )
+    shift_on(seeder, store, ada, queue, "2026-06-05")
+    leave_on(seeder, store, ben, "annual", "2026-06-05", "2026-06-05", 1, "approved")
+    leave_on(seeder, store, cy, "annual", "2026-06-05", "2026-06-05", 1, "approved")
+    cases = [
+        ("holiday_reason_short", spring, "2026-06-01", 2, "short"),
+        ("holiday_not_declared", winter, "2026-06-01", 0, "cover checked"),
+        ("holiday_not_due", future, "2026-06-01", 0, "cover checked"),
+        ("out_of_range", spring, "2026-06-01", 1000, "cover checked"),
+        ("holiday_understaffed", spring, "2026-06-01", 3, "cover checked"),
+        ("holiday_leave_collision", clash, "2026-06-05", 1, "cover checked"),
+    ]
+    for code, holiday, as_of, floor, reason in cases:
+        refuse_action(
+            store, code, "observe_holiday_guard",
+            holiday=holiday["code"], as_of=as_of, min_agents=floor, reason=reason,
+        )
+        expected = "observed" if holiday is winter else "declared"
+        assert status_of(store, "holiday", holiday["code"]) == expected
+    result = act(
+        store, "observe_holiday_guard",
+        holiday=spring["code"], as_of="2026-06-01", min_agents=2, reason="cover checked",
+    )
+    assert result == {
+        "holiday": spring["code"], "name": "Spring Day",
+        "holiday_date": "2026-06-01", "status": "observed",
+        "shifts": 2, "shift_agents": 2,
+        "agents_on_leave": 1,
+    }
