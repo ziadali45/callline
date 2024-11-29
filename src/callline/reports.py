@@ -34,6 +34,8 @@ from callline import (
     reports_roster_desk,
     reports_roster_leave,
     reports_scheduling,
+    reports_scheduling_desk,
+    reports_scheduling_desk_load,
     reports_service_desk,
     reports_service_load,
     reports_telephony,
@@ -86,6 +88,8 @@ _MODULES = (
     reports_interactions_contact,
     reports_clients_desk,
     reports_clients_lifecycle,
+    reports_scheduling_desk,
+    reports_scheduling_desk_load,
 )
 
 __all__ = ["REPORTS", "ReportSpec", "report_or_fail", "run_report"]
