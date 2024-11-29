@@ -69,12 +69,16 @@ def approve_swap_with_fairness(ctx: ActionContext) -> dict[str, Any]:
     ctx.require(given - taken < cap, "swap_cover_overloaded", "cover gives more than the cap")
     done = ctx.move("shift_swap", swap["id"], "approved", reason)
     requester = ctx.record("agent", swap["requester"])
-    return {
-        "swap": done["code"], "shift": shift["code"],
-        "requester": requester["code"], "cover": cover["code"],
-        "status": done["status"], "cover_net_before": given - taken,
-        "max_net_covers": cap,
-    }
+    return ctx.result_of(
+        done,
+        "swap",
+        "status",
+        shift=shift["code"],
+        requester=requester["code"],
+        cover=cover["code"],
+        cover_net_before=given - taken,
+        max_net_covers=cap,
+    )
 
 
 @action(
@@ -114,11 +118,9 @@ def verify_absence_guard(ctx: ActionContext) -> dict[str, Any]:
         date.fromisoformat(str(absence["notified_at"])[:10])
         - date.fromisoformat(str(absence["absence_date"]))
     ).days
-    return {
-        "absence": done["code"], "agent": agent["code"],
-        "kind": done["kind"], "status": done["status"],
-        "notice_lag_days": lag,
-    }
+    return ctx.result_of(
+        done, "absence", "kind", "status", agent=agent["code"], notice_lag_days=lag
+    )
 
 
 @action(
@@ -175,12 +177,16 @@ def approve_overtime_within_load(ctx: ActionContext) -> dict[str, Any]:
         "overtime would breach the monthly load cap",
     )
     done = ctx.move("overtime_request", request["id"], "approved", reason)
-    return {
-        "request": done["code"], "agent": agent["code"],
-        "hours": request["hours"], "month": month,
-        "approved_before": approved, "remaining_after": cap - approved - int(request["hours"]),
-        "status": done["status"],
-    }
+    return ctx.result_of(
+        done,
+        "request",
+        "status",
+        agent=agent["code"],
+        hours=request["hours"],
+        month=month,
+        approved_before=approved,
+        remaining_after=cap - approved - int(request["hours"]),
+    )
 
 
 @action(
@@ -208,12 +214,16 @@ def reject_leave_over_liability(ctx: ActionContext) -> dict[str, Any]:
         "leave fits within the allowance for its kind",
     )
     done = ctx.move("leave_request", leave["id"], "rejected", reason)
-    return {
-        "leave": done["code"], "kind": leave["kind"],
-        "days": leave["days"], "used_before": used,
-        "allowance_days": allowance, "excess_days": used + int(leave["days"]) - allowance,
-        "status": done["status"],
-    }
+    return ctx.result_of(
+        done,
+        "leave",
+        "status",
+        kind=leave["kind"],
+        days=leave["days"],
+        used_before=used,
+        allowance_days=allowance,
+        excess_days=used + int(leave["days"]) - allowance,
+    )
 
 
 @action(
@@ -260,9 +270,13 @@ def observe_holiday_guard(ctx: ActionContext) -> dict[str, Any]:
         "more agents are on leave than are covering the holiday",
     )
     done = ctx.move("holiday", holiday["id"], "observed", reason)
-    return {
-        "holiday": done["code"], "name": holiday["name"],
-        "holiday_date": holiday["holiday_date"], "status": done["status"],
-        "shifts": shifts, "shift_agents": agents,
-        "agents_on_leave": on_leave,
-    }
+    return ctx.result_of(
+        done,
+        "holiday",
+        "status",
+        name=holiday["name"],
+        holiday_date=holiday["holiday_date"],
+        shifts=shifts,
+        shift_agents=agents,
+        agents_on_leave=on_leave,
+    )
