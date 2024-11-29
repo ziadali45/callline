@@ -10,10 +10,14 @@ action refusals assert nothing changed. Ages are whole days at
 import callline.actions_compliance_desk
 import callline.reports_compliance_desk  # noqa: F401  (registers both modules)
 from harness import (
+    act,
     assert_desk_registered,
     assert_reports_empty_quiet,
+    exact,
+    refusals,
     report_result,
     row_tuples,
+    status_of,
     walk_record,
 )
 
@@ -292,3 +296,159 @@ def test_consent_and_complaint_reports_exact(store, seeder):
         ("Beta", 3, 1, 1, 1, 2, 5000),
         ("unassigned", 1, 1, 0, 0, 0, 0),
     ]
+
+
+def _finding(store, seeder, severity="medium", due_on="2026-02-01", status="open"):
+    check = seeder.seed("compliance_check", name=f"check-{severity}-{status}", area="access")
+    finding = seeder.seed(
+        "audit_finding",
+        compliance_check=check["id"],
+        title="overdue control",
+        severity=severity,
+        found_on="2026-01-01",
+        due_on=due_on,
+    )
+    if status == "open":
+        return finding
+    return walk_record(store, "audit_finding", finding, *PATHS[("audit_finding", status)])
+
+
+def test_escalate_overdue_finding_exact_and_refusals(store, seeder):
+    finding = _finding(store, seeder)
+    result = act(
+        store,
+        "escalate_overdue_finding",
+        finding=finding["code"],
+        as_of="2026-02-15",
+        reason="past due date",
+    )
+    exact(
+        result,
+        finding=finding["code"],
+        status="in_progress",
+        severity_from="medium",
+        severity_to="high",
+        days_overdue=14,
+    )
+    assert status_of(store, "audit_finding", finding["code"]) == "in_progress"
+    critical = _finding(store, seeder, severity="critical", status="in_progress")
+    fresh = _finding(store, seeder, severity="low", due_on="2026-03-01")
+    resolved = _finding(store, seeder, severity="high", status="resolved")
+    refusals(
+        store,
+        "escalate_overdue_finding",
+        (
+            "finding_already_escalated",
+            {"finding": critical["code"], "as_of": "2026-02-15", "reason": "past due date"},
+        ),
+        (
+            "finding_not_overdue",
+            {"finding": fresh["code"], "as_of": "2026-02-15", "reason": "past due date"},
+        ),
+        (
+            "finding_not_open",
+            {"finding": resolved["code"], "as_of": "2026-02-15", "reason": "past due date"},
+        ),
+        (
+            "escalation_reason_short",
+            {"finding": fresh["code"], "as_of": "2026-02-15", "reason": "short"},
+        ),
+    )
+    assert status_of(store, "audit_finding", fresh["code"]) == "open"
+
+
+def test_close_data_request_guard_exact_and_refusals(store, seeder):
+    request = put(
+        store,
+        seeder,
+        "data_request",
+        "in_progress",
+        kind="access",
+        requester_ref="cust-x",
+        received_on="2026-01-10",
+        due_on="2026-02-09",
+    )
+    result = act(
+        store,
+        "close_data_request_guard",
+        request=request["code"],
+        completed_on="2026-02-15",
+        reason="evidence sent",
+    )
+    exact(result, request=request["code"], kind="access", status="fulfilled", late_days=6)
+    erasure = put(
+        store,
+        seeder,
+        "data_request",
+        "in_progress",
+        kind="erasure",
+        requester_ref="cust-y",
+        received_on="2026-01-10",
+        due_on="2026-02-09",
+    )
+    seeder.seed(
+        "consent_record", customer_ref="cust-y", purpose="marketing", source="voice", granted=True
+    )
+    received = seeder.seed(
+        "data_request",
+        kind="export",
+        requester_ref="cust-z",
+        received_on="2026-02-01",
+        due_on="2026-03-03",
+    )
+    refusals(
+        store,
+        "close_data_request_guard",
+        (
+            "erasure_blocked_by_active_consent",
+            {"request": erasure["code"], "completed_on": "2026-02-15", "reason": "evidence sent"},
+        ),
+        (
+            "request_not_in_progress",
+            {"request": received["code"], "completed_on": "2026-02-15", "reason": "evidence sent"},
+        ),
+        (
+            "request_completed_before_received",
+            {"request": erasure["code"], "completed_on": "2026-01-01", "reason": "evidence sent"},
+        ),
+        (
+            "closure_reason_short",
+            {"request": erasure["code"], "completed_on": "2026-02-15", "reason": "short"},
+        ),
+    )
+    assert status_of(store, "data_request", erasure["code"]) == "in_progress"
+
+
+def test_withdraw_consent_cascade_exact_and_refusals(store, seeder):
+    first = seeder.seed(
+        "consent_record", customer_ref="cust-a", purpose="marketing", source="voice", granted=True
+    )
+    second = seeder.seed(
+        "consent_record", customer_ref="cust-a", purpose="surveys", source="email", granted=True
+    )
+    other = seeder.seed(
+        "consent_record", customer_ref="cust-b", purpose="marketing", source="voice", granted=True
+    )
+    result = act(
+        store, "withdraw_consent_cascade_guard", consent=first["code"], reason="customer asked"
+    )
+    exact(
+        result,
+        consent=first["code"],
+        customer_ref="cust-a",
+        withdrawn=2,
+        codes=[first["code"], second["code"]],
+    )
+    assert status_of(store, "consent_record", second["code"]) == "withdrawn"
+    assert status_of(store, "consent_record", other["code"]) == "active"
+    ungranted = seeder.seed(
+        "consent_record", customer_ref="cust-c", purpose="marketing", source="chat", granted=False
+    )
+    refusals(
+        store,
+        "withdraw_consent_cascade_guard",
+        ("consent_not_active", {"consent": first["code"], "reason": "customer asked"}),
+        ("consent_not_granted", {"consent": ungranted["code"], "reason": "customer asked"}),
+        ("withdrawal_reason_short", {"consent": other["code"], "reason": "short"}),
+    )
+    assert status_of(store, "consent_record", other["code"]) == "active"
