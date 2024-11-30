@@ -13,6 +13,7 @@ from callline import (
     reports_clients_lifecycle,
     reports_compliance,
     reports_compliance_desk,
+    reports_compliance_insight,
     reports_estate_desk,
     reports_estate_supply,
     reports_facilities,
@@ -90,6 +91,7 @@ _MODULES = (
     reports_clients_lifecycle,
     reports_scheduling_desk,
     reports_scheduling_desk_load,
+    reports_compliance_insight,
 )
 
 __all__ = ["REPORTS", "ReportSpec", "report_or_fail", "run_report"]
