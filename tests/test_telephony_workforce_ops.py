@@ -636,7 +636,6 @@ def test_snapshot_math(store, seeder, offered, answered, abandoned, ok):
         ("ivr_flow", ("testing", "live", "retired"), "testing"),
         ("ivr_node", ("retired",), "active"),
         ("recording", (), "deleted"),
-        ("recording", ("reviewed",), "deleted"),
         ("retention_policy", (), "superseded"),
         ("forecast", (), "superseded"),
         ("staffing_plan", (), "executed"),

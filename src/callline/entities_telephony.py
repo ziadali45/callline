@@ -97,7 +97,7 @@ RECORDING = EntitySpec(
         "legal_hold",
         "deleted",
         stored=("legal_hold",),
-        reviewed=("legal_hold",),
+        reviewed=("legal_hold", "deleted"),
         legal_hold=("reviewed",),
     ),
     validators=("recording_retention",),
