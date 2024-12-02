@@ -77,6 +77,10 @@ def _code_index(store: Store) -> dict[str, dict[str, int]]:
 
 
 def import_data(store: Store, payload: dict[str, Any], actor: str) -> dict[str, Any]:
+    if payload.get("schema_version") not in (None, SCHEMA_VERSION):
+        raise validation("bad_export", "export schema version is not supported")
+    if set(payload) - {"format", "version", "schema_version", "entities"}:
+        raise validation("bad_export", "export has unknown top-level fields")
     entities = payload.get("entities")
     if not isinstance(entities, dict):
         raise validation("bad_export", "export has no entities object")
@@ -95,7 +99,11 @@ def import_data(store: Store, payload: dict[str, Any], actor: str) -> dict[str, 
             if not isinstance(rows, list):
                 failures.append({"entity": name, "code": None, "error": "bad_export"})
                 continue
-            pending.extend((name, row) for row in rows if isinstance(row, dict))
+            for row in rows:
+                if isinstance(row, dict):
+                    pending.append((name, row))
+                else:
+                    failures.append({"entity": name, "code": None, "error": "bad_row"})
         # Order by reference depth so most rows resolve on the first
         # pass instead of rescanning the pending list per layer.
         depth: dict[str, int] = {}
@@ -142,6 +150,15 @@ def _import_row(
 ) -> Any:
     spec = ENTITIES[name]
     code = row.get("code")
+    if code is not None and not isinstance(code, str):
+        return {"entity": name, "code": None, "error": "bad_code"}
+    allowed = (
+        {f.name for f in spec.fields}
+        | {"code", "status", "notes", "id", "created_at", "updated_at"}
+        | {f"{f.name}_code" for f in spec.ref_fields()}
+    )
+    if set(row) - allowed:
+        return {"entity": name, "code": code, "error": "unknown_field"}
     if code in index[name]:
         return {"entity": name, "code": code, "error": "duplicate_code"}
     values: dict[str, Any] = {}
@@ -212,17 +229,31 @@ def backup(store: Store, destination: Path) -> dict[str, Any]:
 def restore(store: Store, source: Path) -> dict[str, Any]:
     if not source.exists():
         raise environment("backup_missing", f"backup {source} does not exist")
-    probe = Store.open(source, create=False)
+    if source.stat().st_size == 0:
+        raise environment("backup_corrupt", f"backup {source} is empty")
+    probe_conn = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
     try:
-        if not probe.integrity_ok():
+        integrity = probe_conn.execute("PRAGMA integrity_check").fetchone()
+        if not integrity or integrity[0] != "ok":
             raise environment("backup_corrupt", f"backup {source} fails integrity check")
-        version = probe.schema_version()
+        tables = {
+            row[0]
+            for row in probe_conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        }
+        if "schema_meta" not in tables or not {spec.table for spec in ENTITIES.values()} <= tables:
+            raise environment("backup_corrupt", f"backup {source} is not a Callline database")
+        row = probe_conn.execute(
+            "SELECT value FROM schema_meta WHERE key = 'version'"
+        ).fetchone()
+        version = int(row[0]) if row else 0
         if version > SCHEMA_VERSION:
             raise environment(
                 "schema_too_new", f"backup schema {version} exceeds supported {SCHEMA_VERSION}"
             )
+    except sqlite3.Error as exc:
+        raise environment("backup_corrupt", f"backup {source} is unreadable: {exc}") from exc
     finally:
-        probe.close()
+        probe_conn.close()
     staged = store.path.with_suffix(store.path.suffix + ".restore-tmp")
     try:
         source_conn = sqlite3.connect(source)

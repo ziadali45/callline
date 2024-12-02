@@ -255,10 +255,48 @@ def run_action(store: Store, name: str, params: dict[str, Any], actor: str) -> d
             "unknown_param", f"action {name} has no parameter(s): {', '.join(sorted(unknown))}"
         )
     for field in spec.params:
-        if field.required and params.get(field.name) is None:
+        value = params.get(field.name)
+        if field.required and value is None:
             raise validation(
                 "missing_param", f"action {name} needs --{field.name.replace('_', '-')}"
             )
+        if value is None:
+            continue
+        if field.kind in ("int", "money", "pct"):
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise validation(
+                    "bad_param", f"action {name} parameter {field.name} must be an integer"
+                )
+            if field.minimum is not None and value < field.minimum:
+                raise validation(
+                    "out_of_range", f"action {name} parameter {field.name} is below {field.minimum}"
+                )
+            if field.maximum is not None and value > field.maximum:
+                raise validation(
+                    "out_of_range", f"action {name} parameter {field.name} exceeds {field.maximum}"
+                )
+            if abs(value) > 1_000_000_000_000:
+                raise validation(
+                    "out_of_range", f"action {name} parameter {field.name} is out of range"
+                )
+        elif field.kind == "choice" and value not in field.choices:
+            raise validation(
+                "bad_param", f"action {name} parameter {field.name} is not a valid choice"
+            )
+        elif field.kind == "flag" and not isinstance(value, bool):
+            raise validation(
+                "bad_param", f"action {name} parameter {field.name} must be true or false"
+            )
+        elif field.kind == "date" or (
+            field.kind == "text"
+            and (field.name == "as_of" or field.name.endswith(("_on", "_date", "_until")))
+        ):
+            try:
+                date.fromisoformat(str(value))
+            except ValueError:
+                raise validation(
+                    "bad_date", f"action {name} parameter {field.name} must be an ISO date"
+                ) from None
     with store.write():
         result = HANDLERS[name](ActionContext(store, actor, params))
         store.audit(actor, "action", spec.group, None, name)

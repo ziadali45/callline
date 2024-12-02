@@ -68,3 +68,24 @@ def test_restore_corrupt_refused(store, tmp_path):
     path.write_bytes(b"not a database")
     with pytest.raises(CalllineError):
         transfer.restore(store, path)
+
+
+def test_restore_empty_refused_and_live_data_kept(store, seeder, tmp_path):
+    client = seeder.seed("client")
+    empty = tmp_path / "empty.db"
+    empty.write_bytes(b"")
+    with pytest.raises(CalllineError) as caught:
+        transfer.restore(store, empty)
+    assert caught.value.code == "backup_corrupt"
+    assert records.get_record(store, "client", client["code"])["code"] == client["code"]
+
+
+def test_import_bad_rows_reported_not_dropped(store):
+    payload = {
+        "format": "callline-export",
+        "version": 1,
+        "entities": {"client": [42, {"code": [], "name": "x"}, {"code": "CLI-9", "bogus": 1}]},
+    }
+    summary = transfer.import_data(store, payload, ACTOR)
+    assert summary["created"] == 0
+    assert [f["error"] for f in summary["failures"]] == ["bad_row", "bad_code", "unknown_field"]

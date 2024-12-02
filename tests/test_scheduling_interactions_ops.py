@@ -513,7 +513,6 @@ ILLEGAL_FIRST = (
     "ticket:resolved escalation:resolved survey_response:actioned "
     "shift:bogus_status:bad_status ticket:bogus_status:bad_status "
     "callback:bogus_status:bad_status leave_request:bogus_status:bad_status "
-    "shift_swap:rejected:bad_status"
 )
 TERMINAL = (
     "shift:cancelled>in_progress absence:verified,closed>verified "
