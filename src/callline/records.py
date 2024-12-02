@@ -42,12 +42,14 @@ def _check_value(spec: EntitySpec, field: Field, value: object) -> object:
             raise validation(
                 "out_of_range", f"{spec.name}.{field.name} {value} exceeds {field.maximum}"
             )
+        if abs(value) > 1_000_000_000_000:
+            raise validation("out_of_range", f"{spec.name}.{field.name} is out of range")
         return value
     if field.kind == "flag":
         if isinstance(value, bool):
             return int(value)
-        if value in (0, 1):
-            return int(str(value))
+        if type(value) is int and value in (0, 1):
+            return value
         raise validation("bad_type", f"{spec.name}.{field.name} must be true or false")
     if not isinstance(value, str) or not value.strip():
         raise validation("bad_type", f"{spec.name}.{field.name} must be non-blank text")
@@ -76,7 +78,10 @@ def _prepare(spec: EntitySpec, values: Record, existing: Record | None) -> Recor
     for field in spec.fields:
         raw = merged.get(field.name)
         prepared[field.name] = _check_value(spec, field, raw)
-    prepared["notes"] = str(merged.get("notes") or "")
+    notes = merged.get("notes") or ""
+    if not isinstance(notes, str):
+        raise validation("bad_type", f"{spec.name}.notes must be text")
+    prepared["notes"] = notes
     return prepared
 
 
@@ -134,9 +139,11 @@ def get_record(store: Store, entity: str, key: object) -> Record:
     # A numeric-looking code wins over the id it resembles.
     row = store.conn.execute(f"SELECT * FROM {spec.table} WHERE code = ?", (str(key),)).fetchone()
     if row is None and (isinstance(key, int) or str(key).isdigit()):
-        row = store.conn.execute(
-            f"SELECT * FROM {spec.table} WHERE id = ?", (int(str(key)),)
-        ).fetchone()
+        numeric = int(str(key))
+        if numeric <= 1_000_000_000_000:
+            row = store.conn.execute(
+                f"SELECT * FROM {spec.table} WHERE id = ?", (numeric,)
+            ).fetchone()
     if row is None:
         raise not_found(spec.label, key)
     return dict(row)

@@ -176,8 +176,21 @@ def test_numeric_report_param_coerced_from_string(store, seeder):
         records.transition_record(store, "qa_evaluation", evaluation["code"], target, ACTOR)
     result = run_report(store, "low_qa_scores", {"below": "50"})
     assert result["rows"] and result["rows"][0]["avg_score"] == 40
-    refused = run_report(store, "billing_due_within_window_by_client", {"as_of": "2026-06-01", "within_days": "14"})
+    refused = run_report(
+        store, "billing_due_within_window_by_client", {"as_of": "2026-06-01", "within_days": "14"}
+    )
     assert refused["rows"] == []
     with pytest.raises(CalllineError) as caught:
         run_report(store, "low_qa_scores", {"below": "soon"})
     assert caught.value.code == "bad_param"
+
+
+def test_report_bad_date_and_numeric_params_refused(store):
+    for name, params, code in [
+        ("contracts_expiring", {"until": "garbage"}, "bad_date"),
+        ("low_qa_scores", {"below": -5}, "bad_param"),
+        ("low_qa_scores", {"below": 10**20}, "bad_param"),
+    ]:
+        with pytest.raises(CalllineError) as caught:
+            run_report(store, name, params)
+        assert caught.value.code == code

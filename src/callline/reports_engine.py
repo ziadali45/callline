@@ -8,6 +8,7 @@ answer partial (exit 1) instead of silently succeeding.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from callline.errors import validation
@@ -61,13 +62,26 @@ def run_report(store: Store, name: str, params: dict[str, object] | None = None)
         raise validation("missing_param", f"report {name} needs: {', '.join(missing)}")
     bound: dict[str, object] = {}
     for key, value in supplied.items():
-        if key in NUMERIC_PARAMS and isinstance(value, str):
+        if key in NUMERIC_PARAMS:
+            if isinstance(value, bool) or not isinstance(value, (int, str)):
+                raise validation("bad_param", f"report {name} parameter {key} must be an integer")
             try:
-                bound[key] = int(value)
+                number = int(value)
             except ValueError:
                 raise validation(
                     "bad_param", f"report {name} parameter {key} must be an integer"
                 ) from None
+            if not 0 <= number <= 1_000_000_000:
+                raise validation("bad_param", f"report {name} parameter {key} is out of range")
+            bound[key] = number
+        elif key == "as_of" or key.endswith(("_on", "_date", "_until")) or key == "until":
+            try:
+                date.fromisoformat(str(value))
+            except ValueError:
+                raise validation(
+                    "bad_date", f"report {name} parameter {key} must be an ISO date"
+                ) from None
+            bound[key] = str(value)
         else:
             bound[key] = value
     rows = [dict(row) for row in store.conn.execute(spec.sql, bound).fetchall()]
