@@ -30,18 +30,6 @@ report(
 )
 
 report(
-    "campaign_conversion",
-    "campaigns",
-    "Conversions by campaign",
-    (
-        "SELECT c.name AS campaign, c.target_conversions, COUNT(l.id) AS converted "
-        "FROM campaign c LEFT JOIN campaign_list cl ON cl.campaign = c.id LEFT JOIN "
-        "lead l ON l.list = cl.id AND l.status = 'converted' GROUP BY c.name, "
-        "c.target_conversions ORDER BY converted DESC "
-    ),
-)
-
-report(
     "lists_by_source",
     "campaigns",
     "Campaign lists by source",
@@ -84,14 +72,3 @@ report(
     alert=("leads", 0),
 )
 
-report(
-    "lead_conversion_by_campaign",
-    "campaigns",
-    "Converted leads by campaign",
-    (
-        "SELECT c.name AS campaign, COUNT(*) AS leads, SUM(CASE WHEN l.status = "
-        "'converted' THEN 1 ELSE 0 END) AS converted FROM lead l JOIN campaign_list "
-        "cl ON cl.id = l.list JOIN campaign c ON c.id = cl.campaign GROUP BY c.name "
-        "ORDER BY leads DESC "
-    ),
-)

@@ -57,14 +57,3 @@ report(
     ),
 )
 
-report(
-    "payroll_by_period",
-    "finance",
-    "Payroll totals by period",
-    (
-        "SELECT period_start, COUNT(*) AS runs, SUM(gross_total) AS gross_cents, "
-        "SUM(headcount) AS headcount FROM payroll_run GROUP BY period_start ORDER "
-        "BY period_start "
-    ),
-)
-

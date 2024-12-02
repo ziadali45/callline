@@ -121,10 +121,9 @@ def test_credit_note_flow_and_applied_report(store, seeder):
     move(store, "credit_note", note, "issued")
     applied = act(store, "apply_credit_note", credit_note=note["code"])
     assert applied["amount"] == 7500
-    by_status = run_report(store, "credit_notes_by_status", {})
-    row = row_for(by_status, "status", "applied")
-    assert row["notes"] == 1
-    assert row["amount_cents"] == 7500
+    by_reason = run_report(store, "credit_note_reason_mix", {})
+    assert by_reason["rows"][0]["applied_notes"] == 1
+    assert by_reason["rows"][0]["applied_cents"] == 7500
     by_client = run_report(store, "billing_credit_note_ratio_by_client", {})
     assert by_client["row_count"] == 1
     assert by_client["rows"][0]["applied_notes"] == 1
@@ -279,7 +278,7 @@ def test_payroll_totals_and_period(store, seeder):
     assert row["runs"] == 2
     assert row["gross_cents"] == 4950000
     assert row["headcount"] == 99
-    period = run_report(store, "payroll_by_period", {})
+    period = run_report(store, "payroll_period_growth", {})
     assert period["rows"][-1]["period_start"] == "2026-02-01"
     assert period["rows"][-1]["gross_cents"] == 2550000
 
