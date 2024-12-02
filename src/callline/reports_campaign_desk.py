@@ -122,7 +122,10 @@ report(
     "Budget cost per conversion against target",
     (
         "SELECT c.name AS campaign, c.budget AS budget_cents, c.target_conversions "
-        "AS target_conversions, COUNT(l.id) AS converted, CASE WHEN "
+        "AS target_conversions, COUNT(l.id) AS converted, "
+        "(SELECT COUNT(*) FROM lead all_leads JOIN campaign_list owner_list "
+        "ON owner_list.id = all_leads.list WHERE owner_list.campaign = c.id) AS leads, "
+        "CASE WHEN "
         "c.target_conversions = 0 THEN 0 ELSE c.budget / c.target_conversions END "
         "AS budget_per_target_cents, CASE WHEN COUNT(l.id) = 0 THEN 0 ELSE c.budget "
         "/ COUNT(l.id) END AS cost_per_conversion_cents, CASE WHEN COUNT(l.id) = 0 "

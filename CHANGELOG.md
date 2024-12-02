@@ -9,7 +9,7 @@
 - Desk depth for billing, estate, finance, queues, people,
   interactions, and clients: exact-figure reports and guarded
   actions with stable refusal codes.
-- Catalogue now declares 370 reports and 121 actions (933 leaves); duplicate
+- Catalogue now declares 366 reports and 121 actions (929 leaves); duplicate
   handle-time, outcome-mix, resolution, priority, escalation, and survey
   reports retired into their richer keepers.
 - Numeric report parameters coerced before binding; bad dates in

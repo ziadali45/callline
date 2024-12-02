@@ -49,16 +49,6 @@ report(
 )
 
 report(
-    "credit_notes_by_status",
-    "clients",
-    "Credit notes by status",
-    (
-        "SELECT status, COUNT(*) AS notes, SUM(amount) AS amount_cents FROM "
-        "credit_note GROUP BY status ORDER BY status "
-    ),
-)
-
-report(
     "rate_card_uplift",
     "clients",
     "After-hours uplift by contract",

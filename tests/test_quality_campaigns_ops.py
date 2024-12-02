@@ -248,10 +248,13 @@ def test_campaign_reports_exact(store, seeder):
         "new": 1,
         "contacted": 1,
     }
-    conversion = rows(store, "campaign_conversion")["rows"]
-    assert conversion[:2] == [
-        {"campaign": "Main drive", "target_conversions": 10, "converted": 3},
-        {"campaign": "Side drive", "target_conversions": 4, "converted": 2},
+    conversion = rows(store, "cost_per_conversion_by_campaign")["rows"]
+    assert [
+        {k: r[k] for k in ("campaign", "target_conversions", "converted", "leads")}
+        for r in conversion[:2]
+    ] == [
+        {"campaign": "Main drive", "target_conversions": 10, "converted": 3, "leads": 8},
+        {"campaign": "Side drive", "target_conversions": 4, "converted": 2, "leads": 4},
     ]
     assert {r["campaign"]: r["converted"] for r in conversion} == {
         "Main drive": 3,
@@ -260,10 +263,6 @@ def test_campaign_reports_exact(store, seeder):
         "Summer push": 0,
         "Empty drive": 0,
     }
-    assert rows(store, "lead_conversion_by_campaign")["rows"] == [
-        {"campaign": "Main drive", "leads": 8, "converted": 3},
-        {"campaign": "Side drive", "leads": 4, "converted": 2},
-    ]
     opt_outs = rows(store, "do_not_call_leads")
     assert opt_outs["alerts"] == 2
     assert opt_outs["rows"] == [
