@@ -19,7 +19,7 @@ REPORTS: dict[str, ReportSpec] = {}
 
 # Parameters compared numerically in SQL; CLI strings must be coerced
 # before binding or SQLite compares them as text.
-NUMERIC_PARAMS = frozenset({"within_days", "below"})
+NUMERIC_PARAMS = frozenset({"within_days", "below"})  # plus *_days/*_count by name
 
 
 def declare(spec: ReportSpec) -> ReportSpec:
@@ -62,7 +62,7 @@ def run_report(store: Store, name: str, params: dict[str, object] | None = None)
         raise validation("missing_param", f"report {name} needs: {', '.join(missing)}")
     bound: dict[str, object] = {}
     for key, value in supplied.items():
-        if key in NUMERIC_PARAMS:
+        if key in NUMERIC_PARAMS or key.endswith(("_days", "_count")):
             if isinstance(value, bool) or not isinstance(value, (int, str)):
                 raise validation("bad_param", f"report {name} parameter {key} must be an integer")
             try:
