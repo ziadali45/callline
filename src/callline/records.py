@@ -294,7 +294,9 @@ def list_records(
         params.append(status)
     if search:
         escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        clauses.append(f"({spec.label_field} LIKE ? ESCAPE '\\' OR code LIKE ? ESCAPE '\\')")
+        clauses.append(
+            f"(CAST({spec.label_field} AS TEXT) LIKE ? ESCAPE '\\' OR code LIKE ? ESCAPE '\\')"
+        )
         params.extend([f"%{escaped}%", f"%{escaped}%"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     total = store.conn.execute(f"SELECT COUNT(*) AS n FROM {spec.table}{where}", params).fetchone()[
