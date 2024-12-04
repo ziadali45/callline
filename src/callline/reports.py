@@ -34,6 +34,7 @@ from callline import (
     reports_quality_training,
     reports_queues,
     reports_queues_desk,
+    reports_queues_insight,
     reports_queues_load,
     reports_roster_desk,
     reports_roster_leave,
@@ -100,6 +101,7 @@ _MODULES = (
     reports_telephony_insight,
     reports_finance_insight,
     reports_people_insight,
+    reports_queues_insight,
 )
 
 __all__ = ["REPORTS", "ReportSpec", "report_or_fail", "run_report"]
