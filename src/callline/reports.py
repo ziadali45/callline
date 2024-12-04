@@ -28,6 +28,7 @@ from callline import (
     reports_people,
     reports_people_depth,
     reports_people_desk,
+    reports_people_insight,
     reports_quality,
     reports_quality_desk,
     reports_quality_training,
@@ -98,6 +99,7 @@ _MODULES = (
     reports_facilities_insight,
     reports_telephony_insight,
     reports_finance_insight,
+    reports_people_insight,
 )
 
 __all__ = ["REPORTS", "ReportSpec", "report_or_fail", "run_report"]
