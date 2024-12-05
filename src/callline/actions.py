@@ -5,6 +5,7 @@ from __future__ import annotations
 from callline import (
     actions_billing_desk,
     actions_campaign_desk,
+    actions_campaigns_insight,
     actions_clients_desk,
     actions_compliance_desk,
     actions_compliance_insight,
@@ -27,6 +28,7 @@ from callline import (
     actions_telephony_insight,
     actions_workforce_desk,
     actions_workforce_insight,
+    actions_campaigns_insight,
 )
 from callline.actions_engine import ACTIONS, action_or_fail, run_action
 from callline.specs import ActionSpec
