@@ -26,6 +26,7 @@ from callline import (
     actions_telephony_desk,
     actions_telephony_insight,
     actions_workforce_desk,
+    actions_workforce_insight,
 )
 from callline.actions_engine import ACTIONS, action_or_fail, run_action
 from callline.specs import ActionSpec
@@ -54,6 +55,7 @@ _MODULES = (
     actions_finance_insight,
     actions_people_insight,
     actions_queues_insight,
+    actions_workforce_insight,
 )
 
 __all__ = ["ACTIONS", "ActionSpec", "action_or_fail", "run_action"]

@@ -49,6 +49,7 @@ from callline import (
     reports_telephony_retention,
     reports_workforce,
     reports_workforce_desk,
+    reports_workforce_insight,
     reports_workforce_service,
 )
 from callline.reports_engine import REPORTS, report_or_fail, run_report
@@ -102,6 +103,7 @@ _MODULES = (
     reports_finance_insight,
     reports_people_insight,
     reports_queues_insight,
+    reports_workforce_insight,
 )
 
 __all__ = ["REPORTS", "ReportSpec", "report_or_fail", "run_report"]
