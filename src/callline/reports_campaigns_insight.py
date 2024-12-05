@@ -32,7 +32,7 @@ report(
     "Campaign list yield by source",
     (
         "SELECT l.source AS source, COUNT(DISTINCT l.id) AS lists, "
-        (SELECT COALESCE(SUM(l2.record_count), 0) FROM campaign_list l2 "
+        "(SELECT COALESCE(SUM(l2.record_count), 0) FROM campaign_list l2 "
         "WHERE l2.source = l.source) AS record_count, COUNT(d.id) AS leads, "
         "COALESCE(SUM(d.status = 'converted'), 0) AS converted, "
         "COALESCE(SUM(d.status = 'do_not_call'), 0) AS do_not_call, "
