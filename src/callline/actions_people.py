@@ -65,24 +65,6 @@ def publish_roster(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    "complete_coaching",
-    "quality",
-    "Complete a coaching session",
-    ref("session", "coaching_session"),
-    text("outcome"),
-    text("completed_at"),
-)
-def complete_coaching(ctx: ActionContext) -> dict[str, Any]:
-    session = ctx.update(
-        "coaching_session",
-        ctx.param("session"),
-        {"outcome": ctx.param("outcome"), "completed_at": ctx.param("completed_at")},
-    )
-    done = ctx.move("coaching_session", session["id"], "completed")
-    return {"session": done["code"], "outcome": done["outcome"]}
-
-
-@action(
     "enrol_agent",
     "quality",
     "Enrol an agent on a training course",

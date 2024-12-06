@@ -242,9 +242,7 @@ def restore(store: Store, source: Path) -> dict[str, Any]:
         }
         if "schema_meta" not in tables or not {spec.table for spec in ENTITIES.values()} <= tables:
             raise environment("backup_corrupt", f"backup {source} is not a Callline database")
-        row = probe_conn.execute(
-            "SELECT value FROM schema_meta WHERE key = 'version'"
-        ).fetchone()
+        row = probe_conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()
         version = int(row[0]) if row else 0
         if version > SCHEMA_VERSION:
             raise environment(
@@ -266,14 +264,12 @@ def restore(store: Store, source: Path) -> dict[str, Any]:
         finally:
             source_conn.close()
         os.chmod(staged, 0o600)
-        # Swap beside the live database, then reopen the caller's handle
-        # so the store object stays usable after restore.
-        store.conn.close()
-        try:
-            os.replace(staged, store.path)
-        finally:
-            reopened = Store.open(store.path)
-            store.conn = reopened.conn
+        # Replace beside the live database first, then reopen the
+        # caller's handle so the store object stays usable.
+        os.replace(staged, store.path)
+        reopened = Store.open(store.path)
+        old_conn, store.conn = store.conn, reopened.conn
+        old_conn.close()
     except (sqlite3.Error, OSError) as exc:
         staged.unlink(missing_ok=True)
         raise environment("restore_unwritable", f"cannot restore {source}: {exc}") from exc
