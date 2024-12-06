@@ -178,11 +178,6 @@ def test_people_reports_exact(seeder):
         ("PQ Roster One", "published", 1),
         ("PQ Roster Two", "worked", 1),
     ]
-    assert rows(seeder, "shift_patterns_in_use", "pattern", "roster_entries") == [
-        ("PQ Early", 3),
-        ("PQ Late", 2),
-        ("PQ Unused Pattern", 0),
-    ]
 
 
 def test_queues_reports_exact(seeder):

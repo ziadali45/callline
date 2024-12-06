@@ -13,16 +13,6 @@ report(
 )
 
 report(
-    "ivr_nodes_by_kind",
-    "telephony",
-    "IVR nodes by kind",
-    (
-        "SELECT kind, COUNT(*) AS nodes FROM ivr_node WHERE status = 'active' GROUP "
-        "BY kind ORDER BY nodes DESC "
-    ),
-)
-
-report(
     "recordings_past_retention",
     "telephony",
     "Recordings past retention",

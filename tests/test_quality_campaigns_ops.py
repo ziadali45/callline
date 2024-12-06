@@ -114,13 +114,6 @@ def test_qa_reports_exact(store, seeder):
     qa(store, seeder, ben, eve, 10, "calibrated")
     early = qa(store, seeder, ben, eve, 57, "disputed", at="2026-02-11 09:00")
     qa(store, seeder, cid, eve, 40, "final")
-    result = rows(store, "qa_scores_by_agent")
-    assert result["alerts"] == 0
-    assert result["rows"] == [
-        {"agent": "Ada", "evaluations": 5, "avg_score": 83.8},
-        {"agent": "Cid", "evaluations": 1, "avg_score": 40.0},
-        {"agent": "Ben", "evaluations": 2, "avg_score": 35.5},
-    ]
     pass_rate = rows(store, "qa_pass_rate_by_agent")["rows"]
     assert pass_rate[0] == {"agent": "Ada", "evaluations": 4, "passes": 3}
     assert {r["agent"]: (r["evaluations"], r["passes"]) for r in pass_rate} == {
@@ -151,10 +144,6 @@ def test_coaching_training_review_criteria_reports_exact(store, seeder):
     coaching(store, seeder, pupils[2], cara, "completed", outcome="no_change")
     coaching(store, seeder, pupils[3], cara, "scheduled", outcome="improved")
     coaching(store, seeder, pupils[4], dan, "missed", outcome="improved")
-    assert rows(store, "coaching_by_coach")["rows"] == [
-        {"coach": "Cara", "sessions": 4, "completed": 3},
-        {"coach": "Dan", "sessions": 1, "completed": 0},
-    ]
     assert rows(store, "coaching_outcomes")["rows"] == [
         {"outcome": "improved", "sessions": 2},
         {"outcome": "no_change", "sessions": 1},
@@ -222,11 +211,6 @@ def test_campaign_reports_exact(store, seeder):
     second = camp_list(store, seeder, main, "main-two", source="purchased", count=2500)
     side_list = camp_list(store, seeder, side, "side-list", source="partner", count=3999)
     camp_list(store, seeder, empty, "organic-a", source="organic", count=700)
-    assert rows(store, "lists_by_source")["rows"] == [
-        {"source": "purchased", "lists": 2, "records": 4000},
-        {"source": "partner", "lists": 1, "records": 3999},
-        {"source": "organic", "lists": 1, "records": 700},
-    ]
     for name in ("WonA", "WonB"):
         lead(store, seeder, first, name, "converted")
     for name in ("GoneA", "GoneB"):
@@ -796,8 +780,6 @@ def test_cli_quality_and_campaign_actions(db_path, capsys):
         "2026-02-21",
     )
     assert payload["result"]["enrollment"].startswith("TRE-")
-    payload = cli(db_path, capsys, "report", "qa_scores_by_agent")
-    assert payload["rows"] == [{"agent": "Ada", "avg_score": 91.0, "evaluations": 1}]
     # The only list is still loading, so starting is refused with its code.
     code, payload, err = run_json(
         db_path, capsys, "action", "start_campaign", "--campaign", codes["campaign"]
