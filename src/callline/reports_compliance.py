@@ -34,12 +34,3 @@ report(
 )
 
 
-report(
-    "consent_coverage",
-    "compliance",
-    "Consent records by purpose and status",
-    (
-        "SELECT purpose, status, COUNT(*) AS records FROM consent_record GROUP BY "
-        "purpose, status ORDER BY records DESC "
-    ),
-)

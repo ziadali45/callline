@@ -3,28 +3,6 @@
 from callline.reports_engine import report
 
 report(
-    "qa_scores_by_agent",
-    "quality",
-    "QA score by agent",
-    (
-        "SELECT a.name AS agent, COUNT(*) AS evaluations, AVG(e.score) AS avg_score "
-        "FROM qa_evaluation e JOIN agent a ON a.id = e.agent WHERE e.status IN "
-        "('calibrated','final') GROUP BY a.name ORDER BY avg_score DESC "
-    ),
-)
-
-report(
-    "coaching_by_coach",
-    "quality",
-    "Coaching sessions by coach",
-    (
-        "SELECT a.name AS coach, COUNT(*) AS sessions, SUM(CASE WHEN c.status = "
-        "'completed' THEN 1 ELSE 0 END) AS completed FROM coaching_session c JOIN "
-        "agent a ON a.id = c.coach GROUP BY a.name ORDER BY sessions DESC "
-    ),
-)
-
-report(
     "training_fill",
     "quality",
     "Training course fill",

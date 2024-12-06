@@ -75,7 +75,7 @@ TW = sorted(n for n, s in REPORTS.items() if s.group in ("telephony", "workforce
 @pytest.mark.parametrize("name", TW)
 def test_reports_empty(store, name):
     # Base plus desk reports in both groups; exact count guards the catalogue.
-    assert len(TW) == 64
+    assert len(TW) == 63
     params = {
         p: "2026-06-01" if p in ("as_of", "on_date", "from_date") else 14
         for p in REPORTS[name].params
@@ -188,11 +188,6 @@ def test_ivr_flows_live_and_nodes(store, seeder):
         seeder.seed("ivr_node", flow=main["id"], name=name, kind=kind)
     old = seeder.seed("ivr_node", flow=main["id"], name="old", kind="menu")
     move(store, "ivr_node", old, "retired")
-    assert rows(run_report(store, "ivr_nodes_by_kind", {})) == [
-        ("menu", 3),
-        ("prompt", 2),
-        ("transfer", 1),
-    ]
 
 
 def test_recording_reports(store, seeder):

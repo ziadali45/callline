@@ -10,13 +10,6 @@ report(
 )
 
 report(
-    "absence_by_kind",
-    "scheduling",
-    "Absence by kind",
-    ("SELECT kind, COUNT(*) AS absences FROM absence GROUP BY kind ORDER BY absences DESC "),
-)
-
-report(
     "leave_by_kind",
     "scheduling",
     "Approved leave days by kind",
@@ -24,13 +17,6 @@ report(
         "SELECT kind, COUNT(*) AS requests, SUM(days) AS days FROM leave_request "
         "WHERE status IN ('approved','taken') GROUP BY kind ORDER BY days DESC "
     ),
-)
-
-report(
-    "swap_outcomes",
-    "scheduling",
-    "Shift swap outcomes",
-    ("SELECT status, COUNT(*) AS swaps FROM shift_swap GROUP BY status ORDER BY status "),
 )
 
 report(

@@ -18,22 +18,6 @@ def row_for(result, key, value):
     return next(row for row in result["rows"] if row[key] == value)
 
 
-def test_clients_by_status_exact(store, seeder):
-    seeder.seed("client", name="Alpha Retail", credit_limit=500000)
-    seeder.seed("client", name="Beta Travel", credit_limit=250000)
-    gamma = seeder.seed("client", name="Gamma Health", credit_limit=900000)
-    move(store, "client", gamma, "active")
-    result = run_report(store, "clients_by_status", {})
-    prospect = row_for(result, "status", "prospect")
-    assert prospect["clients"] == 2
-    assert prospect["credit_limit_cents"] == 750000
-    active = row_for(result, "status", "active")
-    assert active["clients"] == 1
-    assert active["credit_limit_cents"] == 900000
-    assert result["row_count"] == 2
-    assert result["alerts"] == 0
-
-
 def test_contract_value_exact(store, seeder):
     client = seeder.seed("client", name="Delta Energy")
     first = seeder.seed(

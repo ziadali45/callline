@@ -109,17 +109,12 @@ def test_shift_absence_swap_and_missed_reports(store, seeder):
     by_status = report(store, "shifts_by_status")
     expected = [("cancelled", 1), ("completed", 1), ("in_progress", 1)]
     assert pairs(by_status, "status", "shifts") == [*expected, ("missed", 4), ("scheduled", 4)]
-    outcomes = report(store, "swap_outcomes")
-    assert pairs(outcomes, "status", "swaps") == [("completed", 1), ("requested", 1)]
     missed = report(store, "missed_shift_rate_by_agent")
     assert pairs(missed, "agent", "missed") == [("Ben St", 1), ("Ada St", 3)]
     assert missed["alerts"] == 2
     kinds = ["sick", "sick", "sick", "emergency", "emergency", "unauthorised"]
     for index, kind in enumerate(kinds):
         seeder.seed("absence", agent=ada["id"], kind=kind, absence_date=f"2026-04-0{index + 1}")
-    absence = report(store, "absence_by_kind")
-    expected = [("sick", 3), ("emergency", 2), ("unauthorised", 1)]
-    assert pairs(absence, "kind", "absences") == expected
 
 
 def test_leave_overtime_holiday_and_shift_hour_reports(store, seeder):

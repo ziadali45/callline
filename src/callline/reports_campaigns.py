@@ -30,16 +30,6 @@ report(
 )
 
 report(
-    "lists_by_source",
-    "campaigns",
-    "Campaign lists by source",
-    (
-        "SELECT source, COUNT(*) AS lists, SUM(record_count) AS records FROM "
-        "campaign_list GROUP BY source ORDER BY records DESC "
-    ),
-)
-
-report(
     "scripts_live",
     "campaigns",
     "Live scripts by queue",

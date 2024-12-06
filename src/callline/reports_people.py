@@ -43,17 +43,6 @@ report(
 )
 
 report(
-    "shift_patterns_in_use",
-    "people",
-    "Shift patterns by roster volume",
-    (
-        "SELECT p.name AS pattern, COUNT(r.id) AS roster_entries FROM shift_pattern "
-        "p LEFT JOIN roster_entry r ON r.pattern = p.id GROUP BY p.name ORDER BY "
-        "roster_entries DESC "
-    ),
-)
-
-report(
     "agents_without_team",
     "people",
     "Active agents without a team",

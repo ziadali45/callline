@@ -3,16 +3,6 @@
 from callline.reports_engine import report
 
 report(
-    "clients_by_status",
-    "clients",
-    "Clients by status",
-    (
-        "SELECT status, COUNT(*) AS clients, SUM(credit_limit) AS "
-        "credit_limit_cents FROM client GROUP BY status ORDER BY status "
-    ),
-)
-
-report(
     "contract_value",
     "clients",
     "Active contract value by client",
