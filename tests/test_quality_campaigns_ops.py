@@ -331,34 +331,34 @@ def test_complete_coaching_exact_and_refusals(store, seeder):
     refuse_action(
         store,
         "missing_param",
-        "complete_coaching",
+        "complete_coaching_with_outcome",
         session=session["code"],
         outcome="improved",
     )
     refuse_action(
         store,
-        "coaching_parties",
-        "complete_coaching",
+        "coaching_time_order",
+        "complete_coaching_with_outcome",
         session=session["code"],
         outcome="improved",
         completed_at="2026-02-10 08:59",
     )
     result = act(
         store,
-        "complete_coaching",
+        "complete_coaching_with_outcome",
         session=session["code"],
         outcome="improved",
         completed_at="2026-02-10 10:30",
     )
-    assert result == {"session": session["code"], "outcome": "improved"}
+    assert result == {"session": session["code"], "outcome": "improved", "follow_up": None}
     done = records.get_record(store, "coaching_session", session["code"])
     assert (done["status"], done["completed_at"]) == ("completed", "2026-02-10 10:30")
     for target in ("completed", "missed", "cancelled"):
         other = coaching(store, seeder, ada, coach, target, outcome="original")
         refuse_action(
             store,
-            "bad_transition",
-            "complete_coaching",
+            "bad_coaching_outcome",
+            "complete_coaching_with_outcome",
             session=other["code"],
             outcome="overwritten",
             completed_at="2026-02-20 10:00",
@@ -770,7 +770,7 @@ def test_cli_quality_and_campaign_actions(db_path, capsys):
         db_path,
         capsys,
         "action",
-        "complete_coaching",
+        "complete_coaching_with_outcome",
         "--session",
         codes["session"],
         "--outcome",
@@ -778,7 +778,11 @@ def test_cli_quality_and_campaign_actions(db_path, capsys):
         "--completed-at",
         "2026-02-20 10:00",
     )
-    assert payload["result"] == {"session": codes["session"], "outcome": "improved"}
+    assert payload["result"] == {
+        "session": codes["session"],
+        "outcome": "improved",
+        "follow_up": None,
+    }
     payload = cli(
         db_path,
         capsys,

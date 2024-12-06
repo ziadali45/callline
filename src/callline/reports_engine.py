@@ -8,7 +8,7 @@ answer partial (exit 1) instead of silently succeeding.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from callline.errors import validation
@@ -78,9 +78,12 @@ def run_report(store: Store, name: str, params: dict[str, object] | None = None)
             try:
                 date.fromisoformat(str(value))
             except ValueError:
-                raise validation(
-                    "bad_date", f"report {name} parameter {key} must be an ISO date"
-                ) from None
+                try:
+                    datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+                except ValueError:
+                    raise validation(
+                        "bad_date", f"report {name} parameter {key} must be an ISO date"
+                    ) from None
             bound[key] = str(value)
         else:
             bound[key] = value

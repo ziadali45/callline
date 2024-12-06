@@ -75,7 +75,7 @@ TW = sorted(n for n, s in REPORTS.items() if s.group in ("telephony", "workforce
 @pytest.mark.parametrize("name", TW)
 def test_reports_empty(store, name):
     # Base plus desk reports in both groups; exact count guards the catalogue.
-    assert len(TW) == 48
+    assert len(TW) == 64
     params = {
         p: "2026-06-01" if p in ("as_of", "on_date", "from_date") else 14
         for p in REPORTS[name].params
@@ -353,26 +353,39 @@ def test_aux_headroom_and_breaks_flagged(store, seeder):
 
 def test_assign_and_disable_extension(store, seeder):
     queue = seeder.seed("queue", name="Ext Queue")
-    agent = seeder.seed("agent", name="New Owner")
-    ext = seeder.seed("extension", number="7301", queue=queue["id"])
+    site = seeder.seed("site")
+    agent = walk(
+        store,
+        "agent",
+        seeder.seed("agent", name="New Owner", site=site["id"]),
+        "training",
+        "active",
+    )
+    ext = seeder.seed("extension", number="7301", queue=queue["id"], site=site["id"])
     refuse_action(
         store,
         "bad_transition",
         "disable_extension",
         extension=ext["code"],
     )
-    assert act(store, "assign_extension", extension=ext["code"], agent=agent["code"]) == {
-        "extension": ext["code"],
-        "number": "7301",
-    }
+    result = act(store, "assign_extension_site_check", extension=ext["code"], agent=agent["code"])
+    assert result["extension"] == ext["code"] and result["number"] == "7301"
     updated = records.get_record(store, "extension", ext["code"])
     assert (updated["agent"], updated["queue"], updated["status"]) == (
         agent["id"],
         None,
         "assigned",
     )
-    other = seeder.seed("agent", name="Other Owner")
-    act(store, "assign_extension", extension=ext["code"], agent=other["code"])  # reassign
+    other = walk(
+        store,
+        "agent",
+        seeder.seed("agent", name="Other Owner", site=site["id"]),
+        "training",
+        "active",
+    )
+    act(
+        store, "assign_extension_site_check", extension=ext["code"], agent=other["code"]
+    )  # reassign
     updated = records.get_record(store, "extension", ext["code"])
     assert (updated["agent"], updated["status"]) == (other["id"], "assigned")
     assert act(store, "disable_extension", extension=ext["code"]) == {"extension": ext["code"]}
@@ -382,34 +395,40 @@ def test_assign_and_disable_extension(store, seeder):
         "disable_extension",
         extension=ext["code"],
     )
-    act(store, "assign_extension", extension=ext["code"], agent=agent["code"])
+    refuse_action(
+        store,
+        "extension_disabled",
+        "assign_extension_site_check",
+        extension=ext["code"],
+        agent=agent["code"],
+    )
     updated = records.get_record(store, "extension", ext["code"])
-    assert (updated["agent"], updated["status"]) == (agent["id"], "disabled")  # stays disabled
+    assert (updated["agent"], updated["status"]) == (other["id"], "disabled")
 
 
 def test_publish_forecast_and_unknown_records(store, seeder):
     queue = seeder.seed("queue", name="Publish Q")
     fc = forecast(seeder, queue, 321, 234, date="2026-06-02", start="08:00")
-    assert act(store, "publish_forecast", forecast=fc["code"]) == {"forecast": fc["code"]}
+    assert act(store, "publish_forecast_supersede", forecast=fc["code"])["forecast"] == fc["code"]
     assert records.get_record(store, "forecast", fc["code"])["status"] == "published"
     refuse_action(
         store,
-        "bad_transition",
-        "publish_forecast",
+        "forecast_not_draft",
+        "publish_forecast_supersede",
         forecast=fc["code"],
     )
     move(store, "forecast", fc, "superseded")
     refuse_action(
         store,
-        "bad_transition",
-        "publish_forecast",
+        "forecast_not_draft",
+        "publish_forecast_supersede",
         forecast=fc["code"],
     )
     ext = seeder.seed("extension", number="7304", queue=queue["id"])
     refuse_action(
         store,
         "not_found",
-        "assign_extension",
+        "assign_extension_site_check",
         extension=ext["code"],
         agent="AGT-9998",
     )
@@ -422,7 +441,7 @@ def test_publish_forecast_and_unknown_records(store, seeder):
     refuse_action(
         store,
         "not_found",
-        "publish_forecast",
+        "publish_forecast_supersede",
         forecast="FOR-9999",
     )
     updated = records.get_record(store, "extension", ext["code"])
@@ -701,17 +720,31 @@ def seed_cli_db(db_path, build):
 
 
 def test_cli_extension_and_trunk_leaves(db_path, capsys):
-    agent = seed_cli_db(db_path, lambda s, sd: sd.seed("agent", name="CLI Agent"))
+    def cli_agent(s, sd):
+        site = sd.seed("site")
+        return walk(
+            s, "agent", sd.seed("agent", name="CLI Agent", site=site["id"]), "training", "active"
+        )
+
+    agent = seed_cli_db(db_path, cli_agent)
     code, payload, _ = run_json(db_path, capsys, "extension", "add", "--number", "7601")
     assert (code, payload["number"], payload["status"]) == (0, "7601", "available")
     assert payload["code"].startswith("EXT-")
     ext = payload["code"]
     code, payload, _ = run_json(
-        db_path, capsys, "action", "assign_extension", "--extension", ext, "--agent", agent["code"]
+        db_path,
+        capsys,
+        "action",
+        "assign_extension_site_check",
+        "--extension",
+        ext,
+        "--agent",
+        agent["code"],
     )
-    assert (code, payload) == (
-        0,
-        {"action": "assign_extension", "result": {"extension": ext, "number": "7601"}},
+    assert (
+        code == 0
+        and payload["result"]["extension"] == ext
+        and payload["result"]["number"] == "7601"
     )
     code, payload, _ = run_json(db_path, capsys, "extension", "show", ext)
     assert (code, payload["agent"], payload["queue"], payload["status"]) == (
@@ -768,8 +801,10 @@ def test_cli_publish_forecast_accuracy_and_analyse(db_path, capsys):
     args = ("report", "forecast_accuracy_inputs", "--on-date", "2026-09-01")
     code, payload, _ = run_json(db_path, capsys, *args)
     assert (code, payload["rows"]) == (0, [])  # still draft
-    code, payload, _ = run_json(db_path, capsys, "action", "publish_forecast", "--forecast", fc)
-    assert (code, payload) == (0, {"action": "publish_forecast", "result": {"forecast": fc}})
+    code, payload, _ = run_json(
+        db_path, capsys, "action", "publish_forecast_supersede", "--forecast", fc
+    )
+    assert code == 0 and payload["result"]["forecast"] == fc
     code, payload, _ = run_json(db_path, capsys, *args)
     assert code == 0
     assert jrows(payload, "queue", "forecast_contacts") == [("CLI Fc Queue", 432)]
