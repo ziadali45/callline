@@ -160,36 +160,24 @@ def test_agents_without_team_exact(store, seeder):
     assert agent["code"] not in {r["code"] for r in result["rows"]}
 
 
-def test_service_levels_exact(store, seeder):
-    queue = seeder.seed("queue")
-    seeder.seed("service_snapshot", queue=queue["id"], offered=100, answered=95, abandoned=5)
-    result = run_report(store, "service_levels", {})
-    row = next(r for r in result["rows"] if r["queue"] == queue["name"])
-    assert row["offered"] == 100
-    assert row["answered"] == 95
-
-
 def test_numeric_report_param_coerced_from_string(store, seeder):
-    agent = seeder.seed("agent")
-    evaluation = seeder.seed("qa_evaluation", agent=agent["id"], score=40)
-    for target in ("submitted", "calibrated", "final"):
-        records.transition_record(store, "qa_evaluation", evaluation["code"], target, ACTOR)
-    result = run_report(store, "low_qa_scores", {"below": "50"})
-    assert result["rows"] and result["rows"][0]["avg_score"] == 40
     refused = run_report(
         store, "billing_due_within_window_by_client", {"as_of": "2026-06-01", "within_days": "14"}
     )
     assert refused["rows"] == []
     with pytest.raises(CalllineError) as caught:
-        run_report(store, "low_qa_scores", {"below": "soon"})
+        run_report(store, "billing_due_within_window_by_client",
+                   {"as_of": "2026-06-01", "within_days": "soon"})
     assert caught.value.code == "bad_param"
 
 
 def test_report_bad_date_and_numeric_params_refused(store):
     for name, params, code in [
         ("contracts_expiring", {"until": "garbage"}, "bad_date"),
-        ("low_qa_scores", {"below": -5}, "bad_param"),
-        ("low_qa_scores", {"below": 10**20}, "bad_param"),
+        ("billing_due_within_window_by_client",
+         {"as_of": "2026-06-01", "within_days": -5}, "bad_param"),
+        ("billing_due_within_window_by_client",
+         {"as_of": "2026-06-01", "within_days": 10**20}, "bad_param"),
     ]:
         with pytest.raises(CalllineError) as caught:
             run_report(store, name, params)

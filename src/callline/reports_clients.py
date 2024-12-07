@@ -3,18 +3,6 @@
 from callline.reports_engine import report
 
 report(
-    "contract_value",
-    "clients",
-    "Active contract value by client",
-    (
-        "SELECT c.name AS client, COUNT(*) AS contracts, SUM(k.monthly_fee) AS "
-        "monthly_fee_cents, SUM(k.seat_commitment) AS seats FROM contract k JOIN "
-        "client c ON c.id = k.client WHERE k.status IN ('active','expiring') GROUP "
-        "BY c.name ORDER BY monthly_fee_cents DESC "
-    ),
-)
-
-report(
     "invoices_outstanding",
     "clients",
     "Outstanding invoices by status",
@@ -36,17 +24,6 @@ report(
         "c.id = k.client WHERE i.status = 'overdue' ORDER BY i.due_on "
     ),
     alert=("total_cents", 0),
-)
-
-report(
-    "rate_card_uplift",
-    "clients",
-    "After-hours uplift by contract",
-    (
-        "SELECT k.name AS contract, r.per_minute AS per_minute_cents, "
-        "r.after_hours_uplift FROM rate_card r JOIN contract k ON k.id = r.contract "
-        "WHERE r.status = 'active' ORDER BY r.after_hours_uplift DESC "
-    ),
 )
 
 report(

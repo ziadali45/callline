@@ -13,17 +13,6 @@ report(
 )
 
 report(
-    "payroll_totals",
-    "finance",
-    "Payroll runs by status",
-    (
-        "SELECT status, COUNT(*) AS runs, SUM(gross_total) AS gross_cents, "
-        "SUM(headcount) AS headcount FROM payroll_run GROUP BY status ORDER BY "
-        "status "
-    ),
-)
-
-report(
     "bonuses_by_agent",
     "finance",
     "Bonuses by agent",
