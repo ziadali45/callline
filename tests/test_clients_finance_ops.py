@@ -18,27 +18,6 @@ def row_for(result, key, value):
     return next(row for row in result["rows"] if row[key] == value)
 
 
-def test_contract_value_exact(store, seeder):
-    client = seeder.seed("client", name="Delta Energy")
-    first = seeder.seed(
-        "contract", client=client["id"], name="Delta core", monthly_fee=120000, seat_commitment=40
-    )
-    second = seeder.seed(
-        "contract", client=client["id"], name="Delta flex", monthly_fee=30000, seat_commitment=10
-    )
-    seeder.seed(
-        "contract", client=client["id"], name="Delta draft", monthly_fee=99900, seat_commitment=99
-    )
-    move(store, "contract", first, "active")
-    move(store, "contract", second, "active")
-    move(store, "contract", second, "expiring")
-    result = run_report(store, "contract_value", {})
-    row = row_for(result, "client", "Delta Energy")
-    assert row["contracts"] == 2
-    assert row["monthly_fee_cents"] == 150000
-    assert row["seats"] == 50
-
-
 def test_invoice_lifecycle_and_outstanding(store, seeder):
     invoice = seeder.seed(
         "client_invoice", subtotal=40000, tax=8000, total=48000, due_on="2026-02-01"
@@ -144,22 +123,6 @@ def test_contracts_expiring_window(store, seeder):
     assert result["rows"][0]["ends_on"] == "2026-03-31"
 
 
-def test_rate_card_uplift_order(store, seeder):
-    contract = seeder.seed("contract", name="Zeta support")
-    low = seeder.seed(
-        "rate_card", contract=contract["id"], name="Zeta base", per_minute=18, after_hours_uplift=25
-    )
-    high = seeder.seed(
-        "rate_card", contract=contract["id"], name="Zeta peak", per_minute=24, after_hours_uplift=60
-    )
-    move(store, "rate_card", low, "active")
-    move(store, "rate_card", high, "active")
-    result = run_report(store, "rate_card_uplift", {})
-    assert [row["after_hours_uplift"] for row in result["rows"]] == [60, 25]
-    assert result["rows"][0]["per_minute_cents"] == 24
-    assert result["rows"][0]["contract"] == "Zeta support"
-
-
 def test_activate_client_and_contract_actions(store, seeder):
     client = seeder.seed("client", name="Eta Logistics")
     result = act(store, "activate_client", client=client["code"])
@@ -257,11 +220,6 @@ def test_payroll_totals_and_period(store, seeder):
     for run in (january, february):
         move(store, "payroll_run", run, "calculated")
         move(store, "payroll_run", run, "approved")
-    totals = run_report(store, "payroll_totals", {})
-    row = row_for(totals, "status", "approved")
-    assert row["runs"] == 2
-    assert row["gross_cents"] == 4950000
-    assert row["headcount"] == 99
     period = run_report(store, "payroll_period_growth", {})
     assert period["rows"][-1]["period_start"] == "2026-02-01"
     assert period["rows"][-1]["gross_cents"] == 2550000

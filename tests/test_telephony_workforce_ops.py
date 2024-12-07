@@ -75,7 +75,7 @@ TW = sorted(n for n, s in REPORTS.items() if s.group in ("telephony", "workforce
 @pytest.mark.parametrize("name", TW)
 def test_reports_empty(store, name):
     # Base plus desk reports in both groups; exact count guards the catalogue.
-    assert len(TW) == 63
+    assert len(TW) == 59
     params = {
         p: "2026-06-01" if p in ("as_of", "on_date", "from_date") else 14
         for p in REPORTS[name].params
@@ -172,10 +172,6 @@ def test_ivr_flows_live_and_nodes(store, seeder):
             "ivr_flow", name=name, queue=queue["id"], version=version, entry_number=entry
         )
         walk(store, "ivr_flow", flows[name], *targets)
-    assert rows(run_report(store, "ivr_flows_live", {})) == [
-        ("Billing main", 3, "Billing", "0800111"),
-        ("Sales main", 1, "Sales", "0800222"),
-    ]
     main = flows["Billing main"]
     for name, kind in [
         ("root", "menu"),
@@ -261,14 +257,6 @@ def test_forecast_reports(store, seeder):
     snapshot(seeder, billing, 100, 90, 10, wait=9)
     snapshot(seeder, billing, 140, 126, 14, wait=11)
     snapshot(seeder, sales, 40, 40, 0, wait=5)
-    # Two forecasts x two snapshots fan out: expected 200x2, offered 240x2.
-    assert rows(run_report(store, "forecast_variance", {})) == [
-        ("Fc Billing", 400, 480),
-        ("Fc Sales", 50, 40),
-    ]
-    levels = run_report(store, "service_levels", {})
-    assert rows(levels) == [("Fc Billing", 240, 216, 24, 10.0), ("Fc Sales", 40, 40, 0, 5.0)]
-    assert levels["alerts"] == 1
 
 
 def test_staffing_gaps(store, seeder):
@@ -338,9 +326,6 @@ def test_aux_headroom_and_breaks_flagged(store, seeder):
         ("Lunch", "meal", 1, 60, 3, 60, 2000, 3333, 0),
         ("Training", "work", 0, 120, 0, 0, None, None, 0),
     ]
-    flagged = run_report(store, "breaks_flagged", {})
-    assert rows(flagged) == [("Repeat", 2, 45), ("Single", 1, 41)]
-    assert flagged["alerts"] == 2
 
 
 # --- Actions ---
@@ -675,12 +660,9 @@ def test_report_figures_feed_analytics(store, seeder):
     queue = seeder.seed("queue", name="Analytics Q")
     published(store, seeder, queue, 240, 300, date="2026-08-03")
     snapshot(seeder, queue, 300, 261, 39, wait=15)
-    row = run_report(store, "service_levels", {})["rows"][0]
-    assert analytics.service_level(row["answered"], row["offered"]) == 87
-    assert analytics.abandon_rate(row["abandoned"], row["offered"]) == 13
-    variance = run_report(store, "forecast_variance", {})["rows"][0]
-    assert (variance["expected"], variance["offered"]) == (240, 300)
-    assert analytics.forecast_accuracy(variance["expected"], variance["offered"]) == 75
+    assert analytics.service_level(261, 300) == 87
+    assert analytics.abandon_rate(39, 300) == 13
+    assert analytics.forecast_accuracy(240, 300) == 75
     assert analytics.traffic_erlangs(120, 300) == 20.0
     assert analytics.agents_for_service_level(120, 300, 80, 20) == 25
     assert analytics.service_level_erlang(120, 300, 25, 20) == 85

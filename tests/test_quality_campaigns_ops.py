@@ -127,13 +127,6 @@ def test_qa_reports_exact(store, seeder):
         {"code": early["code"], "agent": "Ben", "score": 57, "evaluated_at": "2026-02-11 09:00"},
         {"code": late["code"], "agent": "Ada", "score": 41, "evaluated_at": "2026-02-12 09:00"},
     ]
-    for below, expected in [
-        (70, [("Ben", 35.5, 2), ("Cid", 40.0, 1)]),
-        (40, [("Ben", 35.5, 2)]),
-        (35, []),
-    ]:
-        found = rows(store, "low_qa_scores", below=below)["rows"]
-        assert [(r["agent"], r["avg_score"], r["evaluations"]) for r in found] == expected
 
 
 def test_coaching_training_review_criteria_reports_exact(store, seeder):

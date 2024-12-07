@@ -27,19 +27,6 @@ report(
 )
 
 report(
-    "service_levels",
-    "workforce",
-    "Service snapshots by queue",
-    (
-        "SELECT q.name AS queue, SUM(s.offered) AS offered, SUM(s.answered) AS "
-        "answered, SUM(s.abandoned) AS abandoned, AVG(s.avg_wait_seconds) AS "
-        "avg_wait FROM service_snapshot s JOIN queue q ON q.id = s.queue GROUP BY "
-        "q.name ORDER BY offered DESC "
-    ),
-    alert=("abandoned", 0),
-)
-
-report(
     "forecast_accuracy_inputs",
     "workforce",
     "Forecast against snapshot offered",
@@ -50,26 +37,3 @@ report(
     ),
 )
 
-report(
-    "breaks_flagged",
-    "workforce",
-    "Flagged breaks by agent",
-    (
-        "SELECT a.name AS agent, COUNT(*) AS flagged, SUM(b.minutes) AS minutes "
-        "FROM break_entry b JOIN agent a ON a.id = b.agent WHERE b.status = "
-        "'flagged' GROUP BY a.name ORDER BY flagged DESC "
-    ),
-    alert=("flagged", 0),
-)
-
-report(
-    "forecast_variance",
-    "workforce",
-    "Forecast contacts against snapshots",
-    (
-        "SELECT q.name AS queue, SUM(f.expected_contacts) AS expected, "
-        "SUM(s.offered) AS offered FROM forecast f JOIN queue q ON q.id = f.queue "
-        "LEFT JOIN service_snapshot s ON s.queue = q.id WHERE f.status = "
-        "'published' GROUP BY q.name ORDER BY expected DESC "
-    ),
-)

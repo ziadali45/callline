@@ -3,16 +3,6 @@
 from callline.reports_engine import report
 
 report(
-    "ivr_flows_live",
-    "telephony",
-    "Live IVR flows",
-    (
-        "SELECT f.name, f.version, q.name AS queue, f.entry_number FROM ivr_flow f "
-        "JOIN queue q ON q.id = f.queue WHERE f.status = 'live' ORDER BY f.name "
-    ),
-)
-
-report(
     "recordings_past_retention",
     "telephony",
     "Recordings past retention",

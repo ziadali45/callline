@@ -49,18 +49,6 @@ report(
 )
 
 report(
-    "low_qa_scores",
-    "quality",
-    "Low QA scores needing coaching",
-    (
-        "SELECT a.name AS agent, AVG(e.score) AS avg_score, COUNT(*) AS evaluations "
-        "FROM qa_evaluation e JOIN agent a ON a.id = e.agent WHERE e.status IN "
-        "('calibrated','final') GROUP BY a.name HAVING avg_score < :below ORDER BY "
-        "avg_score "
-    ),
-)
-
-report(
     "qa_pass_rate_by_agent",
     "quality",
     "QA evaluations at or above pass mark",
