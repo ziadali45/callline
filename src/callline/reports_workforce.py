@@ -3,18 +3,6 @@
 from callline.reports_engine import report
 
 report(
-    "forecast_by_queue",
-    "workforce",
-    "Forecast contacts by queue",
-    (
-        "SELECT q.name AS queue, SUM(f.expected_contacts) AS contacts, "
-        "AVG(f.expected_aht_seconds) AS avg_aht FROM forecast f JOIN queue q ON "
-        "q.id = f.queue WHERE f.status = 'published' GROUP BY q.name ORDER BY "
-        "contacts DESC "
-    ),
-)
-
-report(
     "staffing_gaps",
     "workforce",
     "Staffing gaps by queue",

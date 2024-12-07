@@ -3,27 +3,6 @@
 from callline.reports_engine import report
 
 report(
-    "budgets_by_status",
-    "finance",
-    "Budgets by status",
-    (
-        "SELECT status, COUNT(*) AS budgets, SUM(amount) AS amount_cents FROM "
-        "budget GROUP BY status ORDER BY status "
-    ),
-)
-
-report(
-    "bonuses_by_agent",
-    "finance",
-    "Bonuses by agent",
-    (
-        "SELECT a.name AS agent, COUNT(*) AS awards, SUM(b.amount) AS amount_cents "
-        "FROM bonus_award b JOIN agent a ON a.id = b.agent WHERE b.status IN "
-        "('approved','paid') GROUP BY a.name ORDER BY amount_cents DESC "
-    ),
-)
-
-report(
     "expense_claims_pending",
     "finance",
     "Pending expense claims",

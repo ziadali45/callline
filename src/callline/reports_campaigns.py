@@ -3,16 +3,6 @@
 from callline.reports_engine import report
 
 report(
-    "campaigns_by_status",
-    "campaigns",
-    "Campaigns by status",
-    (
-        "SELECT status, COUNT(*) AS campaigns, SUM(budget) AS budget_cents FROM "
-        "campaign GROUP BY status ORDER BY status "
-    ),
-)
-
-report(
     "lead_funnel",
     "campaigns",
     "Lead funnel by status",
@@ -30,16 +20,6 @@ report(
 )
 
 report(
-    "scripts_live",
-    "campaigns",
-    "Live scripts by queue",
-    (
-        "SELECT q.name AS queue, s.name AS script, s.version FROM script s LEFT "
-        "JOIN queue q ON q.id = s.queue WHERE s.status = 'active' ORDER BY s.name "
-    ),
-)
-
-report(
     "knowledge_review_due",
     "campaigns",
     "Knowledge articles due for review",
@@ -48,17 +28,5 @@ report(
         "IN ('published','review_due') AND review_due_on <= :until ORDER BY "
         "review_due_on "
     ),
-)
-
-report(
-    "do_not_call_leads",
-    "campaigns",
-    "Do-not-call leads by list",
-    (
-        "SELECT cl.name AS list, COUNT(*) AS leads FROM lead l JOIN campaign_list "
-        "cl ON cl.id = l.list WHERE l.status = 'do_not_call' GROUP BY cl.name ORDER "
-        "BY leads DESC "
-    ),
-    alert=("leads", 0),
 )
 

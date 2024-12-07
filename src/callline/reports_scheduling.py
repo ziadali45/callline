@@ -3,23 +3,6 @@
 from callline.reports_engine import report
 
 report(
-    "shifts_by_status",
-    "scheduling",
-    "Shifts by status",
-    ("SELECT status, COUNT(*) AS shifts FROM shift GROUP BY status ORDER BY status "),
-)
-
-report(
-    "leave_by_kind",
-    "scheduling",
-    "Approved leave days by kind",
-    (
-        "SELECT kind, COUNT(*) AS requests, SUM(days) AS days FROM leave_request "
-        "WHERE status IN ('approved','taken') GROUP BY kind ORDER BY days DESC "
-    ),
-)
-
-report(
     "holidays_upcoming",
     "scheduling",
     "Holidays from a date",

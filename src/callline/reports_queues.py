@@ -3,16 +3,6 @@
 from callline.reports_engine import report
 
 report(
-    "queues_by_channel",
-    "queues",
-    "Queues by channel",
-    (
-        "SELECT channel, COUNT(*) AS queues FROM queue WHERE status = 'active' "
-        "GROUP BY channel ORDER BY channel "
-    ),
-)
-
-report(
     "sla_targets",
     "queues",
     "SLA targets by queue",
@@ -20,16 +10,6 @@ report(
         "SELECT q.name AS queue, s.answer_within_seconds, s.answer_pct, "
         "s.resolution_hours FROM sla_policy s JOIN queue q ON q.id = s.queue WHERE "
         "s.status = 'active' ORDER BY s.answer_pct DESC "
-    ),
-)
-
-report(
-    "disposition_mix",
-    "queues",
-    "Call disposition mix",
-    (
-        "SELECT d.name AS disposition, COUNT(c.id) AS calls FROM disposition d LEFT "
-        "JOIN call c ON c.disposition = d.id GROUP BY d.name ORDER BY calls DESC "
     ),
 )
 

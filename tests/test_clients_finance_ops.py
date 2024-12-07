@@ -175,10 +175,6 @@ def test_budgets_by_status_and_window(store, seeder):
     )
     act(store, "approve_budget", budget=ops["code"])
     act(store, "approve_budget", budget=training["code"])
-    by_status = run_report(store, "budgets_by_status", {})
-    row = row_for(by_status, "status", "approved")
-    assert row["budgets"] == 2
-    assert row["amount_cents"] == 1050000
     window = run_report(store, "budget_window", {"on_date": "2026-09-01"})
     assert [item["name"] for item in window["rows"]] == ["Ops 2026"]
     owners = run_report(store, "budget_owner_concentration", {})
@@ -263,10 +259,6 @@ def test_bonuses_and_referral_exposure(store, seeder):
     for award in (first, second):
         move(store, "bonus_award", award, "approved")
         move(store, "bonus_award", award, "paid")
-    bonuses = run_report(store, "bonuses_by_agent", {})
-    row = row_for(bonuses, "agent", "Omar Quality")
-    assert row["awards"] == 2
-    assert row["amount_cents"] == 50000
     hired = seeder.seed("referral", referrer=agent["id"], candidate_name="Lena Park", bonus=40000)
     move(store, "referral", hired, "screening")
     move(store, "referral", hired, "hired")

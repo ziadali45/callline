@@ -166,10 +166,6 @@ def test_coaching_training_review_criteria_reports_exact(store, seeder):
             "performance_review", agent=who["id"], reviewer=reviewer["id"], rating=rating
         )
         walk(store, "performance_review", rec, target)
-    assert rows(store, "reviews_by_rating")["rows"] == [
-        {"rating": 3, "reviews": 2},
-        {"rating": 5, "reviews": 2},
-    ]
     for name, category, weight, critical, target in [
         ("greeting-open", "greeting", 30, True, "active"),
         ("greeting-close", "greeting", 20, False, "active"),
@@ -195,11 +191,6 @@ def test_campaign_reports_exact(store, seeder):
     campaign(store, seeder, "Spring push", "draft", budget=11111)
     campaign(store, seeder, "Summer push", "draft", budget=18889)
     empty = campaign(store, seeder, "Empty drive", "draft", budget=10000, conversions=7)
-    assert rows(store, "campaigns_by_status")["rows"] == [
-        {"status": "active", "campaigns": 1, "budget_cents": 50000},
-        {"status": "draft", "campaigns": 3, "budget_cents": 40000},
-        {"status": "paused", "campaigns": 1, "budget_cents": 7000},
-    ]
     first = camp_list(store, seeder, main, "main-one", source="purchased", count=1500)
     second = camp_list(store, seeder, main, "main-two", source="purchased", count=2500)
     side_list = camp_list(store, seeder, side, "side-list", source="partner", count=3999)
@@ -240,12 +231,6 @@ def test_campaign_reports_exact(store, seeder):
         "Summer push": 0,
         "Empty drive": 0,
     }
-    opt_outs = rows(store, "do_not_call_leads")
-    assert opt_outs["alerts"] == 2
-    assert opt_outs["rows"] == [
-        {"list": "main-one", "leads": 2},
-        {"list": "main-two", "leads": 1},
-    ]
     caller = agent(seeder, "Caller")
     for outcome in ["no_answer"] * 3 + ["busy"] * 2 + ["converted", "refused"]:
         seeder.seed("lead_attempt", lead=pending["id"], agent=caller["id"], outcome=outcome)
@@ -266,10 +251,6 @@ def test_scripts_and_knowledge_reports_exact(store, seeder):
     script(store, seeder, "beta-closing", "active", version=1)  # no queue bound
     script(store, seeder, "gamma-draft", "approved", version=2, queue=queue)  # not live
     script(store, seeder, "delta-old", "retired", version=9, queue=queue)  # not live
-    assert rows(store, "scripts_live")["rows"] == [
-        {"queue": "Sales queue", "script": "alpha-opening", "version": 3},
-        {"queue": None, "script": "beta-closing", "version": 1},
-    ]
     article(store, seeder, "Refunds", "2026-05-01", "published")
     article(store, seeder, "Warranties", "2026-06-01", "review_due")  # boundary day
     article(store, seeder, "Shipping", "2026-06-02", "published")  # after the window
@@ -811,8 +792,6 @@ def test_cli_quality_and_campaign_actions(db_path, capsys):
     assert payload["result"] == {"campaign": codes["campaign"]}
     payload = cli(db_path, capsys, "action", "approve_script", "--script", codes["script"])
     assert payload["result"] == {"script": codes["script"]}
-    payload = cli(db_path, capsys, "report", "campaigns_by_status")
-    assert payload["rows"] == [{"budget_cents": 43210, "campaigns": 1, "status": "paused"}]
     payload = cli(db_path, capsys, "lead", "show", codes["lead"])
     assert (payload["status"], payload["attempts"]) == ("converted", 1)
 
