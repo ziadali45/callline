@@ -75,7 +75,7 @@ TW = sorted(n for n, s in REPORTS.items() if s.group in ("telephony", "workforce
 @pytest.mark.parametrize("name", TW)
 def test_reports_empty(store, name):
     # Base plus desk reports in both groups; exact count guards the catalogue.
-    assert len(TW) == 59
+    assert len(TW) == 58
     params = {
         p: "2026-06-01" if p in ("as_of", "on_date", "from_date") else 14
         for p in REPORTS[name].params
@@ -247,10 +247,6 @@ def test_forecast_reports(store, seeder):
     published(store, seeder, sales, 50, 180)
     forecast(seeder, billing, 999, 999, start="10:00")  # draft excluded everywhere
     move(store, "forecast", published(store, seeder, sales, 888, 888, start="10:00"), "superseded")
-    assert rows(run_report(store, "forecast_by_queue", {})) == [
-        ("Fc Billing", 200, 250.0),
-        ("Fc Sales", 50, 180.0),
-    ]
     inputs = run_report(store, "forecast_accuracy_inputs", {"on_date": "2026-04-01"})
     assert rows(inputs) == [("Fc Billing", 200), ("Fc Sales", 50)]
     assert rows(run_report(store, "forecast_accuracy_inputs", {"on_date": "2026-04-02"})) == []

@@ -27,16 +27,6 @@ report(
 )
 
 report(
-    "reviews_by_rating",
-    "quality",
-    "Performance reviews by rating",
-    (
-        "SELECT rating, COUNT(*) AS reviews FROM performance_review WHERE status != "
-        "'draft' GROUP BY rating ORDER BY rating "
-    ),
-)
-
-report(
     "qa_disputes",
     "quality",
     "Disputed QA evaluations",

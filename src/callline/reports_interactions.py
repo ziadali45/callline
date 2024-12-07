@@ -25,18 +25,6 @@ report(
 )
 
 report(
-    "tickets_by_agent",
-    "interactions",
-    "Open tickets by agent",
-    (
-        "SELECT a.name AS agent, COUNT(*) AS tickets FROM ticket t JOIN agent a ON "
-        "a.id = t.agent WHERE t.status NOT IN ('resolved','closed') GROUP BY a.name "
-        "ORDER BY tickets DESC "
-    ),
-    alert=("tickets", 20),
-)
-
-report(
     "callbacks_due",
     "interactions",
     "Callbacks due by a time",

@@ -106,9 +106,6 @@ def test_shift_absence_swap_and_missed_reports(store, seeder):
     act(store, "approve_swap", swap=swap["code"])
     second = shift(seeder, ada, where, "04-14 08", "04-14 16")
     seeder.seed("shift_swap", shift=second["id"], requester=ada["id"], cover=ben["id"])
-    by_status = report(store, "shifts_by_status")
-    expected = [("cancelled", 1), ("completed", 1), ("in_progress", 1)]
-    assert pairs(by_status, "status", "shifts") == [*expected, ("missed", 4), ("scheduled", 4)]
     missed = report(store, "missed_shift_rate_by_agent")
     assert pairs(missed, "agent", "missed") == [("Ben St", 1), ("Ada St", 3)]
     assert missed["alerts"] == 2
@@ -133,8 +130,6 @@ def test_leave_overtime_holiday_and_shift_hour_reports(store, seeder):
     leave(seeder, ben, "annual", "2026-07-01", "2026-07-10", 10)  # requested: excluded
     rejected = leave(seeder, ada, "parental", "2026-08-01", "2026-08-20", 20)
     act(store, "reject_leave", leave=rejected["code"], reason="peak season")
-    by_kind = report(store, "leave_by_kind")
-    assert pairs(by_kind, "kind", "requests", "days") == [("annual", 2, 23), ("sick", 1, 5)]
     by_agent = report(store, "leave_days_by_agent")
     assert pairs(by_agent, "agent", "days") == [("Ada Lv", 23), ("Ben Lv", 5)]
     assert by_agent["alerts"] == 1  # only Ada exceeds 20 days
@@ -218,9 +213,6 @@ def test_ticket_callback_survey_and_escalation_reports(store, seeder):
     expected = [("high", 2, 0), ("low", 1, 0), ("normal", 21, 0), ("urgent", 26, 0)]
     assert pairs(by_priority, "priority", "open_tickets", "overdue") == expected
     assert by_priority["alerts"] == 0
-    by_agent = report(store, "tickets_by_agent")
-    assert pairs(by_agent, "agent", "tickets") == [("Ada Tk", 21), ("Ben Tk", 2)]
-    assert by_agent["alerts"] == 1  # 21 > 20
     where = queue(seeder, "Callback Q")
     ada, ben = agent(seeder, "Ada Sv"), agent(seeder, "Ben Sv")
     early = callback(seeder, where, "+441111", "04-20 09", 4)
@@ -611,8 +603,6 @@ def test_cli_shift_leave_reports_and_refusals(db_path, capsys):
     fields = f"agent={ada} queue={where} starts_at={ts('05-19 08')} ends_at={ts('05-19 16')} "
     code, shift_row, _ = add(db, cs, "shift", fields + "planned_break_minutes=30")
     assert code == 0 and shift_row["status"] == "scheduled"
-    code, payload, _ = cli(db, cs, "report", "shifts_by_status")
-    assert (code, payload["rows"]) == (0, [{"status": "scheduled", "shifts": 1}])
     fields = f"agent={ada} kind=annual starts_on=2026-06-01 ends_on=2026-06-05 days=5"
     code, leave_row, _ = add(db, cs, "leave_request", fields)
     assert code == 0

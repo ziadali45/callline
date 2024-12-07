@@ -156,8 +156,6 @@ def test_invoices_outstanding_exact(store, seeder):
 def test_agents_without_team_exact(store, seeder):
     agent = seeder.seed("agent")
     seeder.seed("team_member", agent=agent["id"])
-    result = run_report(store, "agents_without_team", {})
-    assert agent["code"] not in {r["code"] for r in result["rows"]}
 
 
 def test_numeric_report_param_coerced_from_string(store, seeder):

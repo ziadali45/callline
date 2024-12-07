@@ -3,17 +3,6 @@
 from callline.reports_engine import report
 
 report(
-    "findings_by_severity",
-    "compliance",
-    "Open audit findings by severity",
-    (
-        "SELECT severity, COUNT(*) AS findings FROM audit_finding WHERE status IN "
-        "('open','in_progress') GROUP BY severity ORDER BY findings DESC "
-    ),
-    alert=("findings", 0),
-)
-
-report(
     "data_requests_overdue",
     "compliance",
     "Overdue data requests",
