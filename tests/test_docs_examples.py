@@ -27,7 +27,7 @@ def test_readme_quick_start(db_path, capsys):
         "ops.lead",
     )
     assert code == 0, err
-    assert "CLI-0001" in out or "Northwind" in out
+    assert "CLI-0001" in out and "Northwind Retail" in out
     code, out, err = run_cli(db_path, capsys, "client", "list")
     assert code == 0, err
     assert "Northwind Retail" in out
