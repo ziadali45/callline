@@ -26,6 +26,7 @@ from callline import (
     actions_queues_insight,
     actions_roster_desk,
     actions_scheduling_desk,
+    actions_scheduling_insight,
     actions_service_desk,
     actions_telephony_desk,
     actions_telephony_insight,
@@ -56,6 +57,7 @@ _MODULES = (
     actions_clients_desk,
     actions_clients_insight,
     actions_scheduling_desk,
+    actions_scheduling_insight,
     actions_compliance_insight,
     actions_facilities_insight,
     actions_telephony_insight,
@@ -67,6 +69,7 @@ _MODULES = (
     actions_quality_insight,
     actions_interactions_insight,
     actions_clients_insight,
+    actions_scheduling_insight,
 )
 
 __all__ = ["ACTIONS", "ActionSpec", "action_or_fail", "run_action"]
