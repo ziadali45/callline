@@ -13,18 +13,6 @@ report(
 )
 
 report(
-    "abandon_rate",
-    "interactions",
-    "Abandon rate by queue",
-    (
-        "SELECT q.name AS queue, COUNT(*) AS offered, SUM(CASE WHEN c.status = "
-        "'abandoned' THEN 1 ELSE 0 END) AS abandoned FROM call c JOIN queue q ON "
-        "q.id = c.queue GROUP BY q.name ORDER BY abandoned DESC "
-    ),
-    alert=("abandoned", 0),
-)
-
-report(
     "callbacks_due",
     "interactions",
     "Callbacks due by a time",

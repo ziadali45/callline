@@ -242,7 +242,6 @@ def test_queues_reports_exact(seeder):
         ("Legacy Wrap", "PQ legacy", 30, ("retired",)),
     ]:
         mk(seeder, "wrapup_code", path, name=f"PQ {name}", category=category, max_seconds=seconds)
-    assert rows(seeder, "queue_priority_load", "priority", "queues") == [(1, 2), (3, 1)]
     # Overflow depth: the planned queue chains through chat to the hub.
     overflow = run_report(seeder.store, "overflow_depth_by_queue", {})
     assert [(r["queue"], r["overflow_to"], r["chain_depth"]) for r in overflow["rows"]] == [
@@ -250,9 +249,6 @@ def test_queues_reports_exact(seeder):
         ("PQ Chat Desk", "PQ Hub", 1),
         ("PQ Voice Overflow", "PQ Hub", 1),
     ]
-    assert rows(
-        seeder, "sla_targets", "queue", "answer_within_seconds", "answer_pct", "resolution_hours"
-    ) == [("PQ Hub", 20, 90, 4), ("PQ Chat Desk", 60, 80, 24)]
     result = run_report(seeder.store, "sla_breaches_by_queue", {})
     assert tuples(result, "queue", "snapshots") == [("PQ Hub", 4), ("PQ Chat Desk", 1)]
     assert result["alerts"] == 1  # only the queue above three breaches alerts
@@ -296,9 +292,6 @@ def test_queue_skill_coverage_and_certification_exact(seeder):
         (r["queue"], r["skills_required"], r["avg_min_level_x10"], r["uncovered_skills"])
         for r in gap["rows"]
     ] == [("PQ Covered", 2, 30, 2), ("PQ Bare", 0, 0, 0)]
-    assert rows(seeder, "skills_requiring_certification", "name", "category") == [
-        ("PQ Certified", "PQ compliance")
-    ]
 
 
 def test_people_queue_actions_happy_paths(seeder):

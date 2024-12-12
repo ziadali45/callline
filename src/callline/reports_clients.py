@@ -15,18 +15,6 @@ report(
 )
 
 report(
-    "overdue_invoices",
-    "clients",
-    "Overdue invoices",
-    (
-        "SELECT i.code, c.name AS client, i.total AS total_cents, i.due_on FROM "
-        "client_invoice i JOIN contract k ON k.id = i.contract JOIN client c ON "
-        "c.id = k.client WHERE i.status = 'overdue' ORDER BY i.due_on "
-    ),
-    alert=("total_cents", 0),
-)
-
-report(
     "contracts_expiring",
     "clients",
     "Contracts ending within a window",

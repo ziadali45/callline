@@ -3,13 +3,6 @@
 from callline.reports_engine import report
 
 report(
-    "lead_funnel",
-    "campaigns",
-    "Lead funnel by status",
-    ("SELECT status, COUNT(*) AS leads FROM lead GROUP BY status ORDER BY leads DESC "),
-)
-
-report(
     "lead_attempt_outcomes",
     "campaigns",
     "Lead attempt outcomes",

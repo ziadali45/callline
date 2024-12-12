@@ -50,12 +50,3 @@ report(
     ),
 )
 
-report(
-    "coaching_outcomes",
-    "quality",
-    "Completed coaching by outcome",
-    (
-        "SELECT outcome, COUNT(*) AS sessions FROM coaching_session WHERE status = "
-        "'completed' GROUP BY outcome ORDER BY sessions DESC "
-    ),
-)
