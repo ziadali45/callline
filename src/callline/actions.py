@@ -5,6 +5,7 @@ from __future__ import annotations
 from callline import (
     actions_billing_desk,
     actions_campaign_desk,
+    actions_campaigns_depth,
     actions_campaigns_insight,
     actions_clients_desk,
     actions_clients_insight,
@@ -21,10 +22,12 @@ from callline import (
     actions_interactions_insight,
     actions_ops,
     actions_people,
+    actions_people_depth,
     actions_people_desk,
     actions_people_insight,
     actions_quality_desk,
     actions_quality_insight,
+    actions_queues_depth,
     actions_queues_desk,
     actions_queues_insight,
     actions_roster_desk,
@@ -34,6 +37,7 @@ from callline import (
     actions_telephony_depth,
     actions_telephony_desk,
     actions_telephony_insight,
+    actions_workforce_depth,
     actions_workforce_desk,
     actions_workforce_insight,
 )
@@ -78,6 +82,10 @@ _MODULES = (
     actions_facilities_depth,
     actions_telephony_depth,
     actions_finance_depth,
+    actions_people_depth,
+    actions_queues_depth,
+    actions_workforce_depth,
+    actions_campaigns_depth,
 )
 
 __all__ = ["ACTIONS", "ActionSpec", "action_or_fail", "run_action"]
