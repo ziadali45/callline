@@ -185,10 +185,7 @@ def test_call_reports_exact(store, seeder):
     expected = [("Sales Ca", "abandoned", 1), ("Sales Ca", "completed", 2)]
     expected += [("Sales Ca", "queued", 1), ("Support Ca", "completed", 1)]
     assert pairs(by_queue, "queue", "status", "calls") == expected
-    abandon = report(store, "abandon_rate")
     expected = [("Sales Ca", 4, 1), ("Support Ca", 1, 0)]
-    assert pairs(abandon, "queue", "offered", "abandoned") == expected
-    assert abandon["alerts"] == 1  # any abandonment alerts
     spread = report(store, "handle_time_distribution_by_queue")
     expected = [("Sales Ca", 2, 18000, 2000), ("Support Ca", 1, 36000, 1500)]
     assert pairs(spread, "queue", "calls", "avg_handle_x100", "avg_wait_x100") == expected

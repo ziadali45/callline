@@ -3,37 +3,6 @@
 from callline.reports_engine import report
 
 report(
-    "sla_targets",
-    "queues",
-    "SLA targets by queue",
-    (
-        "SELECT q.name AS queue, s.answer_within_seconds, s.answer_pct, "
-        "s.resolution_hours FROM sla_policy s JOIN queue q ON q.id = s.queue WHERE "
-        "s.status = 'active' ORDER BY s.answer_pct DESC "
-    ),
-)
-
-report(
-    "skills_requiring_certification",
-    "queues",
-    "Skills requiring certification",
-    (
-        "SELECT name, category FROM skill WHERE certification_required = 1 AND "
-        "status = 'active' ORDER BY name "
-    ),
-)
-
-report(
-    "queue_priority_load",
-    "queues",
-    "Queues by priority",
-    (
-        "SELECT priority, COUNT(*) AS queues FROM queue WHERE status = 'active' "
-        "GROUP BY priority ORDER BY priority "
-    ),
-)
-
-report(
     "sla_breaches_by_queue",
     "queues",
     "Queues whose snapshots miss target",
