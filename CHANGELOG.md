@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+- Insight and depth reports and guarded actions across all twelve
+  groups; duplicate thin reports and unguarded duplicate actions
+  retired into guarded keepers.
+- Catalogue now declares 489 reports and 199 actions (1130 leaves).
+- Coverage floor enforced in CI; restore replaces beside the live
+  database before reopening the caller handle.
+
 ## 0.3.1
 
 - Restore queue seeds in exact report tests; coverage floor 92.
@@ -9,9 +18,8 @@
 - Desk depth for billing, estate, finance, queues, people,
   interactions, and clients: exact-figure reports and guarded
   actions with stable refusal codes.
-- Catalogue now declares 489 reports and 199 actions (1130 leaves); duplicate
-  handle-time, outcome-mix, resolution, priority, escalation, and survey
-  reports retired into their richer keepers.
+- Duplicate handle-time, outcome-mix, resolution, priority,
+  escalation, and survey reports retired into richer keepers.
 - Numeric report parameters coerced before binding; bad dates in
   actions refuse with a stable code instead of a traceback.
 
