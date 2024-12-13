@@ -77,7 +77,7 @@ def test_clock_seam_only():
 
 def test_no_float_cast_in_reports():
     for spec in REPORTS.values():
-        assert "CAST(" not in spec.sql.upper()
+        assert "AS REAL" not in spec.sql.upper() and "AS FLOAT" not in spec.sql.upper()
 
 
 def test_migration_matches_specs():

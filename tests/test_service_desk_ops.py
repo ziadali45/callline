@@ -335,9 +335,9 @@ def test_survey_promoter_bands_and_unactioned_reports(store, seeder):
         survey(store, seeder, cy, score, "2026-04-01T12:00:00+00:00", "actioned")
     balance = report(store, "survey_promoter_detractor_by_agent")
     assert tuples(balance) == [
-        ("Ada Sur", 5, 2, 1, 2, 0),
-        ("Ben Sur", 4, 1, 1, 2, -2500),
-        ("Cy Sur", 4, 1, 0, 3, -5000),
+        ("Ada Sur", 5, 2, 1, 2, 360, 0),
+        ("Ben Sur", 4, 1, 1, 2, 325, -2500),
+        ("Cy Sur", 4, 1, 0, 3, 200, -5000),
     ]
     assert balance["alerts"] == 1
     bands = report(store, "survey_score_bands")
@@ -375,13 +375,14 @@ def test_first_response_and_interaction_resolution_reports(store, seeder):
         ("Alpha Fr", 4, 3, 180, 6000, 90),
         ("Beta Fr", 3, 2, 701, 35050, 400),
     ]
-    resolution = report(store, "interaction_resolution_by_channel")
+    resolution = report(store, "channel_mix_overall")
     assert tuples(resolution) == [
-        ("sms", 1, 0, 1, 0, 10000),
-        ("email", 2, 1, 1, 1, 5000),
-        ("chat", 3, 1, 1, 2, 3333),
-        ("social", 1, 0, 0, 1, 0),
+        ("chat", 3, 4285, 3, 1, 1, 2, 3333, 0, 17333),
+        ("email", 2, 2857, 2, 1, 1, 1, 5000, 1, 6000),
+        ("sms", 1, 1428, 1, 0, 1, 0, 10000, 0, 30100),
+        ("social", 1, 1428, 1, 0, 0, 1, 0, 1, 0),
     ]
+    assert resolution["alerts"] == 2
 
 
 def test_agent_ticket_call_load_report(store, seeder):
@@ -468,11 +469,10 @@ def test_service_desk_reports_empty_quiet(store):
         "survey_score_bands",
         "first_response_bands_by_channel",
         "first_response_by_queue",
-        "interaction_resolution_by_channel",
         "agent_ticket_call_load",
         "disposition_callback_debt_by_queue",
     )
-    assert len(timed) + len(plain) == 20
+    assert len(timed) + len(plain) == 19
     assert_reports_empty_quiet(store, timed + plain, AS_OF)
 
 

@@ -14,9 +14,11 @@ from harness import (
     act,
     assert_desk_registered,
     assert_reports_empty_quiet,
+    exact,
     expect_rows,
     move_record,
     named_agent,
+    refusals,
     refuse_action,
     report_result,
     status_of,
@@ -412,12 +414,13 @@ def test_void_invoice_with_credit_guard(store, seeder):
     second = credit(seeder, store, made, 2400)
     draft = credit(seeder, store, made, 1200, status="draft")
     result = act(store, VOID, invoice=made["code"], reason="billed twice")
-    assert result == {
-        "invoice": made["code"],
-        "status": "void",
-        "voided_credit_notes": [first["code"], second["code"]],
-        "total_cents": 48000,
-    }
+    exact(
+        result,
+        invoice=made["code"],
+        status="void",
+        voided_credit_notes=[first["code"], second["code"]],
+        total_cents=48000,
+    )
     assert status_of(store, "client_invoice", made["code"]) == "void"
     assert status_of(store, "credit_note", first["code"]) == "void"
     assert status_of(store, "credit_note", draft["code"]) == "draft"
@@ -443,13 +446,14 @@ def test_apply_credit_partial_splits_note(store, seeder):
     note = credit(seeder, store, made, 10000, issued_on="2026-05-20")
     result = act(store, PARTIAL, credit_note=note["code"], amount=4000)
     remainder = records.get_record(store, "credit_note", result["remainder_note"])
-    assert result == {
-        "credit_note": note["code"],
-        "applied_cents": 4000,
-        "remainder_cents": 6000,
-        "remainder_note": remainder["code"],
-        "invoice": made["code"],
-    }
+    exact(
+        result,
+        credit_note=note["code"],
+        applied_cents=4000,
+        remainder_cents=6000,
+        remainder_note=remainder["code"],
+        invoice=made["code"],
+    )
     assert status_of(store, "credit_note", note["code"]) == "applied"
     assert records.get_record(store, "credit_note", note["code"])["amount"] == 4000
     assert remainder["status"] == "issued"
@@ -466,9 +470,13 @@ def test_apply_credit_partial_refusals_unchanged(store, seeder):
     made = invoice(seeder, store, on, 20000, 0, "2026-06-15")
     note = credit(seeder, store, made, 5000)
     draft = credit(seeder, store, made, 1000, status="draft")
-    refuse_action(store, "credit_partial_amount", PARTIAL, credit_note=note["code"], amount=0)
-    refuse_action(store, "credit_partial_amount", PARTIAL, credit_note=note["code"], amount=5001)
-    refuse_action(store, "credit_note_not_issued", PARTIAL, credit_note=draft["code"], amount=500)
+    refusals(
+        store,
+        PARTIAL,
+        ("credit_partial_amount", {"credit_note": note["code"], "amount": 0}),
+        ("credit_partial_amount", {"credit_note": note["code"], "amount": 5001}),
+        ("credit_note_not_issued", {"credit_note": draft["code"], "amount": 500}),
+    )
     assert status_of(store, "credit_note", note["code"]) == "issued"
     assert records.get_record(store, "credit_note", note["code"])["amount"] == 5000
     credit(seeder, store, made, 9000, status="applied")
@@ -485,12 +493,7 @@ def test_suspend_client_overdue(store, seeder):
     invoice(seeder, store, on, 36000, 6000, "2026-04-02", status="overdue")
     invoice(seeder, store, on, 72000, 12000, "2026-06-15")
     result = act(store, SUSPEND, client=owner["code"], as_of=AS_OF, threshold_days=30)
-    assert result == {
-        "client": owner["code"],
-        "status": "suspended",
-        "overdue_cents": 36000,
-        "oldest_days": 60,
-    }
+    exact(result, client=owner["code"], status="suspended", overdue_cents=36000, oldest_days=60)
     assert status_of(store, "client", owner["code"]) == "suspended"
 
 
@@ -525,13 +528,14 @@ def test_renew_contract_window(store, seeder):
         store, RENEW, contract=on["code"], as_of=AS_OF, new_ends_on="2027-07-15", monthly_fee=132000
     )
     successor = records.get_record(store, "contract", result["successor"])
-    assert result == {
-        "contract": on["code"],
-        "successor": successor["code"],
-        "starts_on": "2026-07-16",
-        "ends_on": "2027-07-15",
-        "monthly_fee_cents": 132000,
-    }
+    exact(
+        result,
+        contract=on["code"],
+        successor=successor["code"],
+        starts_on="2026-07-16",
+        ends_on="2027-07-15",
+        monthly_fee_cents=132000,
+    )
     assert status_of(store, "contract", on["code"]) == "expiring"
     assert successor["status"] == "draft"
     assert successor["name"] == "Delta core renewal"
@@ -565,32 +569,36 @@ def test_renew_contract_refusals_unchanged(store, seeder):
         monthly_fee=99000,
     )
     soon = contract(seeder, store, owner, "Delta soon", 90000, 10, 100, "2026-07-15")
-    refuse_action(
+    refusals(
         store,
-        "renewal_not_forward",
         RENEW,
-        contract=soon["code"],
-        as_of=AS_OF,
-        new_ends_on="2026-07-15",
-        monthly_fee=99000,
-    )
-    refuse_action(
-        store,
-        "renewal_fee",
-        RENEW,
-        contract=soon["code"],
-        as_of=AS_OF,
-        new_ends_on="2027-07-15",
-        monthly_fee=0,
-    )
-    refuse_action(
-        store,
-        "renewal_bad_date",
-        RENEW,
-        contract=soon["code"],
-        as_of="not-a-date",
-        new_ends_on="2027-07-15",
-        monthly_fee=99000,
+        (
+            "renewal_not_forward",
+            {
+                "contract": soon["code"],
+                "as_of": AS_OF,
+                "new_ends_on": "2026-07-15",
+                "monthly_fee": 99000,
+            },
+        ),
+        (
+            "renewal_fee",
+            {
+                "contract": soon["code"],
+                "as_of": AS_OF,
+                "new_ends_on": "2027-07-15",
+                "monthly_fee": 0,
+            },
+        ),
+        (
+            "renewal_bad_date",
+            {
+                "contract": soon["code"],
+                "as_of": "not-a-date",
+                "new_ends_on": "2027-07-15",
+                "monthly_fee": 99000,
+            },
+        ),
     )
     assert status_of(store, "contract", soon["code"]) == "active"
     count = store.conn.execute("SELECT COUNT(*) FROM contract").fetchone()[0]
@@ -611,12 +619,13 @@ def test_supersede_rate_card(store, seeder):
         effective_from="2026-07-01",
     )
     replacement = records.get_record(store, "rate_card", result["replacement"])
-    assert result == {
-        "rate_card": card["code"],
-        "replacement": replacement["code"],
-        "per_minute_cents": 24,
-        "effective_from": "2026-07-01",
-    }
+    exact(
+        result,
+        rate_card=card["code"],
+        replacement=replacement["code"],
+        per_minute_cents=24,
+        effective_from="2026-07-01",
+    )
     assert status_of(store, "rate_card", card["code"]) == "superseded"
     assert replacement["status"] == "active"
     assert replacement["per_ticket"] == 600
@@ -641,19 +650,17 @@ def test_supersede_rate_card_refusals_unchanged(store, seeder):
         **terms,
     )
     card = rate_card(seeder, store, on, "Delta base", 20, 500, 50, "2026-03-01")
-    refuse_action(
+    refusals(
         store,
-        "rate_card_not_forward",
         SUPERSEDE,
-        rate_card=card["code"],
-        **{**terms, "effective_from": "2026-03-01"},
-    )
-    refuse_action(
-        store,
-        "rate_card_window",
-        SUPERSEDE,
-        rate_card=card["code"],
-        **{**terms, "effective_from": "2027-02-01"},
+        (
+            "rate_card_not_forward",
+            {**terms, "rate_card": card["code"], "effective_from": "2026-03-01"},
+        ),
+        (
+            "rate_card_window",
+            {**terms, "rate_card": card["code"], "effective_from": "2027-02-01"},
+        ),
     )
     assert status_of(store, "rate_card", card["code"]) == "active"
     count = store.conn.execute("SELECT COUNT(*) FROM rate_card").fetchone()[0]

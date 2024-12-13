@@ -72,12 +72,13 @@ def cancel_shift_with_cover(ctx: ActionContext) -> dict[str, Any]:
     )
     cancelled = ctx.move("shift", shift["id"], "cancelled", reason=str(ctx.param("reason")))
     queue = ctx.record("queue", shift["queue"])
-    return {
-        "shift": cancelled["code"],
-        "replacement": replacement["code"],
-        "cover": cover["code"],
-        "queue": queue["code"],
-    }
+    return ctx.result_of(
+        cancelled,
+        "shift",
+        replacement=replacement["code"],
+        cover=cover["code"],
+        queue=queue["code"],
+    )
 
 
 @action(
@@ -119,14 +120,15 @@ def approve_leave_with_balance(ctx: ActionContext) -> dict[str, Any]:
         (leave["agent"], leave["starts_on"], leave["ends_on"]),
     )
     approved = ctx.move("leave_request", leave["id"], "approved")
-    return {
-        "leave": approved["code"],
-        "kind": leave["kind"],
-        "days": leave["days"],
-        "used_before": used,
-        "remaining_after": allowance - used - int(leave["days"]),
-        "scheduled_shifts": scheduled,
-    }
+    return ctx.result_of(
+        approved,
+        "leave",
+        kind=leave["kind"],
+        days=leave["days"],
+        used_before=used,
+        remaining_after=allowance - used - int(leave["days"]),
+        scheduled_shifts=scheduled,
+    )
 
 
 @action(
@@ -153,12 +155,9 @@ def complete_swap(ctx: ActionContext) -> dict[str, Any]:
     _require_cover_free(ctx, cover["id"], shift["starts_at"], shift["ends_at"])
     done, shift = ctx.finish_swap(swap)
     requester = ctx.record("agent", swap["requester"])
-    return {
-        "swap": done["code"],
-        "shift": shift["code"],
-        "requester": requester["code"],
-        "cover": cover["code"],
-    }
+    return ctx.result_of(
+        done, "swap", shift=shift["code"], requester=requester["code"], cover=cover["code"]
+    )
 
 
 @action(
@@ -234,10 +233,11 @@ def reject_overtime_over_cap(ctx: ActionContext) -> dict[str, Any]:
     rejected = ctx.move(
         "overtime_request", request["id"], "rejected", reason=str(ctx.param("reason"))
     )
-    return {
-        "request": rejected["code"],
-        "hours": request["hours"],
-        "approved_before": approved,
-        "cap_hours": cap,
-        "month": month,
-    }
+    return ctx.result_of(
+        rejected,
+        "request",
+        hours=request["hours"],
+        approved_before=approved,
+        cap_hours=cap,
+        month=month,
+    )

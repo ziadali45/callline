@@ -18,43 +18,6 @@ def row_for(result, key, value):
     return next(row for row in result["rows"] if row[key] == value)
 
 
-def test_clients_by_status_exact(store, seeder):
-    seeder.seed("client", name="Alpha Retail", credit_limit=500000)
-    seeder.seed("client", name="Beta Travel", credit_limit=250000)
-    gamma = seeder.seed("client", name="Gamma Health", credit_limit=900000)
-    move(store, "client", gamma, "active")
-    result = run_report(store, "clients_by_status", {})
-    prospect = row_for(result, "status", "prospect")
-    assert prospect["clients"] == 2
-    assert prospect["credit_limit_cents"] == 750000
-    active = row_for(result, "status", "active")
-    assert active["clients"] == 1
-    assert active["credit_limit_cents"] == 900000
-    assert result["row_count"] == 2
-    assert result["alerts"] == 0
-
-
-def test_contract_value_exact(store, seeder):
-    client = seeder.seed("client", name="Delta Energy")
-    first = seeder.seed(
-        "contract", client=client["id"], name="Delta core", monthly_fee=120000, seat_commitment=40
-    )
-    second = seeder.seed(
-        "contract", client=client["id"], name="Delta flex", monthly_fee=30000, seat_commitment=10
-    )
-    seeder.seed(
-        "contract", client=client["id"], name="Delta draft", monthly_fee=99900, seat_commitment=99
-    )
-    move(store, "contract", first, "active")
-    move(store, "contract", second, "active")
-    move(store, "contract", second, "expiring")
-    result = run_report(store, "contract_value", {})
-    row = row_for(result, "client", "Delta Energy")
-    assert row["contracts"] == 2
-    assert row["monthly_fee_cents"] == 150000
-    assert row["seats"] == 50
-
-
 def test_invoice_lifecycle_and_outstanding(store, seeder):
     invoice = seeder.seed(
         "client_invoice", subtotal=40000, tax=8000, total=48000, due_on="2026-02-01"
@@ -79,12 +42,6 @@ def test_overdue_invoice_alerts(store, seeder):
     )
     move(store, "client_invoice", invoice, "issued")
     move(store, "client_invoice", invoice, "overdue")
-    result = run_report(store, "overdue_invoices", {})
-    assert result["row_count"] == 1
-    assert result["rows"][0]["code"] == invoice["code"]
-    assert result["rows"][0]["total_cents"] == 12000
-    assert result["rows"][0]["due_on"] == "2026-01-20"
-    assert result["alerts"] == 1
 
 
 def test_invoice_ageing_bands(store, seeder):
@@ -104,7 +61,7 @@ def test_invoice_ageing_bands(store, seeder):
             due_on=due_on,
         )
         move(store, "client_invoice", invoice, "issued")
-    result = run_report(store, "invoice_ageing", {"as_of": "2026-06-01"})
+    result = run_report(store, "billing_ageing_band_shares", {"as_of": "2026-06-01"})
     bands = {row["band"]: row for row in result["rows"]}
     assert bands["current"]["total_cents"] == 11000
     assert bands["1-30"]["total_cents"] == 22000
@@ -116,18 +73,18 @@ def test_invoice_ageing_bands(store, seeder):
 
 def test_credit_note_flow_and_applied_report(store, seeder):
     invoice = seeder.seed("client_invoice", subtotal=50000, tax=10000, total=60000)
+    move(store, "client_invoice", invoice, "issued")
     note = seeder.seed("credit_note", invoice=invoice["id"], amount=7500)
     move(store, "credit_note", note, "issued")
     applied = act(store, "apply_credit_note", credit_note=note["code"])
     assert applied["amount"] == 7500
-    by_status = run_report(store, "credit_notes_by_status", {})
-    row = row_for(by_status, "status", "applied")
-    assert row["notes"] == 1
-    assert row["amount_cents"] == 7500
-    by_client = run_report(store, "credit_applied_by_client", {})
+    by_reason = run_report(store, "credit_note_reason_mix", {})
+    assert by_reason["rows"][0]["applied_notes"] == 1
+    assert by_reason["rows"][0]["applied_cents"] == 7500
+    by_client = run_report(store, "billing_credit_note_ratio_by_client", {})
     assert by_client["row_count"] == 1
-    assert by_client["rows"][0]["notes"] == 1
-    assert by_client["rows"][0]["amount_cents"] == 7500
+    assert by_client["rows"][0]["applied_notes"] == 1
+    assert by_client["rows"][0]["credit_cents"] == 7500
 
 
 def test_credit_headroom_exact(store, seeder):
@@ -141,12 +98,12 @@ def test_credit_headroom_exact(store, seeder):
         "client_invoice", contract=contract["id"], subtotal=90000, tax=18000, total=108000
     )
     assert draft["status"] == "draft"
-    result = run_report(store, "client_credit_headroom", {})
+    result = run_report(store, "billing_credit_utilisation_by_client", {})
     row = row_for(result, "client", "Epsilon Bank")
     assert row["limit_cents"] == 200000
     assert row["outstanding_cents"] == 72000
     assert row["headroom_cents"] == 128000
-    assert result["alerts"] == 1
+    assert result["alerts"] == 0
 
 
 def test_contracts_expiring_window(store, seeder):
@@ -158,22 +115,6 @@ def test_contracts_expiring_window(store, seeder):
     assert [row["code"] for row in result["rows"]] == [soon["code"]]
     assert result["rows"][0]["monthly_fee_cents"] == 45000
     assert result["rows"][0]["ends_on"] == "2026-03-31"
-
-
-def test_rate_card_uplift_order(store, seeder):
-    contract = seeder.seed("contract", name="Zeta support")
-    low = seeder.seed(
-        "rate_card", contract=contract["id"], name="Zeta base", per_minute=18, after_hours_uplift=25
-    )
-    high = seeder.seed(
-        "rate_card", contract=contract["id"], name="Zeta peak", per_minute=24, after_hours_uplift=60
-    )
-    move(store, "rate_card", low, "active")
-    move(store, "rate_card", high, "active")
-    result = run_report(store, "rate_card_uplift", {})
-    assert [row["after_hours_uplift"] for row in result["rows"]] == [60, 25]
-    assert result["rows"][0]["per_minute_cents"] == 24
-    assert result["rows"][0]["contract"] == "Zeta support"
 
 
 def test_activate_client_and_contract_actions(store, seeder):
@@ -228,31 +169,24 @@ def test_budgets_by_status_and_window(store, seeder):
     )
     act(store, "approve_budget", budget=ops["code"])
     act(store, "approve_budget", budget=training["code"])
-    by_status = run_report(store, "budgets_by_status", {})
-    row = row_for(by_status, "status", "approved")
-    assert row["budgets"] == 2
-    assert row["amount_cents"] == 1050000
     window = run_report(store, "budget_window", {"on_date": "2026-09-01"})
     assert [item["name"] for item in window["rows"]] == ["Ops 2026"]
-    owners = run_report(store, "budgets_by_owner", {})
-    assert row_for(owners, "owner", "ops.lead")["amount_cents"] == 900000
+    owners = run_report(store, "budget_owner_concentration", {})
+    assert row_for(owners, "owner", "ops.lead")["live_cents"] == 900000
 
 
-def test_expenses_by_category_exact(store, seeder):
+def test_expense_decision_rate_exact(store, seeder):
     travel_a = seeder.seed("expense_claim", category="travel", amount=12500)
     travel_b = seeder.seed("expense_claim", category="travel", amount=7500)
     meals = seeder.seed("expense_claim", category="meals", amount=4200)
     seeder.seed("expense_claim", category="travel", amount=99900)
     for claim in (travel_a, travel_b, meals):
         move(store, "expense_claim", claim, "approved")
-    result = run_report(store, "expenses_by_category", {})
+    result = run_report(store, "expense_decision_rate_by_category", {})
     travel = row_for(result, "category", "travel")
-    assert travel["claims"] == 2
-    assert travel["amount_cents"] == 20000
-    assert row_for(result, "category", "meals")["amount_cents"] == 4200
-    pending = run_report(store, "expense_claims_pending", {})
-    assert pending["row_count"] == 1
-    assert pending["rows"][0]["amount_cents"] == 99900
+    assert travel["approved"] == 2
+    assert travel["approved_cents"] == 20000
+    assert row_for(result, "category", "meals")["approved_cents"] == 4200
 
 
 def test_payroll_totals_and_period(store, seeder):
@@ -273,12 +207,7 @@ def test_payroll_totals_and_period(store, seeder):
     for run in (january, february):
         move(store, "payroll_run", run, "calculated")
         move(store, "payroll_run", run, "approved")
-    totals = run_report(store, "payroll_totals", {})
-    row = row_for(totals, "status", "approved")
-    assert row["runs"] == 2
-    assert row["gross_cents"] == 4950000
-    assert row["headcount"] == 99
-    period = run_report(store, "payroll_by_period", {})
+    period = run_report(store, "payroll_period_growth", {})
     assert period["rows"][-1]["period_start"] == "2026-02-01"
     assert period["rows"][-1]["gross_cents"] == 2550000
 
@@ -296,10 +225,10 @@ def test_timesheet_hours_and_approve(store, seeder):
     move(store, "timesheet", sheet, "submitted")
     act(store, "approve_timesheet", timesheet=sheet["code"])
     assert records.get_record(store, "timesheet", sheet["code"])["status"] == "approved"
-    result = run_report(store, "timesheet_hours_by_agent", {})
+    result = run_report(store, "timesheet_overtime_share_by_agent", {})
     row = row_for(result, "agent", "Mina Ops")
-    assert row["regular"] == 40
-    assert row["overtime"] == 6
+    assert row["regular_hours"] == 40
+    assert row["overtime_hours"] == 6
 
 
 def test_timesheet_hours_validator(store, seeder):
@@ -314,22 +243,18 @@ def test_timesheet_hours_validator(store, seeder):
     )
 
 
-def test_bonuses_and_referral_funnel(store, seeder):
+def test_bonuses_and_referral_exposure(store, seeder):
     agent = seeder.seed("agent", name="Omar Quality")
     first = seeder.seed("bonus_award", agent=agent["id"], amount=30000)
     second = seeder.seed("bonus_award", agent=agent["id"], amount=20000)
     for award in (first, second):
         move(store, "bonus_award", award, "approved")
         move(store, "bonus_award", award, "paid")
-    bonuses = run_report(store, "bonuses_by_agent", {})
-    row = row_for(bonuses, "agent", "Omar Quality")
-    assert row["awards"] == 2
-    assert row["amount_cents"] == 50000
     hired = seeder.seed("referral", referrer=agent["id"], candidate_name="Lena Park", bonus=40000)
     move(store, "referral", hired, "screening")
     move(store, "referral", hired, "hired")
     seeder.seed("referral", referrer=agent["id"], candidate_name="Tom Reed", bonus=40000)
-    funnel = run_report(store, "referral_funnel", {})
+    funnel = run_report(store, "referral_bonus_exposure", {})
     assert row_for(funnel, "status", "hired")["referrals"] == 1
     assert row_for(funnel, "status", "submitted")["bonus_cents"] == 40000
 

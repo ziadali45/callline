@@ -49,12 +49,9 @@ def void_invoice_with_credit_guard(ctx: ActionContext) -> dict[str, Any]:
         ctx.move("credit_note", row["id"], "void", str(ctx.param("reason")))["code"] for row in rows
     ]
     voided = ctx.move("client_invoice", invoice["id"], "void", str(ctx.param("reason")))
-    return {
-        "invoice": voided["code"],
-        "status": voided["status"],
-        "voided_credit_notes": voided_notes,
-        "total_cents": voided["total"],
-    }
+    return ctx.result_of(
+        voided, "invoice", "status", voided_credit_notes=voided_notes, total_cents=voided["total"]
+    )
 
 
 @action(
@@ -100,13 +97,14 @@ def apply_credit_partial(ctx: ActionContext) -> dict[str, Any]:
         )
         remainder_code = ctx.move("credit_note", split["id"], "issued")["code"]
     done = ctx.move("credit_note", note["id"], "applied")
-    return {
-        "credit_note": done["code"],
-        "applied_cents": amount,
-        "remainder_cents": remainder,
-        "remainder_note": remainder_code,
-        "invoice": invoice["code"],
-    }
+    return ctx.result_of(
+        done,
+        "credit_note",
+        applied_cents=amount,
+        remainder_cents=remainder,
+        remainder_note=remainder_code,
+        invoice=invoice["code"],
+    )
 
 
 @action(
@@ -141,12 +139,9 @@ def suspend_client_overdue(ctx: ActionContext) -> dict[str, Any]:
         f"oldest overdue invoice is {oldest_days} days past due",
     )
     suspended = ctx.move("client", client["id"], "suspended")
-    return {
-        "client": suspended["code"],
-        "status": suspended["status"],
-        "overdue_cents": overdue_cents,
-        "oldest_days": oldest_days,
-    }
+    return ctx.result_of(
+        suspended, "client", "status", overdue_cents=overdue_cents, oldest_days=oldest_days
+    )
 
 
 @action(
@@ -200,13 +195,14 @@ def renew_contract_window(ctx: ActionContext) -> dict[str, Any]:
     )
     if contract["status"] == "active":
         ctx.move("contract", contract["id"], "expiring")
-    return {
-        "contract": contract["code"],
-        "successor": successor["code"],
-        "starts_on": starts.isoformat(),
-        "ends_on": new_ends.isoformat(),
-        "monthly_fee_cents": int(ctx.param("monthly_fee")),
-    }
+    return ctx.result_of(
+        contract,
+        "contract",
+        successor=successor["code"],
+        starts_on=starts.isoformat(),
+        ends_on=new_ends.isoformat(),
+        monthly_fee_cents=int(ctx.param("monthly_fee")),
+    )
 
 
 @action(
@@ -243,9 +239,10 @@ def supersede_rate_card(ctx: ActionContext) -> dict[str, Any]:
     )
     ctx.move("rate_card", replacement["id"], "active")
     superseded = ctx.move("rate_card", card["id"], "superseded")
-    return {
-        "rate_card": superseded["code"],
-        "replacement": replacement["code"],
-        "per_minute_cents": int(ctx.param("per_minute")),
-        "effective_from": ctx.param("effective_from"),
-    }
+    return ctx.result_of(
+        superseded,
+        "rate_card",
+        replacement=replacement["code"],
+        per_minute_cents=int(ctx.param("per_minute")),
+        effective_from=ctx.param("effective_from"),
+    )

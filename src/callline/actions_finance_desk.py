@@ -48,14 +48,15 @@ def approve_expense_guard(ctx: ActionContext) -> dict[str, Any]:
         "an identical claim is already approved",
     )
     done = ctx.move("expense_claim", claim["id"], "approved", reason)
-    return {
-        "claim": done["code"],
-        "agent": ctx.record("agent", claim["agent"])["name"],
-        "category": done["category"],
-        "amount_cents": done["amount"],
-        "status": done["status"],
-        "age_days": age,
-    }
+    return ctx.result_of(
+        done,
+        "claim",
+        "category",
+        "status",
+        agent=ctx.record("agent", claim["agent"])["name"],
+        amount_cents=done["amount"],
+        age_days=age,
+    )
 
 
 @action(
@@ -81,14 +82,15 @@ def pay_bonus_guard(ctx: ActionContext) -> dict[str, Any]:
         "an identical bonus is already paid",
     )
     done = ctx.move("bonus_award", award["id"], "paid", reason)
-    return {
-        "award": done["code"],
-        "agent": ctx.record("agent", award["agent"])["name"],
-        "reason": done["reason"],
-        "amount_cents": done["amount"],
-        "status": done["status"],
-        "days_since_award": age,
-    }
+    return ctx.result_of(
+        done,
+        "award",
+        "reason",
+        "status",
+        agent=ctx.record("agent", award["agent"])["name"],
+        amount_cents=done["amount"],
+        days_since_award=age,
+    )
 
 
 @action(
@@ -114,15 +116,16 @@ def close_budget_guard(ctx: ActionContext) -> dict[str, Any]:
         "submitted expenses fall inside the budget window",
     )
     done = ctx.move("budget", budget["id"], "closed", reason)
-    return {
-        "budget": done["code"],
-        "name": done["name"],
-        "owner": done["owner"],
-        "amount_cents": done["amount"],
-        "status": done["status"],
-        "window_days": ctx.age_days(str(budget["period_end"]), budget["period_start"]) + 1,
-        "days_since_end": ctx.age_days(as_of, budget["period_end"]),
-    }
+    return ctx.result_of(
+        done,
+        "budget",
+        "name",
+        "owner",
+        "status",
+        amount_cents=done["amount"],
+        window_days=ctx.age_days(str(budget["period_end"]), budget["period_start"]) + 1,
+        days_since_end=ctx.age_days(as_of, budget["period_end"]),
+    )
 
 
 @action(
@@ -156,16 +159,17 @@ def pay_payroll_guard(ctx: ActionContext) -> dict[str, Any]:
         "unapproved timesheets overlap the payroll period",
     )
     done = ctx.move("payroll_run", run["id"], "paid", reason)
-    return {
-        "run": done["code"],
-        "period_start": done["period_start"],
-        "period_end": done["period_end"],
-        "gross_cents": done["gross_total"],
-        "headcount": done["headcount"],
-        "per_head_cents": int(done["gross_total"]) // int(done["headcount"]),
-        "period_days": ctx.age_days(str(run["period_end"]), run["period_start"]) + 1,
-        "status": done["status"],
-    }
+    return ctx.result_of(
+        done,
+        "run",
+        "period_start",
+        "period_end",
+        "headcount",
+        "status",
+        gross_cents=done["gross_total"],
+        per_head_cents=int(done["gross_total"]) // int(done["headcount"]),
+        period_days=ctx.age_days(str(run["period_end"]), run["period_start"]) + 1,
+    )
 
 
 @action(
@@ -196,10 +200,11 @@ def pay_referral_bonus_guard(ctx: ActionContext) -> dict[str, Any]:
         "this candidate already earned a referral bonus",
     )
     done = ctx.move("referral", referral["id"], "bonus_paid", reason)
-    return {
-        "referral": done["code"],
-        "referrer": referrer["name"],
-        "candidate_name": done["candidate_name"],
-        "bonus_cents": done["bonus"],
-        "status": done["status"],
-    }
+    return ctx.result_of(
+        done,
+        "referral",
+        "candidate_name",
+        "status",
+        referrer=referrer["name"],
+        bonus_cents=done["bonus"],
+    )

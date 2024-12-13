@@ -5,7 +5,15 @@ from __future__ import annotations
 from callline import actions_campaign_desk, records, reports_campaign_desk
 from callline.actions_engine import ACTIONS
 from callline.reports_engine import REPORTS
-from harness import act, assert_reports_empty_quiet, refuse_action, refused, status_of, table_rows
+from harness import (
+    act,
+    assert_reports_empty_quiet,
+    exact,
+    refuse_action,
+    refused,
+    status_of,
+    table_rows,
+)
 from harness import report_result as rows
 from harness import walk_record as walk
 
@@ -598,15 +606,16 @@ def test_pause_campaign_budget_guard(store, seeder):
         spent_cents=100000,
         reason="budget spent",
     )
-    assert result == {
-        "campaign": alpha["code"],
-        "status": "paused",
-        "budget_cents": 100000,
-        "spent_cents": 100000,
-        "converted": 2,
-        "target_conversions": 5,
-        "cost_per_conversion_cents": 50000,
-    }
+    exact(
+        result,
+        campaign=alpha["code"],
+        status="paused",
+        budget_cents=100000,
+        spent_cents=100000,
+        converted=2,
+        target_conversions=5,
+        cost_per_conversion_cents=50000,
+    )
     refuse_action(
         store,
         "campaign_not_active",
@@ -649,12 +658,7 @@ def test_retire_script_superseded(store, seeder):
     assert status_of(store, "script", first["code"]) == "active"
     newer = script(store, seeder, "Pitch", 3, "active")
     result = act(store, "retire_script_superseded", script=first["code"], reason="v3 live")
-    assert result == {
-        "script": first["code"],
-        "status": "retired",
-        "version": 1,
-        "newer_active": 1,
-    }
+    exact(result, script=first["code"], status="retired", version=1, newer_active=1)
     assert status_of(store, "script", newer["code"]) == "active"
     draft = script(store, seeder, "Care", 1, "draft")
     refuse_action(
@@ -695,12 +699,7 @@ def test_archive_knowledge_reviewed(store, seeder):
         reviewed_on="2026-03-01",
         reason="replaced",
     )
-    assert result == {
-        "article": old["code"],
-        "status": "archived",
-        "category": "billing",
-        "replacements": 1,
-    }
+    exact(result, article=old["code"], status="archived", category="billing", replacements=1)
     draft = article(store, seeder, "Shipping draft", "shipping", "2026-03-01", "draft")
     refuse_action(
         store,

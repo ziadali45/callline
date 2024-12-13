@@ -1,17 +1,9 @@
 import pytest
 
 from callline import records
-from callline.actions import run_action
 from callline.errors import CalllineError
-from harness import ACTOR
-
-
-def act(store, name, **params):
-    return run_action(store, name, params, ACTOR)["result"]
-
-
-def status(store, entity, code):
-    return records.get_record(store, entity, code)["status"]
+from harness import ACTOR, act, refusals
+from harness import status_of as status
 
 
 def test_unknown_action_refused(store):
@@ -68,7 +60,7 @@ def test_coaching_and_qa(store, seeder):
     session = seeder.seed("coaching_session")
     act(
         store,
-        "complete_coaching",
+        "complete_coaching_with_outcome",
         session=session["code"],
         outcome="improved",
         completed_at="2026-01-20 10:00",
@@ -116,16 +108,18 @@ def test_record_absence_and_move_team(store, seeder):
 def test_ticket_flow(store, seeder):
     ticket = seeder.seed("ticket")
     agent = seeder.seed("agent")
-    act(store, "assign_ticket", ticket=ticket["code"], agent=agent["code"])
+    records.transition_record(store, "agent", agent["code"], "training", ACTOR)
+    records.transition_record(store, "agent", agent["code"], "active", ACTOR)
+    act(store, "assign_ticket_to_agent", ticket=ticket["code"], agent=agent["code"])
     assert status(store, "ticket", ticket["code"]) == "assigned"
     result = act(
         store,
-        "escalate_ticket",
+        "escalate_overdue_ticket",
         ticket=ticket["code"],
         raised_by=agent["code"],
         level=2,
         reason="sla",
-        raised_at="2026-01-15 09:00",
+        raised_at="2026-01-17 09:00",
     )
     assert result["escalation"].startswith("ESC-")
     act(store, "close_ticket", ticket=ticket["code"], reason="done")
@@ -135,7 +129,13 @@ def test_ticket_flow(store, seeder):
 def test_callback_and_campaign(store, seeder):
     callback = seeder.seed("callback")
     records.transition_record(store, "callback", callback["code"], "due", ACTOR)
-    act(store, "complete_callback", callback=callback["code"])
+    act(
+        store,
+        "complete_callback_with_outcome",
+        callback=callback["code"],
+        outcome="completed",
+        reason="reached",
+    )
     assert status(store, "callback", callback["code"]) == "completed"
     campaign = seeder.seed("campaign")
     lst = seeder.seed("campaign_list", campaign=campaign["id"])
@@ -180,9 +180,12 @@ def test_resolve_finding_and_assign_extension(store, seeder):
     records.transition_record(store, "audit_finding", finding["code"], "in_progress", ACTOR)
     act(store, "resolve_finding", finding=finding["code"], reason="fixed")
     assert status(store, "audit_finding", finding["code"]) == "resolved"
-    extension = seeder.seed("extension")
-    agent = seeder.seed("agent")
-    act(store, "assign_extension", extension=extension["code"], agent=agent["code"])
+    site = seeder.seed("site")
+    extension = seeder.seed("extension", site=site["id"])
+    agent = seeder.seed("agent", site=site["id"])
+    records.transition_record(store, "agent", agent["code"], "training", ACTOR)
+    records.transition_record(store, "agent", agent["code"], "active", ACTOR)
+    act(store, "assign_extension_site_check", extension=extension["code"], agent=agent["code"])
     updated = records.get_record(store, "extension", extension["code"])
     assert updated["agent"] == agent["id"]
 
@@ -195,7 +198,7 @@ def test_move_actions(store, seeder):
     act(store, "activate_queue", queue=queue["code"])
     assert status(store, "queue", queue["code"]) == "active"
     forecast = seeder.seed("forecast")
-    act(store, "publish_forecast", forecast=forecast["code"])
+    act(store, "publish_forecast_supersede", forecast=forecast["code"])
     assert status(store, "forecast", forecast["code"]) == "published"
     budget = seeder.seed("budget")
     act(store, "approve_budget", budget=budget["code"])
@@ -207,3 +210,25 @@ def test_move_actions(store, seeder):
     contract = seeder.seed("contract")
     act(store, "activate_contract", contract=contract["code"])
     assert status(store, "contract", contract["code"]) == "active"
+
+
+def test_guard_table_and_result_shape(store, seeder):
+    from callline.actions_engine import ActionContext
+
+    ctx = ActionContext(store, ACTOR, {})
+    ctx.guards((True, "never", "unused"), (1 == 1, "never", "unused"))
+    with pytest.raises(CalllineError) as caught:
+        ctx.guards((True, "never", "unused"), (False, "guard_code", "guard message"))
+    assert caught.value.code == "guard_code"
+    queue = seeder.seed("queue")
+    assert ctx.result_of(queue, "queue", "status", extra=3) == {
+        "queue": queue["code"],
+        "status": queue["status"],
+        "extra": 3,
+    }
+    refusals(
+        store,
+        "activate_queue",
+        ("unknown_param", {"queue": queue["code"], "bogus": 1}),
+        ("missing_param", {}),
+    )

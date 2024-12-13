@@ -48,14 +48,15 @@ def assign_account_manager(ctx: ActionContext) -> dict[str, Any]:
         (client["id"],),
     )
     updated = ctx.update("client", client["id"], {"account_manager": manager})
-    return {
-        "client": updated["code"],
-        "status": updated["status"],
-        "previous_manager": client["account_manager"],
-        "manager": manager,
-        "live_contracts": live,
-        "seats": seats,
-    }
+    return ctx.result_of(
+        updated,
+        "client",
+        "status",
+        previous_manager=client["account_manager"],
+        manager=manager,
+        live_contracts=live,
+        seats=seats,
+    )
 
 
 @action(
@@ -81,12 +82,7 @@ def activate_prospect_with_contract(ctx: ActionContext) -> dict[str, Any]:
         (client["id"],),
     )
     done = ctx.move("client", client["id"], "active")
-    return {
-        "client": done["code"],
-        "status": done["status"],
-        "activated_contracts": activated,
-        "seats": seats,
-    }
+    return ctx.result_of(done, "client", "status", activated_contracts=activated, seats=seats)
 
 
 @action(
@@ -118,14 +114,15 @@ def flag_expiring_contracts(ctx: ActionContext) -> dict[str, Any]:
     ).fetchall()
     ctx.require(bool(rows), "no_contracts_in_window", "no active contract ends inside the window")
     flagged = [ctx.move("contract", row["id"], "expiring")["code"] for row in rows]
-    return {
-        "client": client["code"],
-        "as_of": as_of.isoformat(),
-        "window_days": window,
-        "until": until,
-        "flagged_contracts": flagged,
-        "seats": sum(int(row["seat_commitment"]) for row in rows),
-    }
+    return ctx.result_of(
+        client,
+        "client",
+        as_of=as_of.isoformat(),
+        window_days=window,
+        until=until,
+        flagged_contracts=flagged,
+        seats=sum(int(row["seat_commitment"]) for row in rows),
+    )
 
 
 @action(
@@ -166,14 +163,15 @@ def end_contract_cleanly(ctx: ActionContext) -> dict[str, Any]:
     ).fetchall()
     voided = [ctx.move("client_invoice", row["id"], "void", reason)["code"] for row in drafts]
     ended = ctx.move_through("contract", contract, "expiring", "ended", reason)
-    return {
-        "contract": ended["code"],
-        "status": ended["status"],
-        "superseded_cards": superseded,
-        "voided_draft_invoices": voided,
-        "seats_released": ended["seat_commitment"],
-        "service_hours_released": ended["service_hours"],
-    }
+    return ctx.result_of(
+        ended,
+        "contract",
+        "status",
+        superseded_cards=superseded,
+        voided_draft_invoices=voided,
+        seats_released=ended["seat_commitment"],
+        service_hours_released=ended["service_hours"],
+    )
 
 
 @action(
@@ -212,10 +210,11 @@ def churn_client_cleanly(ctx: ActionContext) -> dict[str, Any]:
     ).fetchall()
     ended = [ctx.move("contract", row["id"], "ended", reason)["code"] for row in rows]
     churned = ctx.move("client", client["id"], "churned", reason)
-    return {
-        "client": churned["code"],
-        "status": churned["status"],
-        "previous_status": client["status"],
-        "ended_draft_contracts": ended,
-        "draft_seats_released": sum(int(row["seat_commitment"]) for row in rows),
-    }
+    return ctx.result_of(
+        churned,
+        "client",
+        "status",
+        previous_status=client["status"],
+        ended_draft_contracts=ended,
+        draft_seats_released=sum(int(row["seat_commitment"]) for row in rows),
+    )

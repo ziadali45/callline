@@ -58,15 +58,16 @@ def assign_agent_to_team_guard(ctx: ActionContext) -> dict[str, Any]:
         {"team": team["id"], "agent": agent["id"], "role": role, "joined_on": joined_on},
     )
     leads = _leads(ctx, team["id"])
-    return {
-        "member": member["code"],
-        "agent": agent["code"],
-        "team": team["code"],
-        "role": role,
-        "members_after": members + 1,
-        "headroom_after": int(team["max_size"]) - members - 1,
-        "leads_after": leads,
-    }
+    return ctx.result_of(
+        member,
+        "member",
+        agent=agent["code"],
+        team=team["code"],
+        role=role,
+        members_after=members + 1,
+        headroom_after=int(team["max_size"]) - members - 1,
+        leads_after=leads,
+    )
 
 
 @action(
@@ -102,15 +103,16 @@ def promote_team_member_guard(ctx: ActionContext) -> dict[str, Any]:
         ctx.require(experts > 0, "promotion_needs_expert_skill", "a lead needs an expert skill")
     updated = ctx.update("team_member", member["id"], {"role": new_role})
     leads = _leads(ctx, team["id"])
-    return {
-        "member": updated["code"],
-        "agent": agent["code"],
-        "team": team["code"],
-        "role_from": member["role"],
-        "role_to": new_role,
-        "days_in_team": days_in_team,
-        "leads_after": leads,
-    }
+    return ctx.result_of(
+        updated,
+        "member",
+        agent=agent["code"],
+        team=team["code"],
+        role_from=member["role"],
+        role_to=new_role,
+        days_in_team=days_in_team,
+        leads_after=leads,
+    )
 
 
 @action(
@@ -162,16 +164,17 @@ def renew_agent_skill_guard(ctx: ActionContext) -> dict[str, Any]:
         record["id"],
         {"level": level, "certified_on": certified_on, "expires_on": expires_on},
     )
-    return {
-        "agent_skill": updated["code"],
-        "agent": agent["code"],
-        "skill": skill["code"],
-        "level_from": record["level"],
-        "level_to": level,
-        "certified_on": certified_on,
-        "expires_on": expires_on,
-        "validity_days": validity_days,
-    }
+    return ctx.result_of(
+        updated,
+        "agent_skill",
+        agent=agent["code"],
+        skill=skill["code"],
+        level_from=record["level"],
+        level_to=level,
+        certified_on=certified_on,
+        expires_on=expires_on,
+        validity_days=validity_days,
+    )
 
 
 @action(
@@ -202,13 +205,9 @@ def retire_shift_pattern_guard(ctx: ActionContext) -> dict[str, Any]:
         "SELECT COUNT(DISTINCT agent) FROM roster_entry WHERE pattern = ?", (pattern["id"],)
     )
     done = ctx.move_through("shift_pattern", pattern, "active", "retired", reason)
-    return {
-        "pattern": done["code"],
-        "status": done["status"],
-        "future_entries": future,
-        "past_entries": past,
-        "agents": agents,
-    }
+    return ctx.result_of(
+        done, "pattern", "status", future_entries=future, past_entries=past, agents=agents
+    )
 
 
 @action(
@@ -240,10 +239,6 @@ def disband_team_guard(ctx: ActionContext) -> dict[str, Any]:
     for row in rows:
         ctx.move("team_member", int(row["id"]), "left", reason)
     done = ctx.move_through("team", team, "active", "disbanded", reason)
-    return {
-        "team": done["code"],
-        "status": done["status"],
-        "members_left": len(codes),
-        "member_codes": codes,
-        "leads_left": leads,
-    }
+    return ctx.result_of(
+        done, "team", "status", members_left=len(codes), member_codes=codes, leads_left=leads
+    )

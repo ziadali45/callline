@@ -16,7 +16,7 @@ from typing import Any, NoReturn
 from callline import records
 from callline.errors import conflict, validation
 from callline.registry import ENTITIES
-from callline.specs import ActionSpec, ref, text
+from callline.specs import ActionSpec
 from callline.store import Store
 
 Record = dict[str, Any]
@@ -191,6 +191,24 @@ class ActionContext:
         if not condition:
             raise conflict(code, message)
 
+    def guards(self, *checks: tuple[bool, str, str]) -> None:
+        """Refuse on the first failing guard in a declared table.
+
+        Each row is (condition, stable code, message); handlers declare
+        their cross-entity guards as data instead of repeating the
+        require call shape for every check.
+        """
+        for condition, code, message in checks:
+            self.require(condition, code, message)
+
+    def result_of(self, record: Record, key: str, *fields: str, **extra: Any) -> dict[str, Any]:
+        """The standard action result: the record code under ``key``,
+        then named fields copied from the record, then computed extras."""
+        result: dict[str, Any] = {key: record["code"]}
+        result.update({field: record[field] for field in fields})
+        result.update(extra)
+        return result
+
 
 def _register(
     spec: ActionSpec,
@@ -237,58 +255,53 @@ def run_action(store: Store, name: str, params: dict[str, Any], actor: str) -> d
             "unknown_param", f"action {name} has no parameter(s): {', '.join(sorted(unknown))}"
         )
     for field in spec.params:
-        if field.required and params.get(field.name) is None:
+        value = params.get(field.name)
+        if field.required and value is None:
             raise validation(
                 "missing_param", f"action {name} needs --{field.name.replace('_', '-')}"
             )
+        if value is None:
+            continue
+        if field.kind in ("int", "money", "pct"):
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise validation(
+                    "bad_param", f"action {name} parameter {field.name} must be an integer"
+                )
+            if field.minimum is not None and value < field.minimum:
+                raise validation(
+                    "out_of_range", f"action {name} parameter {field.name} is below {field.minimum}"
+                )
+            if field.maximum is not None and value > field.maximum:
+                raise validation(
+                    "out_of_range", f"action {name} parameter {field.name} exceeds {field.maximum}"
+                )
+            if abs(value) > 1_000_000_000_000:
+                raise validation(
+                    "out_of_range", f"action {name} parameter {field.name} is out of range"
+                )
+        elif field.kind == "choice" and value not in field.choices:
+            raise validation(
+                "bad_param", f"action {name} parameter {field.name} is not a valid choice"
+            )
+        elif field.kind == "flag" and not isinstance(value, bool):
+            raise validation(
+                "bad_param", f"action {name} parameter {field.name} must be true or false"
+            )
+        elif field.kind == "date" or (
+            field.kind == "text"
+            and (field.name == "as_of" or field.name.endswith(("_on", "_date", "_until")))
+        ):
+            try:
+                date.fromisoformat(str(value))
+            except ValueError:
+                raise validation(
+                    "bad_date", f"action {name} parameter {field.name} must be an ISO date"
+                ) from None
     with store.write():
         result = HANDLERS[name](ActionContext(store, actor, params))
         store.audit(actor, "action", spec.group, None, name)
     return {"action": name, "result": result}
 
 
-def move_action(
-    spec: ActionSpec,
-    entity: str,
-    param: str,
-    target: str,
-    *,
-    reason_param: str | None = None,
-    result_fields: tuple[str, ...] = (),
-) -> None:
-    """Register a one-move action without a bespoke handler body."""
-
-    def handler(ctx: ActionContext) -> dict[str, Any]:
-        reason = str(ctx.param(reason_param) or "") if reason_param else ""
-        record = ctx.move(entity, ctx.param(param), target, reason)
-        result: dict[str, Any] = {param: record["code"]}
-        for name in result_fields:
-            result[name] = record[name]
-        return result
-
-    _register(spec)(handler)
-
-
-def simple_move(
-    name: str,
-    group: str,
-    help_text: str,
-    entity: str,
-    target: str,
-    *,
-    param: str | None = None,
-    reason: bool = False,
-    result_fields: tuple[str, ...] = (),
-) -> None:
-    """Register a one-move action deriving its spec from the move itself."""
-
-    key = param or entity
-    params = (ref(key, entity), text("reason")) if reason else (ref(key, entity),)
-    move_action(
-        ActionSpec(name, group, help_text, params),
-        entity,
-        key,
-        target,
-        reason_param="reason" if reason else None,
-        result_fields=result_fields,
-    )
+from callline.actions_moves import move_action as move_action
+from callline.actions_moves import simple_move as simple_move

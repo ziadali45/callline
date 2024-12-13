@@ -3,39 +3,6 @@
 from callline.reports_engine import report
 
 report(
-    "qa_scores_by_agent",
-    "quality",
-    "QA score by agent",
-    (
-        "SELECT a.name AS agent, COUNT(*) AS evaluations, AVG(e.score) AS avg_score "
-        "FROM qa_evaluation e JOIN agent a ON a.id = e.agent WHERE e.status IN "
-        "('calibrated','final') GROUP BY a.name ORDER BY avg_score DESC "
-    ),
-)
-
-report(
-    "qa_criteria_weights",
-    "quality",
-    "QA criteria weight by category",
-    (
-        "SELECT category, COUNT(*) AS criteria, SUM(weight) AS total_weight, "
-        "SUM(critical) AS critical FROM qa_criterion WHERE status = 'active' GROUP "
-        "BY category ORDER BY category "
-    ),
-)
-
-report(
-    "coaching_by_coach",
-    "quality",
-    "Coaching sessions by coach",
-    (
-        "SELECT a.name AS coach, COUNT(*) AS sessions, SUM(CASE WHEN c.status = "
-        "'completed' THEN 1 ELSE 0 END) AS completed FROM coaching_session c JOIN "
-        "agent a ON a.id = c.coach GROUP BY a.name ORDER BY sessions DESC "
-    ),
-)
-
-report(
     "training_fill",
     "quality",
     "Training course fill",
@@ -60,16 +27,6 @@ report(
 )
 
 report(
-    "reviews_by_rating",
-    "quality",
-    "Performance reviews by rating",
-    (
-        "SELECT rating, COUNT(*) AS reviews FROM performance_review WHERE status != "
-        "'draft' GROUP BY rating ORDER BY rating "
-    ),
-)
-
-report(
     "qa_disputes",
     "quality",
     "Disputed QA evaluations",
@@ -79,18 +36,6 @@ report(
         "e.evaluated_at "
     ),
     alert=("score", 0),
-)
-
-report(
-    "low_qa_scores",
-    "quality",
-    "Low QA scores needing coaching",
-    (
-        "SELECT a.name AS agent, AVG(e.score) AS avg_score, COUNT(*) AS evaluations "
-        "FROM qa_evaluation e JOIN agent a ON a.id = e.agent WHERE e.status IN "
-        "('calibrated','final') GROUP BY a.name HAVING avg_score < :below ORDER BY "
-        "avg_score "
-    ),
 )
 
 report(
@@ -105,12 +50,3 @@ report(
     ),
 )
 
-report(
-    "coaching_outcomes",
-    "quality",
-    "Completed coaching by outcome",
-    (
-        "SELECT outcome, COUNT(*) AS sessions FROM coaching_session WHERE status = "
-        "'completed' GROUP BY outcome ORDER BY sessions DESC "
-    ),
-)

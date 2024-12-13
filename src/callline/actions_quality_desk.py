@@ -168,12 +168,13 @@ def schedule_coaching_for_low_qa(ctx: ActionContext) -> dict[str, Any]:
             "scheduled_at": ctx.param("scheduled_at"),
         },
     )
-    return {
-        "session": created["code"],
-        "agent": agent["code"],
-        "evaluations": evaluations,
-        "avg_score_x10": score_sum * 10 // evaluations,
-    }
+    return ctx.result_of(
+        created,
+        "session",
+        agent=agent["code"],
+        evaluations=evaluations,
+        avg_score_x10=score_sum * 10 // evaluations,
+    )
 
 
 @action(

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action, simple_move
-from callline.specs import count, money, ref, text
+from callline.specs import money, ref, text
 
 simple_move(
     "pause_campaign", "campaigns", "Pause an active campaign", "campaign", "paused", reason=True
@@ -27,55 +27,6 @@ simple_move(
     param="claim",
     result_fields=("amount",),
 )
-
-
-@action(
-    "assign_ticket",
-    "interactions",
-    "Assign a ticket to an agent",
-    ref("ticket", "ticket"),
-    ref("agent", "agent"),
-)
-def assign_ticket(ctx: ActionContext) -> dict[str, Any]:
-    ticket = ctx.update("ticket", ctx.param("ticket"), {"agent": ctx.param("agent")})
-    if ticket["status"] == "open":
-        ticket = ctx.move("ticket", ticket["id"], "assigned")
-    return {"ticket": ticket["code"], "status": ticket["status"]}
-
-
-@action(
-    "escalate_ticket",
-    "interactions",
-    "Escalate a ticket",
-    ref("ticket", "ticket"),
-    ref("raised_by", "agent"),
-    count("level", minimum=1, maximum=3),
-    text("reason"),
-    text("raised_at"),
-)
-def escalate_ticket(ctx: ActionContext) -> dict[str, Any]:
-    escalation = ctx.create(
-        "escalation",
-        {
-            "ticket": ctx.param("ticket"),
-            "raised_by": ctx.param("raised_by"),
-            "level": ctx.param("level"),
-            "reason": ctx.param("reason"),
-            "raised_at": ctx.param("raised_at"),
-        },
-    )
-    return {"escalation": escalation["code"], "level": escalation["level"]}
-
-
-@action(
-    "complete_callback",
-    "interactions",
-    "Complete a scheduled callback",
-    ref("callback", "callback"),
-)
-def complete_callback(ctx: ActionContext) -> dict[str, Any]:
-    done = ctx.increment_and_move("callback", ctx.param("callback"), "attempts", "due", "completed")
-    return {"callback": done["code"], "attempts": done["attempts"]}
 
 
 @action("start_campaign", "campaigns", "Start a draft campaign", ref("campaign", "campaign"))
@@ -179,22 +130,6 @@ def resolve_finding(ctx: ActionContext) -> dict[str, Any]:
 
 
 @action(
-    "assign_extension",
-    "telephony",
-    "Assign an extension to an agent",
-    ref("extension", "extension"),
-    ref("agent", "agent"),
-)
-def assign_extension(ctx: ActionContext) -> dict[str, Any]:
-    extension = ctx.update(
-        "extension", ctx.param("extension"), {"agent": ctx.param("agent"), "queue": None}
-    )
-    if extension["status"] == "available":
-        extension = ctx.move("extension", extension["id"], "assigned")
-    return {"extension": extension["code"], "number": extension["number"]}
-
-
-@action(
     "close_ticket",
     "interactions",
     "Resolve and close a ticket",
@@ -219,7 +154,6 @@ def close_ticket(ctx: ActionContext) -> dict[str, Any]:
 
 simple_move("activate_client", "clients", "Activate a prospect client", "client", "active")
 simple_move("activate_queue", "queues", "Activate a planned queue", "queue", "active")
-simple_move("publish_forecast", "workforce", "Publish a draft forecast", "forecast", "published")
 simple_move(
     "investigate_complaint",
     "compliance",

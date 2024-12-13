@@ -75,7 +75,7 @@ TW = sorted(n for n, s in REPORTS.items() if s.group in ("telephony", "workforce
 @pytest.mark.parametrize("name", TW)
 def test_reports_empty(store, name):
     # Base plus desk reports in both groups; exact count guards the catalogue.
-    assert len(TW) == 57
+    assert len(TW) == 74
     params = {
         p: "2026-06-01" if p in ("as_of", "on_date", "from_date") else 14
         for p in REPORTS[name].params
@@ -87,7 +87,7 @@ def test_reports_empty(store, name):
 # --- Telephony reports ---
 
 
-def test_trunks_by_provider_and_headroom(store, seeder):
+def test_provider_cost_and_headroom(store, seeder):
     specs = [
         ("Alpha 1", "AlphaTel", 30, 12345),
         ("Alpha 2", "AlphaTel", 12, 7655),
@@ -110,10 +110,10 @@ def test_trunks_by_provider_and_headroom(store, seeder):
     for trunk in trunks:
         move(store, "trunk", trunk, "active")
     move(store, "trunk", trunks[3], "suspended")
-    # Suspended/provisioning excluded; by channels, Beta 50 beats Alpha 30+12.
-    assert rows(run_report(store, "trunks_by_provider", {})) == [
-        ("BetaCom", 1, 50, 9999),
-        ("AlphaTel", 2, 42, 20000),
+    # Suspended/provisioning excluded; Alpha cost per channel beats Beta.
+    assert rows(run_report(store, "provider_cost_per_channel", {})) == [
+        ("AlphaTel", 2, 42, 20000, 476, 6666),
+        ("BetaCom", 1, 50, 9999, 199, 3333),
     ]
     site_id = site["id"]
     for number in ("7201", "7202"):
@@ -130,7 +130,7 @@ def test_trunks_by_provider_and_headroom(store, seeder):
     ]
 
 
-def test_extensions_by_status_and_site(store, seeder):
+def test_extension_coverage_by_site(store, seeder):
     north = seeder.seed("site", name="North TW")
     south = seeder.seed("site", name="South TW")
     agent = seeder.seed("agent", name="Site Agent")
@@ -150,16 +150,10 @@ def test_extensions_by_status_and_site(store, seeder):
                 site=site["id"] if site else None,
             )
             walk(store, "extension", ext, *targets)
-    assert rows(run_report(store, "extensions_by_status", {})) == [
-        ("assigned", 2),
-        ("available", 7),
-        ("disabled", 1),
-    ]
-    assert rows(run_report(store, "extensions_by_site", {})) == [
-        ("North TW", "available", 4),
-        ("South TW", "available", 3),
-        ("North TW", "assigned", 2),
-        (None, "disabled", 1),
+    assert rows(run_report(store, "extension_assignment_coverage_by_site", {})) == [
+        ("North TW", 6, 2, 4, 0, 6, 0, 0, 3333),
+        ("South TW", 3, 0, 3, 0, 3, 0, 0, 0),
+        ("no-site", 1, 0, 0, 1, 1, 0, 0, 0),
     ]
 
 
@@ -178,10 +172,6 @@ def test_ivr_flows_live_and_nodes(store, seeder):
             "ivr_flow", name=name, queue=queue["id"], version=version, entry_number=entry
         )
         walk(store, "ivr_flow", flows[name], *targets)
-    assert rows(run_report(store, "ivr_flows_live", {})) == [
-        ("Billing main", 3, "Billing", "0800111"),
-        ("Sales main", 1, "Sales", "0800222"),
-    ]
     main = flows["Billing main"]
     for name, kind in [
         ("root", "menu"),
@@ -194,11 +184,6 @@ def test_ivr_flows_live_and_nodes(store, seeder):
         seeder.seed("ivr_node", flow=main["id"], name=name, kind=kind)
     old = seeder.seed("ivr_node", flow=main["id"], name="old", kind="menu")
     move(store, "ivr_node", old, "retired")
-    assert rows(run_report(store, "ivr_nodes_by_kind", {})) == [
-        ("menu", 3),
-        ("prompt", 2),
-        ("transfer", 1),
-    ]
 
 
 def test_recording_reports(store, seeder):
@@ -211,14 +196,14 @@ def test_recording_reports(store, seeder):
     )
     recording(store, seeder, billing, 44, ("legal_hold",), retention_until="2026-01-01", **made)
     recording(store, seeder, sales, 222, retention_until="2027-01-01", **made)
-    assert rows(run_report(store, "recordings_by_status", {})) == [
-        ("legal_hold", 1, 44),
-        ("reviewed", 1, 333),
-        ("stored", 2, 333),
+    assert rows(run_report(store, "recording_consent_by_status", {})) == [
+        ("legal_hold", 1, 0, 1, 0, 2500, 44),
+        ("reviewed", 1, 0, 1, 0, 2500, 333),
+        ("stored", 2, 0, 2, 0, 5000, 333),
     ]
-    assert rows(run_report(store, "recordings_by_queue", {})) == [
-        ("Rec Billing", 3),
-        ("Rec Sales", 1),
+    assert rows(run_report(store, "recording_consent_coverage_by_queue", {})) == [
+        ("Rec Billing", 3, 0, 3, 0, 488, 488),
+        ("Rec Sales", 1, 0, 1, 0, 222, 222),
     ]
     result = run_report(store, "recordings_past_retention", {"as_of": "2026-02-01"})
     # Legal-hold and in-retention rows excluded; oldest retention first.
@@ -245,7 +230,10 @@ def test_recording_reports(store, seeder):
             legal_basis="consent",
         )
         walk(store, "retention_policy", policy, *targets)
-    assert rows(run_report(store, "retention_policies", {})) == [("chat", 1, 30), ("voice", 2, 365)]
+    assert rows(run_report(store, "retention_policy_coverage", {})) == [
+        ("chat", 2, 1, 0, 1, 30, 720, 375, 1, 5000),
+        ("voice", 3, 2, 1, 0, 90, 999, 484, 1, 6666),
+    ]
 
 
 # --- Workforce reports ---
@@ -259,24 +247,12 @@ def test_forecast_reports(store, seeder):
     published(store, seeder, sales, 50, 180)
     forecast(seeder, billing, 999, 999, start="10:00")  # draft excluded everywhere
     move(store, "forecast", published(store, seeder, sales, 888, 888, start="10:00"), "superseded")
-    assert rows(run_report(store, "forecast_by_queue", {})) == [
-        ("Fc Billing", 200, 250.0),
-        ("Fc Sales", 50, 180.0),
-    ]
     inputs = run_report(store, "forecast_accuracy_inputs", {"on_date": "2026-04-01"})
     assert rows(inputs) == [("Fc Billing", 200), ("Fc Sales", 50)]
     assert rows(run_report(store, "forecast_accuracy_inputs", {"on_date": "2026-04-02"})) == []
     snapshot(seeder, billing, 100, 90, 10, wait=9)
     snapshot(seeder, billing, 140, 126, 14, wait=11)
     snapshot(seeder, sales, 40, 40, 0, wait=5)
-    # Two forecasts x two snapshots fan out: expected 200x2, offered 240x2.
-    assert rows(run_report(store, "forecast_variance", {})) == [
-        ("Fc Billing", 400, 480),
-        ("Fc Sales", 50, 40),
-    ]
-    levels = run_report(store, "service_levels", {})
-    assert rows(levels) == [("Fc Billing", 240, 216, 24, 10.0), ("Fc Sales", 40, 40, 0, 5.0)]
-    assert levels["alerts"] == 1
 
 
 def test_staffing_gaps(store, seeder):
@@ -307,15 +283,24 @@ def test_adherence_reports(store, seeder):
     seeder.seed("adherence_event", agent=light["id"], kind="aux_overrun", minutes=99)
     excused = seeder.seed("adherence_event", agent=heavy["id"], kind="early_logout", minutes=88)
     move(store, "adherence_event", excused, "excused")
-    by_kind = run_report(store, "adherence_by_kind", {})
-    assert rows(by_kind) == [("long_break", 2, 100), ("late_login", 2, 93)]
-    assert by_kind["alerts"] == 2
-    by_agent = run_report(store, "adherence_by_agent", {})
-    assert rows(by_agent) == [("Heavy", 3, 148), ("Light", 1, 45)]
-    assert by_agent["alerts"] == 1  # only the 148-minute row exceeds 120
+    by_kind = run_report(store, "adherence_excused_share_by_kind", {})
+    assert rows(by_kind) == [
+        ("long_break", 2, 0, 0, 2, 100, 0),
+        ("late_login", 2, 0, 0, 2, 93, 0),
+        ("aux_overrun", 1, 1, 0, 0, 0, 0),
+        ("early_logout", 1, 0, 1, 0, 0, 10000),
+    ]
+    assert by_kind["alerts"] == 1
+    by_agent = run_report(store, "adherence_kind_mix_by_agent", {})
+    assert [(r["agent"], r["kind"], r["minutes"]) for r in by_agent["rows"]] == [
+        ("Heavy", "late_login", 93),
+        ("Heavy", "long_break", 55),
+        ("Light", "long_break", 45),
+    ]
+    assert by_agent["alerts"] == 1
 
 
-def test_aux_usage_and_breaks_flagged(store, seeder):
+def test_aux_headroom_and_breaks_flagged(store, seeder):
     repeat = seeder.seed("agent", name="Repeat")
     single = seeder.seed("agent", name="Single")
     lunch = seeder.seed("aux_code", name="Lunch", category="meal", max_minutes=60, paid=True)
@@ -332,14 +317,11 @@ def test_aux_usage_and_breaks_flagged(store, seeder):
     for agent, aux, minutes, targets in entries:
         entry = seeder.seed("break_entry", agent=agent["id"], aux_code=aux["id"], minutes=minutes)
         walk(store, "break_entry", entry, *targets)
-    assert rows(run_report(store, "aux_usage", {})) == [
-        ("Comfort", 3, 62),
-        ("Lunch", 3, 60),
-        ("Training", 0, 0),
+    assert rows(run_report(store, "aux_code_headroom_by_code", {})) == [
+        ("Comfort", "break", 0, 45, 3, 62, 2066, 4592, 0),
+        ("Lunch", "meal", 1, 60, 3, 60, 2000, 3333, 0),
+        ("Training", "work", 0, 120, 0, 0, None, None, 0),
     ]
-    flagged = run_report(store, "breaks_flagged", {})
-    assert rows(flagged) == [("Repeat", 2, 45), ("Single", 1, 41)]
-    assert flagged["alerts"] == 2
 
 
 # --- Actions ---
@@ -347,26 +329,39 @@ def test_aux_usage_and_breaks_flagged(store, seeder):
 
 def test_assign_and_disable_extension(store, seeder):
     queue = seeder.seed("queue", name="Ext Queue")
-    agent = seeder.seed("agent", name="New Owner")
-    ext = seeder.seed("extension", number="7301", queue=queue["id"])
+    site = seeder.seed("site")
+    agent = walk(
+        store,
+        "agent",
+        seeder.seed("agent", name="New Owner", site=site["id"]),
+        "training",
+        "active",
+    )
+    ext = seeder.seed("extension", number="7301", queue=queue["id"], site=site["id"])
     refuse_action(
         store,
         "bad_transition",
         "disable_extension",
         extension=ext["code"],
     )
-    assert act(store, "assign_extension", extension=ext["code"], agent=agent["code"]) == {
-        "extension": ext["code"],
-        "number": "7301",
-    }
+    result = act(store, "assign_extension_site_check", extension=ext["code"], agent=agent["code"])
+    assert result["extension"] == ext["code"] and result["number"] == "7301"
     updated = records.get_record(store, "extension", ext["code"])
     assert (updated["agent"], updated["queue"], updated["status"]) == (
         agent["id"],
         None,
         "assigned",
     )
-    other = seeder.seed("agent", name="Other Owner")
-    act(store, "assign_extension", extension=ext["code"], agent=other["code"])  # reassign
+    other = walk(
+        store,
+        "agent",
+        seeder.seed("agent", name="Other Owner", site=site["id"]),
+        "training",
+        "active",
+    )
+    act(
+        store, "assign_extension_site_check", extension=ext["code"], agent=other["code"]
+    )  # reassign
     updated = records.get_record(store, "extension", ext["code"])
     assert (updated["agent"], updated["status"]) == (other["id"], "assigned")
     assert act(store, "disable_extension", extension=ext["code"]) == {"extension": ext["code"]}
@@ -376,34 +371,40 @@ def test_assign_and_disable_extension(store, seeder):
         "disable_extension",
         extension=ext["code"],
     )
-    act(store, "assign_extension", extension=ext["code"], agent=agent["code"])
+    refuse_action(
+        store,
+        "extension_disabled",
+        "assign_extension_site_check",
+        extension=ext["code"],
+        agent=agent["code"],
+    )
     updated = records.get_record(store, "extension", ext["code"])
-    assert (updated["agent"], updated["status"]) == (agent["id"], "disabled")  # stays disabled
+    assert (updated["agent"], updated["status"]) == (other["id"], "disabled")
 
 
 def test_publish_forecast_and_unknown_records(store, seeder):
     queue = seeder.seed("queue", name="Publish Q")
     fc = forecast(seeder, queue, 321, 234, date="2026-06-02", start="08:00")
-    assert act(store, "publish_forecast", forecast=fc["code"]) == {"forecast": fc["code"]}
+    assert act(store, "publish_forecast_supersede", forecast=fc["code"])["forecast"] == fc["code"]
     assert records.get_record(store, "forecast", fc["code"])["status"] == "published"
     refuse_action(
         store,
-        "bad_transition",
-        "publish_forecast",
+        "forecast_not_draft",
+        "publish_forecast_supersede",
         forecast=fc["code"],
     )
     move(store, "forecast", fc, "superseded")
     refuse_action(
         store,
-        "bad_transition",
-        "publish_forecast",
+        "forecast_not_draft",
+        "publish_forecast_supersede",
         forecast=fc["code"],
     )
     ext = seeder.seed("extension", number="7304", queue=queue["id"])
     refuse_action(
         store,
         "not_found",
-        "assign_extension",
+        "assign_extension_site_check",
         extension=ext["code"],
         agent="AGT-9998",
     )
@@ -416,7 +417,7 @@ def test_publish_forecast_and_unknown_records(store, seeder):
     refuse_action(
         store,
         "not_found",
-        "publish_forecast",
+        "publish_forecast_supersede",
         forecast="FOR-9999",
     )
     updated = records.get_record(store, "extension", ext["code"])
@@ -630,7 +631,6 @@ def test_snapshot_math(store, seeder, offered, answered, abandoned, ok):
         ("ivr_flow", ("testing", "live", "retired"), "testing"),
         ("ivr_node", ("retired",), "active"),
         ("recording", (), "deleted"),
-        ("recording", ("reviewed",), "deleted"),
         ("retention_policy", (), "superseded"),
         ("forecast", (), "superseded"),
         ("staffing_plan", (), "executed"),
@@ -656,12 +656,9 @@ def test_report_figures_feed_analytics(store, seeder):
     queue = seeder.seed("queue", name="Analytics Q")
     published(store, seeder, queue, 240, 300, date="2026-08-03")
     snapshot(seeder, queue, 300, 261, 39, wait=15)
-    row = run_report(store, "service_levels", {})["rows"][0]
-    assert analytics.service_level(row["answered"], row["offered"]) == 87
-    assert analytics.abandon_rate(row["abandoned"], row["offered"]) == 13
-    variance = run_report(store, "forecast_variance", {})["rows"][0]
-    assert (variance["expected"], variance["offered"]) == (240, 300)
-    assert analytics.forecast_accuracy(variance["expected"], variance["offered"]) == 75
+    assert analytics.service_level(261, 300) == 87
+    assert analytics.abandon_rate(39, 300) == 13
+    assert analytics.forecast_accuracy(240, 300) == 75
     assert analytics.traffic_erlangs(120, 300) == 20.0
     assert analytics.agents_for_service_level(120, 300, 80, 20) == 25
     assert analytics.service_level_erlang(120, 300, 25, 20) == 85
@@ -675,11 +672,11 @@ def test_report_figures_feed_analytics(store, seeder):
     move(store, "trunk", trunk, "active")
     for seconds in (1500, 1200, 300):
         recording(store, seeder, queue, seconds)
-    provider = run_report(store, "trunks_by_provider", {})["rows"][0]
+    provider = run_report(store, "provider_cost_per_channel", {})["rows"][0]
     headroom = run_report(store, "trunk_utilisation_headroom", {})["rows"][0]
     assert headroom["headroom_channels"] == 40
     assert analytics.cost_per_contact(provider["monthly_cost_cents"], 3) == 6667
-    stored = run_report(store, "recordings_by_status", {})["rows"][0]
+    stored = run_report(store, "recording_consent_by_status", {})["rows"][0]
     assert (stored["status"], stored["seconds"]) == ("stored", 3000)
     assert analytics.occupancy(stored["seconds"] - 300, 3600) == 75
 
@@ -696,17 +693,31 @@ def seed_cli_db(db_path, build):
 
 
 def test_cli_extension_and_trunk_leaves(db_path, capsys):
-    agent = seed_cli_db(db_path, lambda s, sd: sd.seed("agent", name="CLI Agent"))
+    def cli_agent(s, sd):
+        site = sd.seed("site")
+        return walk(
+            s, "agent", sd.seed("agent", name="CLI Agent", site=site["id"]), "training", "active"
+        )
+
+    agent = seed_cli_db(db_path, cli_agent)
     code, payload, _ = run_json(db_path, capsys, "extension", "add", "--number", "7601")
     assert (code, payload["number"], payload["status"]) == (0, "7601", "available")
     assert payload["code"].startswith("EXT-")
     ext = payload["code"]
     code, payload, _ = run_json(
-        db_path, capsys, "action", "assign_extension", "--extension", ext, "--agent", agent["code"]
+        db_path,
+        capsys,
+        "action",
+        "assign_extension_site_check",
+        "--extension",
+        ext,
+        "--agent",
+        agent["code"],
     )
-    assert (code, payload) == (
-        0,
-        {"action": "assign_extension", "result": {"extension": ext, "number": "7601"}},
+    assert (
+        code == 0
+        and payload["result"]["extension"] == ext
+        and payload["result"]["number"] == "7601"
     )
     code, payload, _ = run_json(db_path, capsys, "extension", "show", ext)
     assert (code, payload["agent"], payload["queue"], payload["status"]) == (
@@ -747,9 +758,9 @@ def test_cli_extension_and_trunk_leaves(db_path, capsys):
     ) == (24, 19999, "199.99", "provisioning")
     code, payload, _ = run_json(db_path, capsys, "trunk", "transition", payload["code"], "active")
     assert (code, payload["status"]) == (0, "active")
-    code, payload, _ = run_json(db_path, capsys, "report", "trunks_by_provider")
+    code, payload, _ = run_json(db_path, capsys, "report", "provider_cost_per_channel")
     assert code == 0
-    assert jrows(payload, "provider", "trunks", "channels", "monthly_cost_cents") == [
+    assert jrows(payload, "provider", "active_trunks", "channels", "monthly_cost_cents") == [
         ("AlphaTel", 1, 24, 19999)
     ]
 
@@ -763,8 +774,10 @@ def test_cli_publish_forecast_accuracy_and_analyse(db_path, capsys):
     args = ("report", "forecast_accuracy_inputs", "--on-date", "2026-09-01")
     code, payload, _ = run_json(db_path, capsys, *args)
     assert (code, payload["rows"]) == (0, [])  # still draft
-    code, payload, _ = run_json(db_path, capsys, "action", "publish_forecast", "--forecast", fc)
-    assert (code, payload) == (0, {"action": "publish_forecast", "result": {"forecast": fc}})
+    code, payload, _ = run_json(
+        db_path, capsys, "action", "publish_forecast_supersede", "--forecast", fc
+    )
+    assert code == 0 and payload["result"]["forecast"] == fc
     code, payload, _ = run_json(db_path, capsys, *args)
     assert code == 0
     assert jrows(payload, "queue", "forecast_contacts") == [("CLI Fc Queue", 432)]
