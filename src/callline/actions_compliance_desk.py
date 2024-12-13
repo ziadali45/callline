@@ -37,13 +37,14 @@ def escalate_overdue_finding(ctx: ActionContext) -> dict[str, Any]:
     done = finding
     if finding["status"] == "open":
         done = ctx.move("audit_finding", finding["id"], "in_progress", reason)
-    return {
-        "finding": done["code"],
-        "severity_from": finding["severity"],
-        "severity_to": raised,
-        "status": done["status"],
-        "days_overdue": days_overdue,
-    }
+    return ctx.result_of(
+        done,
+        "finding",
+        "status",
+        severity_from=finding["severity"],
+        severity_to=raised,
+        days_overdue=days_overdue,
+    )
 
 
 @action(
@@ -79,12 +80,7 @@ def close_data_request_guard(ctx: ActionContext) -> dict[str, Any]:
         )
     done = ctx.move("data_request", request["id"], "fulfilled", reason)
     late_days = max(0, ctx.age_days(completed_on, request["due_on"]))
-    return {
-        "request": done["code"],
-        "kind": done["kind"],
-        "status": done["status"],
-        "late_days": late_days,
-    }
+    return ctx.result_of(done, "request", "kind", "status", late_days=late_days)
 
 
 @action(
@@ -109,9 +105,4 @@ def withdraw_consent_cascade_guard(ctx: ActionContext) -> dict[str, Any]:
     codes = [str(row[1]) for row in rows]
     for row in rows:
         ctx.move("consent_record", int(row[0]), "withdrawn", reason)
-    return {
-        "consent": consent["code"],
-        "customer_ref": consent["customer_ref"],
-        "withdrawn": len(codes),
-        "codes": codes,
-    }
+    return ctx.result_of(consent, "consent", "customer_ref", withdrawn=len(codes), codes=codes)

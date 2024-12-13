@@ -94,6 +94,8 @@ def flow(*statuses: str, **extra: tuple[str, ...]) -> dict[str, tuple[str, ...]]
     transitions[statuses[-1]] = ()
     for status, targets in extra.items():
         transitions[status] = tuple(dict.fromkeys(transitions.get(status, ()) + targets))
+        for target in targets:
+            transitions.setdefault(target, ())
     return transitions
 
 

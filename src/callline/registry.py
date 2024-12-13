@@ -55,6 +55,10 @@ for _spec in ENTITIES.values():
     for _field in _spec.ref_fields():
         if _field.ref not in ENTITIES:
             raise ValueError(f"{_spec.name}.{_field.name} references unknown {_field.ref}")
+    for _status, _targets in _spec.transitions.items():
+        for _target in _targets:
+            if _target not in _spec.transitions:
+                raise ValueError(f"{_spec.name}.{_status} targets undeclared {_target}")
     for _unique in _spec.unique:
         for _column in _unique:
             if _spec.field_named(_column) is None:

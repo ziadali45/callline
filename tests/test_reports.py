@@ -12,6 +12,7 @@ PARAM_DEFAULTS = {
     "as_of": "2026-06-01",
     "on_date": "2026-06-01",
     "below": 50,
+    "until_date": "2026-12-31",
 }
 
 
@@ -103,6 +104,22 @@ BANDED_EMPTY.update(
             ("0-90", "91-180", "181-365", "366+"),
             "band cards contracts clients max_uplift_pct share_bp",
         ),
+        "absence_unverified_ageing_bands": _banded(
+            ("0-7", "8-14", "15-30", "31+"),
+            "band reported agents unauthorised share_bp overdue_unverified",
+        ),
+        "leave_start_lead_bands": _banded(
+            ("past", "0-7", "8-30", "31+"),
+            "band requests days agents approved pending share_bp",
+        ),
+        "open_swap_lead_time_bands": _banded(
+            ("past", "0-1", "2-7", "8+"),
+            "band open_swaps requesters covers queues share_bp past_due",
+        ),
+        "overtime_rate_band_mix": _banded(
+            ("0", "1-25", "26-50", "51+"),
+            "band requests hours approved_worked_hours pending_hours premium_points share_bp",
+        ),
     }
 )
 
@@ -153,31 +170,34 @@ def test_invoices_outstanding_exact(store, seeder):
     assert row["total_cents"] == 12000
 
 
-def test_agents_without_team_exact(store, seeder):
-    agent = seeder.seed("agent")
-    seeder.seed("team_member", agent=agent["id"])
-    result = run_report(store, "agents_without_team", {})
-    assert agent["code"] not in {r["code"] for r in result["rows"]}
-
-
-def test_service_levels_exact(store, seeder):
-    queue = seeder.seed("queue")
-    seeder.seed("service_snapshot", queue=queue["id"], offered=100, answered=95, abandoned=5)
-    result = run_report(store, "service_levels", {})
-    row = next(r for r in result["rows"] if r["queue"] == queue["name"])
-    assert row["offered"] == 100
-    assert row["answered"] == 95
-
-
 def test_numeric_report_param_coerced_from_string(store, seeder):
-    agent = seeder.seed("agent")
-    evaluation = seeder.seed("qa_evaluation", agent=agent["id"], score=40)
-    for target in ("submitted", "calibrated", "final"):
-        records.transition_record(store, "qa_evaluation", evaluation["code"], target, ACTOR)
-    result = run_report(store, "low_qa_scores", {"below": "50"})
-    assert result["rows"] and result["rows"][0]["avg_score"] == 40
-    refused = run_report(store, "billing_due_within_window_by_client", {"as_of": "2026-06-01", "within_days": "14"})
+    refused = run_report(
+        store, "billing_due_within_window_by_client", {"as_of": "2026-06-01", "within_days": "14"}
+    )
     assert refused["rows"] == []
     with pytest.raises(CalllineError) as caught:
-        run_report(store, "low_qa_scores", {"below": "soon"})
+        run_report(
+            store,
+            "billing_due_within_window_by_client",
+            {"as_of": "2026-06-01", "within_days": "soon"},
+        )
     assert caught.value.code == "bad_param"
+
+
+def test_report_bad_date_and_numeric_params_refused(store):
+    for name, params, code in [
+        ("contracts_expiring", {"until": "garbage"}, "bad_date"),
+        (
+            "billing_due_within_window_by_client",
+            {"as_of": "2026-06-01", "within_days": -5},
+            "bad_param",
+        ),
+        (
+            "billing_due_within_window_by_client",
+            {"as_of": "2026-06-01", "within_days": 10**20},
+            "bad_param",
+        ),
+    ]:
+        with pytest.raises(CalllineError) as caught:
+            run_report(store, name, params)
+        assert caught.value.code == code

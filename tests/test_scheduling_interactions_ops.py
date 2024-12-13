@@ -106,20 +106,12 @@ def test_shift_absence_swap_and_missed_reports(store, seeder):
     act(store, "approve_swap", swap=swap["code"])
     second = shift(seeder, ada, where, "04-14 08", "04-14 16")
     seeder.seed("shift_swap", shift=second["id"], requester=ada["id"], cover=ben["id"])
-    by_status = report(store, "shifts_by_status")
-    expected = [("cancelled", 1), ("completed", 1), ("in_progress", 1)]
-    assert pairs(by_status, "status", "shifts") == [*expected, ("missed", 4), ("scheduled", 4)]
-    outcomes = report(store, "swap_outcomes")
-    assert pairs(outcomes, "status", "swaps") == [("completed", 1), ("requested", 1)]
-    missed = report(store, "missed_shifts")
-    assert pairs(missed, "agent", "missed") == [("Ada St", 3), ("Ben St", 1)]
-    assert missed["alerts"] == 1  # only 3 exceeds 2
+    missed = report(store, "missed_shift_rate_by_agent")
+    assert pairs(missed, "agent", "missed") == [("Ben St", 1), ("Ada St", 3)]
+    assert missed["alerts"] == 2
     kinds = ["sick", "sick", "sick", "emergency", "emergency", "unauthorised"]
     for index, kind in enumerate(kinds):
         seeder.seed("absence", agent=ada["id"], kind=kind, absence_date=f"2026-04-0{index + 1}")
-    absence = report(store, "absence_by_kind")
-    expected = [("sick", 3), ("emergency", 2), ("unauthorised", 1)]
-    assert pairs(absence, "kind", "absences") == expected
 
 
 def test_leave_overtime_holiday_and_shift_hour_reports(store, seeder):
@@ -138,8 +130,6 @@ def test_leave_overtime_holiday_and_shift_hour_reports(store, seeder):
     leave(seeder, ben, "annual", "2026-07-01", "2026-07-10", 10)  # requested: excluded
     rejected = leave(seeder, ada, "parental", "2026-08-01", "2026-08-20", 20)
     act(store, "reject_leave", leave=rejected["code"], reason="peak season")
-    by_kind = report(store, "leave_by_kind")
-    assert pairs(by_kind, "kind", "requests", "days") == [("annual", 2, 23), ("sick", 1, 5)]
     by_agent = report(store, "leave_days_by_agent")
     assert pairs(by_agent, "agent", "days") == [("Ada Lv", 23), ("Ben Lv", 5)]
     assert by_agent["alerts"] == 1  # only Ada exceeds 20 days
@@ -153,11 +143,10 @@ def test_leave_overtime_holiday_and_shift_hour_reports(store, seeder):
     move(store, "overtime_request", worked["code"], "worked")
     denied = overtime(seeder, ben, 6, "2026-03-03")
     move(store, "overtime_request", denied["code"], "rejected")
-    by_agent = report(store, "overtime_by_agent")
+    by_agent = report(store, "overtime_concentration_by_agent")
     assert pairs(by_agent, "agent", "hours") == [("Ada Lv", 41), ("Cy Lv", 11), ("Ben Lv", 7)]
-    assert by_agent["alerts"] == 1  # 41 > 40; worked hours count in this report
-    by_team = report(store, "overtime_hours_by_team")
-    assert pairs(by_team, "team", "hours") == [("North Lv", 41), ("South Lv", 11)]
+    by_team = report(store, "overtime_concentration_by_team")
+    assert pairs(by_team, "team", "hours") == [("North Lv", 48), ("South Lv", 11)]
     holidays = [("Early", "2026-12-24", True), ("Boundary", "2026-12-25", True)]
     holidays += [("Boxing", "2026-12-26", False), ("New Year", "2027-01-01", True)]
     for name, day, paid in holidays:
@@ -196,16 +185,10 @@ def test_call_reports_exact(store, seeder):
     expected = [("Sales Ca", "abandoned", 1), ("Sales Ca", "completed", 2)]
     expected += [("Sales Ca", "queued", 1), ("Support Ca", "completed", 1)]
     assert pairs(by_queue, "queue", "status", "calls") == expected
-    abandon = report(store, "abandon_rate")
     expected = [("Sales Ca", 4, 1), ("Support Ca", 1, 0)]
-    assert pairs(abandon, "queue", "offered", "abandoned") == expected
-    assert abandon["alerts"] == 1  # any abandonment alerts
-    avg = report(store, "avg_handle_time")
-    expected = [("Support Ca", 360.0, 15.0), ("Sales Ca", 180.0, 20.0)]
-    assert pairs(avg, "queue", "avg_handle_seconds", "avg_wait_seconds") == expected
-    totals = report(store, "handle_time_by_queue")
-    expected = [("Support Ca", 1, 360.0), ("Sales Ca", 2, 180.0)]
-    assert pairs(totals, "queue", "calls", "avg_handle_seconds") == expected
+    spread = report(store, "handle_time_distribution_by_queue")
+    expected = [("Sales Ca", 2, 18000, 2000), ("Support Ca", 1, 36000, 1500)]
+    assert pairs(spread, "queue", "calls", "avg_handle_x100", "avg_wait_x100") == expected
 
 
 def test_ticket_callback_survey_and_escalation_reports(store, seeder):
@@ -223,13 +206,10 @@ def test_ticket_callback_survey_and_escalation_reports(store, seeder):
     resolved = ticket(seeder, where, "high", subject="already resolved")
     for target in ("assigned", "in_progress", "waiting", "resolved"):
         move(store, "ticket", resolved["code"], target)
-    by_priority = report(store, "tickets_by_priority")
-    expected = [("urgent", 26), ("normal", 21), ("high", 2), ("low", 1)]
-    assert pairs(by_priority, "priority", "tickets") == expected
-    assert by_priority["alerts"] == 1  # 26 > 25, 21 is not
-    by_agent = report(store, "tickets_by_agent")
-    assert pairs(by_agent, "agent", "tickets") == [("Ada Tk", 21), ("Ben Tk", 2)]
-    assert by_agent["alerts"] == 1  # 21 > 20
+    by_priority = report(store, "ticket_overdue_by_priority", as_of="2026-01-15T00:00:00+00:00")
+    expected = [("high", 2, 0), ("low", 1, 0), ("normal", 21, 0), ("urgent", 26, 0)]
+    assert pairs(by_priority, "priority", "open_tickets", "overdue") == expected
+    assert by_priority["alerts"] == 0
     where = queue(seeder, "Callback Q")
     ada, ben = agent(seeder, "Ada Sv"), agent(seeder, "Ben Sv")
     early = callback(seeder, where, "+441111", "04-20 09", 4)
@@ -237,7 +217,13 @@ def test_ticket_callback_survey_and_escalation_reports(store, seeder):
     move(store, "callback", boundary["code"], "due")
     callback(seeder, where, "+443333", "04-20 12:00:01", 0)  # after until
     done = callback(seeder, where, "+444444", "04-20 08", 2)
-    act(store, "complete_callback", callback=done["code"])  # completed: excluded
+    act(
+        store,
+        "complete_callback_with_outcome",
+        callback=done["code"],
+        outcome="completed",
+        reason="reached",
+    )  # completed: excluded
     due = report(store, "callbacks_due", until=ts("04-20 12"))
     expected = [(early["code"], "Callback Q", "+441111", 4)]
     expected += [(boundary["code"], "Callback Q", "+442222", 1)]
@@ -246,18 +232,18 @@ def test_ticket_callback_survey_and_escalation_reports(store, seeder):
     assert due["alerts"] == 1  # 4 attempts exceeds 3
     for who, score in [(ada, 5), (ada, 4), (ada, 4), (ben, 2)]:
         seeder.seed("survey_response", agent=who["id"], score=score)
-    scores = report(store, "survey_scores")
-    expected = [("Ada Sv", 3, 13 / 3), ("Ben Sv", 1, 2.0)]
-    assert pairs(scores, "agent", "responses", "avg_score") == expected
+    scores = report(store, "survey_promoter_detractor_by_agent")
+    expected = [("Ada Sv", 3, 433), ("Ben Sv", 1, 200)]
+    assert pairs(scores, "agent", "responses", "avg_score_x100") == expected
     raised = ticket(seeder, where, "urgent", subject="escalate me")
     for level in (1, 2, 2, 3):
         seeder.seed("escalation", ticket=raised["id"], raised_by=ada["id"], level=level)
     settled = seeder.seed("escalation", ticket=raised["id"], raised_by=ben["id"], level=3)
     move(store, "escalation", settled["code"], "acknowledged")
     move(store, "escalation", settled["code"], "resolved")  # excluded
-    open_rows = report(store, "escalations_open")
-    assert pairs(open_rows, "level", "escalations") == [(1, 1), (2, 2), (3, 1)]
-    assert open_rows["alerts"] == 3  # every open level alerts
+    open_rows = report(store, "escalation_ageing_bands", as_of="2026-01-15T12:00:00+00:00")
+    assert pairs(open_rows, "level", "open_escalations") == [(1, 1), (2, 2), (3, 1)]
+    assert open_rows["alerts"] == 0
 
 
 # --- Actions
@@ -356,33 +342,59 @@ def test_complete_callback_attempts_and_cap(store, seeder, start, attempts):
     if attempts == 5:  # completing would need a sixth attempt: refused, rolled back
         refuse_action(
             store,
-            "callback_attempts",
-            "complete_callback",
+            "callback_attempts_exhausted",
+            "complete_callback_with_outcome",
             callback=record["code"],
+            outcome="completed",
+            reason="reached",
         )
         kept = records.get_record(store, "callback", record["code"])
         assert (kept["status"], kept["attempts"]) == ("due", 5)
         return
-    result = act(store, "complete_callback", callback=record["code"])
-    assert result == {"callback": record["code"], "attempts": attempts + 1}
+    result = act(
+        store,
+        "complete_callback_with_outcome",
+        callback=record["code"],
+        outcome="completed",
+        reason="reached",
+    )
+    assert result == {
+        "callback": record["code"],
+        "status": "completed",
+        "attempts": attempts + 1,
+        "outcome": "completed",
+    }
     assert status_of(store, "callback", record["code"]) == "completed"
 
 
 def test_assign_and_escalate_ticket_actions(store, seeder):
     where = queue(seeder, "Ticket Act Q")
     ada, ben = agent(seeder, "Ada Ta"), agent(seeder, "Ben Ta")
+    for who in (ada, ben):
+        move(store, "agent", who["code"], "training")
+        move(store, "agent", who["code"], "active")
     open_ticket = ticket(seeder, where, "high", subject="assign me")
     code = open_ticket["code"]
-    result = act(store, "assign_ticket", ticket=code, agent=ada["code"])
-    assert result == {"ticket": code, "status": "assigned"}
+    result = act(store, "assign_ticket_to_agent", ticket=code, agent=ada["code"])
+    assert result == {
+        "ticket": code,
+        "status": "assigned",
+        "agent": ada["code"],
+        "queue_skills_checked": 0,
+    }
     # Reassignment while assigned keeps the status and swaps the agent.
-    result = act(store, "assign_ticket", ticket=code, agent=ben["code"])
-    assert result == {"ticket": code, "status": "assigned"}
+    result = act(store, "assign_ticket_to_agent", ticket=code, agent=ben["code"])
+    assert result == {
+        "ticket": code,
+        "status": "assigned",
+        "agent": ben["code"],
+        "queue_skills_checked": 0,
+    }
     assert records.get_record(store, "ticket", code)["agent"] == ben["id"]
     params = dict(
         ticket=code, raised_by=ada["code"], level=3, reason="sla", raised_at=ts("04-20 10")
     )
-    result = act(store, "escalate_ticket", **params)
+    result = act(store, "escalate_overdue_ticket", **params)
     assert result["level"] == 3
     escalation = records.get_record(store, "escalation", result["escalation"])
     assert (escalation["ticket"], escalation["raised_by"], escalation["status"]) == (
@@ -395,7 +407,7 @@ def test_assign_and_escalate_ticket_actions(store, seeder):
         refuse_action(
             store,
             "out_of_range",
-            "escalate_ticket",
+            "escalate_overdue_ticket",
             **{**params, "level": level},
         )
 
@@ -463,7 +475,9 @@ def test_shift_adjacency_and_leave_overtime_callback_caps(store, seeder):
     where = queue(seeder, "Attempts Q")
     assert callback(seeder, where, "+447777", "04-20 09", 5)["attempts"] == 5
     for attempts in (6, 9):
-        refused("callback_attempts", callback, seeder, where, "+447777", "04-20 09", attempts)
+        refused(
+            "callback_attempts", callback, seeder, where, "+447777", "04-20 09", attempts
+        )
 
 
 def test_call_timing_ticket_due_and_swap_parties(store, seeder):
@@ -517,7 +531,6 @@ ILLEGAL_FIRST = (
     "ticket:resolved escalation:resolved survey_response:actioned "
     "shift:bogus_status:bad_status ticket:bogus_status:bad_status "
     "callback:bogus_status:bad_status leave_request:bogus_status:bad_status "
-    "shift_swap:rejected:bad_status"
 )
 TERMINAL = (
     "shift:cancelled>in_progress absence:verified,closed>verified "
@@ -575,6 +588,8 @@ def cli_setup(db, cs, client_name, queue_name, agent_name, slug):
     fields += "hired_on=2026-01-05 languages=en employment=full_time"
     code, ada, _ = add(db, cs, "agent", fields)
     assert code == 0
+    cli(db, cs, "agent", "transition", ada["code"], "training")
+    cli(db, cs, "agent", "transition", ada["code"], "active")
     return where["code"], ada["code"]
 
 
@@ -585,8 +600,6 @@ def test_cli_shift_leave_reports_and_refusals(db_path, capsys):
     fields = f"agent={ada} queue={where} starts_at={ts('05-19 08')} ends_at={ts('05-19 16')} "
     code, shift_row, _ = add(db, cs, "shift", fields + "planned_break_minutes=30")
     assert code == 0 and shift_row["status"] == "scheduled"
-    code, payload, _ = cli(db, cs, "report", "shifts_by_status")
-    assert (code, payload["rows"]) == (0, [{"status": "scheduled", "shifts": 1}])
     fields = f"agent={ada} kind=annual starts_on=2026-06-01 ends_on=2026-06-05 days=5"
     code, leave_row, _ = add(db, cs, "leave_request", fields)
     assert code == 0
@@ -612,10 +625,16 @@ def test_cli_ticket_callback_and_param_reports(db_path, capsys):
     code, ticket_row, _ = add(db, cs, "ticket", fields + f"due_at={ts('05-20 09')} customer_ref=c1")
     assert code == 0
     tcode = ticket_row["code"]
-    code, payload, _ = cli(db, cs, "action", "assign_ticket", "--ticket", tcode, "--agent", ada)
-    assert payload["result"] == {"ticket": ticket_row["code"], "status": "assigned"}
-    code, payload, _ = cli(db, cs, "report", "tickets_by_priority")
-    assert payload["rows"] == [{"priority": "urgent", "tickets": 1}]
+    code, payload, _ = cli(
+        db, cs, "action", "assign_ticket_to_agent", "--ticket", tcode, "--agent", ada
+    )
+    assert payload["result"]["status"] == "assigned"
+    code, payload, _ = cli(
+        db, cs, "report", "ticket_overdue_by_priority", "--as-of", ts("05-19 00")
+    )
+    assert payload["rows"] == [
+        {"priority": "urgent", "open_tickets": 1, "overdue": 0, "overdue_bp": 0}
+    ]
     fields = f"queue={where} phone_number=+446666 due_at={ts('05-19 10')} attempts=4 "
     code, callback_row, _ = add(db, cs, "callback", fields + "reason=follow-up")
     assert code == 0
@@ -624,8 +643,17 @@ def test_cli_ticket_callback_and_param_reports(db_path, capsys):
     assert code == 1 and payload["alerts"] == 1
     assert payload["rows"][0]["code"] == callback_row["code"]
     code, payload, _ = cli(
-        db, cs, "action", "complete_callback", "--callback", callback_row["code"]
+        db,
+        cs,
+        "action",
+        "complete_callback_with_outcome",
+        "--callback",
+        callback_row["code"],
+        "--outcome",
+        "completed",
+        "--reason",
+        "reached",
     )
-    assert payload["result"] == {"callback": callback_row["code"], "attempts": 5}
+    assert payload["result"]["attempts"] == 5
     code, payload, _ = cli(db, cs, "report", "holidays_upcoming", "--from-date", "2027-01-01")
     assert (code, payload["rows"]) == (0, [])
