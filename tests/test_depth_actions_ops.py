@@ -208,9 +208,9 @@ def test_people_queues_depth_actions(store, seeder):
         resolution_hours=4,
     )
     assert (
-        act(store, "activate_sla_policy_depth_guard", policy=policy["code"], reason="policy agreed")[
-            "status"
-        ]
+        act(
+            store, "activate_sla_policy_depth_guard", policy=policy["code"], reason="policy agreed"
+        )["status"]
         == "active"
     )
     assert (
@@ -295,6 +295,157 @@ def test_workforce_campaigns_depth_actions(store, seeder):
     script = seeder.seed("script", name="Opening", version=1)
     assert (
         act(store, "approve_script_guard", script=script["code"], reason="compliance approved")[
+            "status"
+        ]
+        == "approved"
+    )
+
+
+def test_quality_interactions_depth_actions(store, seeder):
+    import callline.actions_interactions_depth
+    import callline.actions_quality_depth  # noqa: F401
+
+    maya = named_agent(seeder, "Maya")
+    eve = named_agent(seeder, "Eve")
+    criterion = seeder.seed("qa_criterion", name="Compliance", category="legal", weight=50)
+    walk_record(store, "qa_criterion", criterion, "active")
+    assert (
+        act(
+            store,
+            "retire_qa_criterion_guard",
+            criterion=criterion["code"],
+            reason="replaced by new criterion",
+        )["status"]
+        == "retired"
+    )
+    evaluation = seeder.seed("qa_evaluation", agent=maya["id"], evaluator=eve["id"], score=90)
+    assert (
+        act(store, "submit_qa_guard", evaluation=evaluation["code"], reason="evaluation complete")[
+            "status"
+        ]
+        == "submitted"
+    )
+    course = seeder.seed("training_course", name="Skills", category="skills", capacity=10)
+    assert (
+        act(store, "open_training_course_guard", course=course["code"], reason="enrolment open")[
+            "status"
+        ]
+        == "open"
+    )
+    review = seeder.seed("performance_review", agent=maya["id"], reviewer=eve["id"], rating=4)
+    assert (
+        act(store, "share_review_guard", review=review["code"], reason="review shared")["status"]
+        == "shared"
+    )
+    queue = seeder.seed("queue", name="Depth Q")
+    call = seeder.seed("call", queue=queue["id"], agent=maya["id"])
+    assert (
+        act(store, "ring_call_guard", call=call["code"], reason="agent available")["status"]
+        == "ringing"
+    )
+    item = seeder.seed("interaction", queue=queue["id"], channel="chat", customer_ref="c1")
+    assert (
+        act(
+            store, "pend_interaction_guard", interaction=item["code"], reason="waiting on customer"
+        )["status"]
+        == "pending"
+    )
+    callback = seeder.seed("callback", queue=queue["id"], agent=maya["id"], attempts=0)
+    assert (
+        act(store, "due_callback_guard", callback=callback["code"], reason="due time reached")[
+            "status"
+        ]
+        == "due"
+    )
+    ticket = seeder.seed("ticket", queue=queue["id"], agent=maya["id"])
+    escalation = seeder.seed("escalation", ticket=ticket["id"], raised_by=maya["id"], level=1)
+    assert (
+        act(
+            store,
+            "acknowledge_escalation_depth_guard",
+            escalation=escalation["code"],
+            reason="team lead aware",
+        )["status"]
+        == "acknowledged"
+    )
+
+
+def test_clients_scheduling_depth_actions(store, seeder):
+    import callline.actions_clients_depth
+    import callline.actions_scheduling_depth  # noqa: F401
+
+    maya = named_agent(seeder, "Maya")
+    ben = named_agent(seeder, "Ben")
+    client = seeder.seed("client", name="Acme", industry="retail")
+    assert (
+        act(store, "activate_client_depth_guard", client=client["code"], reason="contract signed")[
+            "status"
+        ]
+        == "active"
+    )
+    contract = seeder.seed("contract", client=client["id"], name="Core", monthly_fee=100000)
+    assert (
+        act(
+            store,
+            "activate_contract_depth_guard",
+            contract=contract["code"],
+            reason="service starting",
+        )["status"]
+        == "active"
+    )
+    card = seeder.seed("rate_card", contract=contract["id"], name="Base", per_minute=20)
+    assert (
+        act(
+            store, "activate_rate_card_depth_guard", rate_card=card["code"], reason="pricing agreed"
+        )["status"]
+        == "active"
+    )
+    invoice = seeder.seed(
+        "client_invoice", contract=contract["id"], subtotal=40000, tax=8000, total=48000
+    )
+    note = seeder.seed("credit_note", invoice=invoice["id"], amount=2000)
+    assert (
+        act(store, "issue_credit_note_guard", credit_note=note["code"], reason="goodwill approved")[
+            "status"
+        ]
+        == "issued"
+    )
+    queue = seeder.seed("queue", name="Sched Q")
+    shift = seeder.seed(
+        "shift",
+        agent=maya["id"],
+        queue=queue["id"],
+        starts_at="2026-04-06T08:00:00+00:00",
+        ends_at="2026-04-06T16:00:00+00:00",
+    )
+    assert (
+        act(store, "start_shift_guard", shift=shift["code"], reason="agent logged in")["status"]
+        == "in_progress"
+    )
+    swap = seeder.seed("shift_swap", shift=shift["id"], requester=maya["id"], cover=ben["id"])
+    assert (
+        act(store, "approve_swap_depth_guard", swap=swap["code"], reason="cover confirmed")[
+            "status"
+        ]
+        == "approved"
+    )
+    absence = seeder.seed("absence", agent=maya["id"], kind="sick", absence_date="2026-04-07")
+    assert (
+        act(store, "verify_absence_depth_guard", absence=absence["code"], reason="evidence received")[
+            "status"
+        ]
+        == "verified"
+    )
+    leave = seeder.seed(
+        "leave_request",
+        agent=maya["id"],
+        kind="annual",
+        starts_on="2026-05-01",
+        ends_on="2026-05-05",
+        days=5,
+    )
+    assert (
+        act(store, "approve_leave_depth_guard", leave=leave["code"], reason="cover arranged")[
             "status"
         ]
         == "approved"
