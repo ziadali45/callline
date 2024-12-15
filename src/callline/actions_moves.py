@@ -53,3 +53,40 @@ def simple_move(
         reason_param="reason" if reason else None,
         result_fields=result_fields,
     )
+
+
+def guarded_action(
+    name: str,
+    group: str,
+    help_text: str,
+    entity: str,
+    *,
+    allowed: tuple[str, ...],
+    target: str,
+    blockers: tuple[tuple[str, str, str], ...] = (),
+    fields: tuple[str, ...] = (),
+    tally_queries: dict[str, str] | None = None,
+) -> None:
+    """Register a guarded move declared as data, with no handler body.
+
+    Status, reason, and blocker refusals plus the result shape are the
+    shared guarded-move contract; the declaration carries only what
+    differs between actions.
+    """
+    spec = ActionSpec(name, group, help_text, (ref(entity, entity), text("reason")))
+
+    def handler(ctx: ActionContext) -> dict[str, Any]:
+        return ctx.guarded(
+            entity,
+            entity,
+            allowed=allowed,
+            status_code=f"{entity}_not_{allowed[0]}",
+            status_message=f"only a {allowed[0]} {entity.replace('_', ' ')} may move to {target}",
+            target=target,
+            reason_code=f"{entity}_reason_short",
+            blockers=blockers,
+            fields=fields,
+            tally_queries=tally_queries,
+        )
+
+    _register(spec)(handler)
