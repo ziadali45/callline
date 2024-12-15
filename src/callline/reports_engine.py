@@ -17,9 +17,19 @@ from callline.store import Store
 
 REPORTS: dict[str, ReportSpec] = {}
 
-# Parameters compared numerically in SQL; CLI strings must be coerced
-# before binding or SQLite compares them as text.
-NUMERIC_PARAMS = frozenset({"within_days", "below"})  # plus *_days/*_count by name
+# Declared parameter kinds, one home: coercion follows this table,
+# never the parameter name. A report introducing a new parameter
+# declares its kind here; undeclared parameters bind as text.
+PARAM_KINDS = {
+    "as_of": "date",
+    "until": "date",
+    "on_date": "date",
+    "from_date": "date",
+    "until_date": "date",
+    "within_days": "int",
+    "below": "int",
+    "class": "text",
+}
 
 
 def declare(spec: ReportSpec) -> ReportSpec:
@@ -62,7 +72,7 @@ def run_report(store: Store, name: str, params: dict[str, object] | None = None)
         raise validation("missing_param", f"report {name} needs: {', '.join(missing)}")
     bound: dict[str, object] = {}
     for key, value in supplied.items():
-        if key in NUMERIC_PARAMS or key.endswith(("_days", "_count")):
+        if PARAM_KINDS.get(key) == "int":
             if isinstance(value, bool) or not isinstance(value, (int, str)):
                 raise validation("bad_param", f"report {name} parameter {key} must be an integer")
             try:
@@ -74,7 +84,7 @@ def run_report(store: Store, name: str, params: dict[str, object] | None = None)
             if not 0 <= number <= 1_000_000_000:
                 raise validation("bad_param", f"report {name} parameter {key} is out of range")
             bound[key] = number
-        elif key == "as_of" or key.endswith(("_on", "_date", "_until")) or key == "until":
+        elif PARAM_KINDS.get(key) == "date":
             try:
                 date.fromisoformat(str(value))
             except ValueError:
