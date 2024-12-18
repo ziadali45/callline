@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from callline import (
+    reports_queues_audit,
     reports_billing_ageing,
     reports_billing_desk,
     reports_campaign_desk,
@@ -71,6 +72,7 @@ from callline.reports_engine import REPORTS, report_or_fail, run_report
 from callline.specs import ReportSpec
 
 _MODULES = (
+    reports_queues_audit,
     reports_clients,
     reports_queues,
     reports_people,
