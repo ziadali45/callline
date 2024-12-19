@@ -304,4 +304,5 @@ def run_action(store: Store, name: str, params: dict[str, Any], actor: str) -> d
 
 
 from callline.actions_moves import move_action as move_action
+from callline.actions_moves import guarded_action as guarded_action
 from callline.actions_moves import simple_move as simple_move
