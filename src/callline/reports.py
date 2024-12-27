@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from callline import (
+    reports_quality_audit,
     reports_interactions_audit,
     reports_scheduling_audit,
     reports_people_audit,
@@ -76,6 +77,7 @@ from callline.reports_engine import REPORTS, report_or_fail, run_report
 from callline.specs import ReportSpec
 
 _MODULES = (
+    reports_quality_audit,
     reports_interactions_audit,
     reports_scheduling_audit,
     reports_people_audit,
