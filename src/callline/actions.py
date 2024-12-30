@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from callline import (
+    actions_campaigns_audit,
     actions_quality_audit,
     actions_interactions_audit,
     actions_scheduling_audit,
@@ -55,6 +56,7 @@ from callline.actions_engine import ACTIONS, action_or_fail, run_action
 from callline.specs import ActionSpec
 
 _MODULES = (
+    actions_campaigns_audit,
     actions_quality_audit,
     actions_interactions_audit,
     actions_scheduling_audit,
