@@ -39,7 +39,7 @@ REPORTS = [
 ]
 ENTITIES = ["call", "interaction", "callback", "ticket", "escalation", "survey_response"]
 ACTIONS = [
-    ("call_audit_abandoned_guard", "call", ["ringing", "answered", "completed"], "abandoned"),
+    ("call_audit_completed_guard", "call", ["ringing", "answered"], "completed"),
     ("interaction_audit_closed_guard", "interaction", ["pending", "resolved"], "closed"),
     ("callback_audit_cancelled_guard", "callback", ["due", "failed"], "cancelled"),
     (

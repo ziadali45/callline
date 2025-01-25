@@ -3,12 +3,12 @@
 from callline.actions_engine import guarded_action
 
 guarded_action(
-    "call_audit_abandoned_guard",
+    "call_audit_completed_guard",
     "interactions",
-    "Move a completed call to abandoned when no open dependents block it",
+    "Move an answered call to completed when no open dependents block it",
     "call",
-    allowed=("completed",),
-    target="abandoned",
+    allowed=("answered",),
+    target="completed",
     blockers=(
         (
             "SELECT COUNT(*) FROM survey_response WHERE call = ? AND status NOT IN ('actioned')",

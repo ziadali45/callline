@@ -11,7 +11,8 @@ guarded_action(
     target="waived",
     blockers=(
         (
-            "SELECT COUNT(*) FROM audit_finding WHERE compliance_check = ? AND status NOT IN ('accepted_risk')",
+            "SELECT COUNT(*) FROM audit_finding WHERE compliance_check = ? AND "
+            "status NOT IN ('accepted_risk')",
             "compliance_check_has_open_audit_finding",
             "open audit finding records block this move",
         ),

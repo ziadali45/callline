@@ -44,7 +44,8 @@ guarded_action(
     target="archived",
     blockers=(
         (
-            "SELECT COUNT(*) FROM training_enrollment WHERE course = ? AND status NOT IN ('dropped')",
+            "SELECT COUNT(*) FROM training_enrollment WHERE course = ? AND status "
+            "NOT IN ('dropped')",
             "training_course_has_open_training_enrollment",
             "open training enrollment records block this move",
         ),

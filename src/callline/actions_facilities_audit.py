@@ -70,7 +70,8 @@ guarded_action(
     target="active",
     blockers=(
         (
-            "SELECT COUNT(*) FROM software_license WHERE vendor = ? AND status NOT IN ('cancelled')",
+            "SELECT COUNT(*) FROM software_license WHERE vendor = ? AND status NOT "
+            "IN ('cancelled')",
             "vendor_has_open_software_license",
             "open software license records block this move",
         ),

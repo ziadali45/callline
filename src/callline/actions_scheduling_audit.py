@@ -11,7 +11,8 @@ guarded_action(
     target="cancelled",
     blockers=(
         (
-            "SELECT COUNT(*) FROM shift_swap WHERE shift = ? AND status NOT IN ('completed','rejected')",
+            "SELECT COUNT(*) FROM shift_swap WHERE shift = ? AND status NOT IN "
+            "('completed','rejected')",
             "shift_has_open_shift_swap",
             "open shift swap records block this move",
         ),
