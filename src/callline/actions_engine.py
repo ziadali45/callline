@@ -303,6 +303,6 @@ def run_action(store: Store, name: str, params: dict[str, Any], actor: str) -> d
     return {"action": name, "result": result}
 
 
-from callline.actions_moves import move_action as move_action
-from callline.actions_moves import guarded_action as guarded_action
-from callline.actions_moves import simple_move as simple_move
+from callline.actions_moves import guarded_action as guarded_action  # noqa: E402
+from callline.actions_moves import move_action as move_action  # noqa: E402
+from callline.actions_moves import simple_move as simple_move  # noqa: E402

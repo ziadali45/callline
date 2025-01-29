@@ -431,9 +431,9 @@ def test_clients_scheduling_depth_actions(store, seeder):
     )
     absence = seeder.seed("absence", agent=maya["id"], kind="sick", absence_date="2026-04-07")
     assert (
-        act(store, "verify_absence_depth_guard", absence=absence["code"], reason="evidence received")[
-            "status"
-        ]
+        act(
+            store, "verify_absence_depth_guard", absence=absence["code"], reason="evidence received"
+        )["status"]
         == "verified"
     )
     leave = seeder.seed(

@@ -291,7 +291,9 @@ def test_handle_time_and_outcome_reports_exact(store, seeder):
     queues = report_result(store, "handle_time_distribution_by_queue")
     assert queues["alerts"] == 1
     keys = "queue calls min_handle max_handle avg_handle_x100 short_calls long_calls long_bp"
-    assert row_tuples(queues, keys + " talk_seconds wrapup_seconds avg_wait_x100 wrapup_share_bp") == [
+    assert row_tuples(
+        queues, keys + " talk_seconds wrapup_seconds avg_wait_x100 wrapup_share_bp"
+    ) == [
         ("Support", 5, 120, 1800, 60000, 2, 2, 4000, 2490, 510, 3540, 1700),
         ("Digital", 2, 120, 300, 21000, 1, 0, 0, 300, 120, 1000, 2857),
     ]
