@@ -52,6 +52,7 @@ from callline import (
     reports_quality_training,
     reports_queues,
     reports_queues_audit,
+    reports_queues_dependents,
     reports_queues_depth,
     reports_queues_desk,
     reports_queues_insight,
@@ -83,6 +84,7 @@ from callline.reports_engine import REPORTS, report_or_fail, run_report
 from callline.specs import ReportSpec
 
 _MODULES = (
+    reports_queues_dependents,
     reports_finance_audit,
     reports_facilities_audit,
     reports_compliance_audit,
