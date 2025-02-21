@@ -41,6 +41,7 @@ from callline import (
     reports_interactions_insight,
     reports_people,
     reports_people_audit,
+    reports_people_dependents,
     reports_people_depth,
     reports_people_desk,
     reports_people_insight,
@@ -85,6 +86,7 @@ from callline.reports_engine import REPORTS, report_or_fail, run_report
 from callline.specs import ReportSpec
 
 _MODULES = (
+    reports_people_dependents,
     reports_clients_dependents,
     reports_queues_dependents,
     reports_finance_audit,
