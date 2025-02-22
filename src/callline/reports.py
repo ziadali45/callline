@@ -63,6 +63,7 @@ from callline import (
     reports_roster_leave,
     reports_scheduling,
     reports_scheduling_audit,
+    reports_scheduling_dependents,
     reports_scheduling_depth,
     reports_scheduling_desk,
     reports_scheduling_desk_load,
@@ -86,6 +87,7 @@ from callline.reports_engine import REPORTS, report_or_fail, run_report
 from callline.specs import ReportSpec
 
 _MODULES = (
+    reports_scheduling_dependents,
     reports_people_dependents,
     reports_clients_dependents,
     reports_queues_dependents,
