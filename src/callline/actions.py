@@ -47,6 +47,7 @@ from callline import (
     actions_queues_insight,
     actions_roster_desk,
     actions_scheduling_audit,
+    actions_scheduling_dependents,
     actions_scheduling_depth,
     actions_scheduling_desk,
     actions_scheduling_insight,
@@ -64,6 +65,7 @@ from callline.actions_engine import ACTIONS, action_or_fail, run_action
 from callline.specs import ActionSpec
 
 _MODULES = (
+    actions_scheduling_dependents,
     actions_people_dependents,
     actions_clients_dependents,
     actions_queues_dependents,
