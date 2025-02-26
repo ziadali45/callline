@@ -9,6 +9,7 @@ from callline import (
     reports_campaign_yield,
     reports_campaigns,
     reports_campaigns_audit,
+    reports_campaigns_dependents,
     reports_campaigns_depth,
     reports_campaigns_insight,
     reports_clients,
@@ -89,6 +90,7 @@ from callline.reports_engine import REPORTS, report_or_fail, run_report
 from callline.specs import ReportSpec
 
 _MODULES = (
+    reports_campaigns_dependents,
     reports_quality_dependents,
     reports_interactions_dependents,
     reports_scheduling_dependents,
