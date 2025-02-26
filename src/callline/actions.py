@@ -38,6 +38,7 @@ from callline import (
     actions_people_desk,
     actions_people_insight,
     actions_quality_audit,
+    actions_quality_dependents,
     actions_quality_depth,
     actions_quality_desk,
     actions_quality_insight,
@@ -66,6 +67,7 @@ from callline.actions_engine import ACTIONS, action_or_fail, run_action
 from callline.specs import ActionSpec
 
 _MODULES = (
+    actions_quality_dependents,
     actions_interactions_dependents,
     actions_scheduling_dependents,
     actions_people_dependents,
