@@ -75,6 +75,7 @@ from callline import (
     reports_service_load,
     reports_telephony,
     reports_telephony_audit,
+    reports_telephony_dependents,
     reports_telephony_depth,
     reports_telephony_desk,
     reports_telephony_insight,
@@ -90,6 +91,7 @@ from callline.reports_engine import REPORTS, report_or_fail, run_report
 from callline.specs import ReportSpec
 
 _MODULES = (
+    reports_telephony_dependents,
     reports_campaigns_dependents,
     reports_quality_dependents,
     reports_interactions_dependents,
