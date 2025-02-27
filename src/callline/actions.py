@@ -6,6 +6,7 @@ from callline import (
     actions_billing_desk,
     actions_campaign_desk,
     actions_campaigns_audit,
+    actions_campaigns_dependents,
     actions_campaigns_depth,
     actions_campaigns_insight,
     actions_clients_audit,
@@ -67,6 +68,7 @@ from callline.actions_engine import ACTIONS, action_or_fail, run_action
 from callline.specs import ActionSpec
 
 _MODULES = (
+    actions_campaigns_dependents,
     actions_quality_dependents,
     actions_interactions_dependents,
     actions_scheduling_dependents,
