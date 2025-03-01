@@ -61,6 +61,7 @@ from callline import (
     actions_telephony_desk,
     actions_telephony_insight,
     actions_workforce_audit,
+    actions_workforce_dependents,
     actions_workforce_depth,
     actions_workforce_desk,
     actions_workforce_insight,
@@ -69,6 +70,7 @@ from callline.actions_engine import ACTIONS, action_or_fail, run_action
 from callline.specs import ActionSpec
 
 _MODULES = (
+    actions_workforce_dependents,
     actions_telephony_dependents,
     actions_campaigns_dependents,
     actions_quality_dependents,
