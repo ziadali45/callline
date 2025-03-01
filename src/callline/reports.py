@@ -82,6 +82,7 @@ from callline import (
     reports_telephony_retention,
     reports_workforce,
     reports_workforce_audit,
+    reports_workforce_dependents,
     reports_workforce_depth,
     reports_workforce_desk,
     reports_workforce_insight,
@@ -91,6 +92,7 @@ from callline.reports_engine import REPORTS, report_or_fail, run_report
 from callline.specs import ReportSpec
 
 _MODULES = (
+    reports_workforce_dependents,
     reports_telephony_dependents,
     reports_campaigns_dependents,
     reports_quality_dependents,
