@@ -20,6 +20,7 @@ from callline import (
     reports_clients_insight,
     reports_clients_lifecycle,
     reports_compliance_audit,
+    reports_compliance_dependents,
     reports_compliance_depth,
     reports_compliance_desk,
     reports_compliance_insight,
@@ -92,6 +93,7 @@ from callline.reports_engine import REPORTS, report_or_fail, run_report
 from callline.specs import ReportSpec
 
 _MODULES = (
+    reports_compliance_dependents,
     reports_workforce_dependents,
     reports_telephony_dependents,
     reports_campaigns_dependents,
