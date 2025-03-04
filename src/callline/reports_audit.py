@@ -141,3 +141,32 @@ def declare_audit(*entities: str) -> None:
         _numeric_profile(spec)
         _horizon(spec)
         _references(spec)
+
+
+def _ageing(spec: EntitySpec) -> None:
+    entity = spec.name
+    report(
+        f"{entity}_ageing_audit",
+        spec.group,
+        f"{entity.replace('_', ' ')} ageing bands and dwell by status",
+        (
+            "SELECT status, COUNT(*) AS records, "
+            "SUM((unixepoch(:as_of) - unixepoch(created_at)) / 86400 <= 7) AS within_week, "
+            "SUM((unixepoch(:as_of) - unixepoch(created_at)) / 86400 BETWEEN 8 AND 30) "
+            "AS within_month, "
+            "SUM((unixepoch(:as_of) - unixepoch(created_at)) / 86400 BETWEEN 31 AND 90) "
+            "AS within_quarter, "
+            "SUM((unixepoch(:as_of) - unixepoch(created_at)) / 86400 > 90) AS older, "
+            "COALESCE(SUM((unixepoch(updated_at) - unixepoch(created_at)) / 3600),0) "
+            "AS dwell_hours_total, "
+            "COALESCE(MAX((unixepoch(updated_at) - unixepoch(created_at)) / 3600),0) "
+            f"AS dwell_hours_max FROM {entity} GROUP BY status ORDER BY status"
+        ),
+        alert=("older", 0),
+    )
+
+
+def declare_ageing(*entities: str) -> None:
+    """Declare ageing-band reports for each named entity."""
+    for name in entities:
+        _ageing(ENTITIES[name])
