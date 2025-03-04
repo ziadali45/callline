@@ -32,6 +32,7 @@ from callline import (
     reports_facilities_insight,
     reports_finance,
     reports_finance_audit,
+    reports_finance_dependents,
     reports_finance_depth,
     reports_finance_desk,
     reports_finance_insight,
@@ -94,6 +95,7 @@ from callline.reports_engine import REPORTS, report_or_fail, run_report
 from callline.specs import ReportSpec
 
 _MODULES = (
+    reports_finance_dependents,
     reports_facilities_dependents,
     reports_compliance_dependents,
     reports_workforce_dependents,
