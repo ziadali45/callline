@@ -170,3 +170,25 @@ def declare_ageing(*entities: str) -> None:
     """Declare ageing-band reports for each named entity."""
     for name in entities:
         _ageing(ENTITIES[name])
+
+
+def _trend(spec: EntitySpec) -> None:
+    entity = spec.name
+    report(
+        f"{entity}_monthly_trend_audit",
+        spec.group,
+        f"{entity.replace('_', ' ')} monthly creation trend by status",
+        (
+            "SELECT substr(created_at, 1, 7) AS month, status, COUNT(*) AS records, "
+            "COUNT(*) * 10000 / MAX((SELECT COUNT(*) FROM "
+            f"{entity}),1) AS share_bp, MIN(created_at) AS first_created, "
+            f"MAX(created_at) AS last_created FROM {entity} "
+            "GROUP BY month, status ORDER BY month, status"
+        ),
+    )
+
+
+def declare_trend(*entities: str) -> None:
+    """Declare monthly-trend reports for each named entity."""
+    for name in entities:
+        _trend(ENTITIES[name])
