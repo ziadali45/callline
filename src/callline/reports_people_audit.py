@@ -1,6 +1,6 @@
 """people audit reports, declared from entity specs."""
 
-from callline.reports_audit import declare_ageing, declare_audit
+from callline.reports_audit import declare_ageing, declare_audit, declare_trend
 
 declare_audit(
     "agent",
@@ -12,6 +12,15 @@ declare_audit(
 )
 
 declare_ageing(
+    "agent",
+    "team",
+    "team_member",
+    "agent_skill",
+    "shift_pattern",
+    "roster_entry",
+)
+
+declare_trend(
     "agent",
     "team",
     "team_member",
