@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- Audit depth across all twelve groups: status ledgers, dimension
+  breakdowns, numeric profiles, date horizons, reference targets,
+  ageing bands, monthly trends, dependent and parent-context rollups,
+  and guarded lifecycle moves declared as data.
+- Audit report shapes derive from entity specs in one builder instead
+  of copied per-group SQL; report parameter kinds are declared in one
+  table rather than inferred from parameter names.
+- Catalogue now declares 997 reports and 328 actions (1767 leaves).
+
 ## 0.4.0
 
 - Insight and depth reports and guarded actions across all twelve
