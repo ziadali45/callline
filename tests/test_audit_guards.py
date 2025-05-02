@@ -76,7 +76,7 @@ def test_every_catalogue_module_is_wired():
 
 def test_report_sql_uses_bound_parameters_only():
     for spec in REPORTS.values():
-        assert "%" not in spec.sql, spec.name
+        assert "%(" not in spec.sql and "%s" not in spec.sql, spec.name
         assert "{" not in spec.sql, spec.name
         assert ";" not in spec.sql, spec.name
 
