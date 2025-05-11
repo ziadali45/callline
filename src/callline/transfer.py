@@ -264,12 +264,14 @@ def restore(store: Store, source: Path) -> dict[str, Any]:
         finally:
             source_conn.close()
         os.chmod(staged, 0o600)
-        # Replace beside the live database first, then reopen the
-        # caller's handle so the store object stays usable.
+        # Close the live handle, drop stale WAL sidecars so they
+        # cannot replay over the restored file, replace beside it,
+        # then reopen so the store object stays usable.
+        store.conn.close()
+        for suffix in ("-wal", "-shm"):
+            Path(f"{store.path}{suffix}").unlink(missing_ok=True)
         os.replace(staged, store.path)
-        reopened = Store.open(store.path)
-        old_conn, store.conn = store.conn, reopened.conn
-        old_conn.close()
+        store.conn = Store.open(store.path).conn
     except (sqlite3.Error, OSError) as exc:
         staged.unlink(missing_ok=True)
         raise environment("restore_unwritable", f"cannot restore {source}: {exc}") from exc

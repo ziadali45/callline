@@ -16,7 +16,7 @@ from typing import Any
 from callline import __version__, observability, records, render
 from callline.actions import ACTIONS, run_action
 from callline.cli_system import system_command
-from callline.errors import CalllineError, environment, validation
+from callline.errors import CalllineError, NotFoundError, environment, validation
 from callline.money import parse_cents
 from callline.registry import ENTITIES, spec_or_fail
 from callline.reports import REPORTS, run_report
@@ -41,7 +41,12 @@ def _convert(store: Store, field: Field, raw: str) -> object:
         raise validation("bad_type", f"{field.name} {raw!r} is not true or false")
     if field.kind == "ref":
         # Code-first: a numeric record code wins over the numeric id.
-        return records.get_record(store, field.ref or "", raw)["id"]
+        # A missing reference is unusable input (exit 2), not a
+        # negative answer, matching the documented exit contract.
+        try:
+            return records.get_record(store, field.ref or "", raw)["id"]
+        except NotFoundError:
+            raise validation("unknown_ref", f"{field.name} {raw!r} does not exist") from None
     return raw
 
 

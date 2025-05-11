@@ -287,10 +287,7 @@ def run_action(store: Store, name: str, params: dict[str, Any], actor: str) -> d
             raise validation(
                 "bad_param", f"action {name} parameter {field.name} must be true or false"
             )
-        elif field.kind == "date" or (
-            field.kind == "text"
-            and (field.name == "as_of" or field.name.endswith(("_on", "_date", "_until")))
-        ):
+        elif field.kind == "date":
             try:
                 date.fromisoformat(str(value))
             except ValueError:
