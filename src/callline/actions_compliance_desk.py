@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ref, text
+from callline.specs import date_f, ref, text
 
 _NEXT_SEVERITY = {"low": "medium", "medium": "high", "high": "critical", "critical": "critical"}
 
@@ -15,7 +15,7 @@ _NEXT_SEVERITY = {"low": "medium", "medium": "high", "high": "critical", "critic
     "compliance",
     "Escalate an overdue audit finding one severity step",
     ref("finding", "audit_finding"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def escalate_overdue_finding(ctx: ActionContext) -> dict[str, Any]:
@@ -52,7 +52,7 @@ def escalate_overdue_finding(ctx: ActionContext) -> dict[str, Any]:
     "compliance",
     "Fulfil a data request once its guards clear",
     ref("request", "data_request"),
-    text("completed_on"),
+    date_f("completed_on"),
     text("reason"),
 )
 def close_data_request_guard(ctx: ActionContext) -> dict[str, Any]:

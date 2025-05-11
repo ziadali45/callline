@@ -13,7 +13,7 @@ from typing import Any
 
 from callline.actions_engine import ActionContext, action
 from callline.clock import parse_date
-from callline.specs import count, ref, text
+from callline.specs import count, date_f, ref, text
 
 
 @action(
@@ -90,7 +90,7 @@ def activate_prospect_with_contract(ctx: ActionContext) -> dict[str, Any]:
     "clients",
     "Flag a client's active contracts ending inside a window as expiring",
     ref("client", "client"),
-    text("as_of"),
+    date_f("as_of"),
     count("window_days"),
 )
 def flag_expiring_contracts(ctx: ActionContext) -> dict[str, Any]:

@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import money, ref, text
+from callline.specs import date_f, money, ref, text
 
 OPEN_LEAD = ("new", "queued", "contacted")
 ATTEMPT_CAP = 6
@@ -175,7 +175,7 @@ def retire_script_superseded(ctx: ActionContext) -> dict[str, Any]:
     "campaigns",
     "Archive a reviewed article replaced in its category",
     ref("article", "knowledge_article"),
-    text("reviewed_on"),
+    date_f("reviewed_on"),
     text("reason"),
 )
 def archive_knowledge_reviewed(ctx: ActionContext) -> dict[str, Any]:

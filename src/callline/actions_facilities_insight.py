@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ref, text
+from callline.specs import date_f, ref, text
 
 
 @action(
@@ -47,7 +47,7 @@ def suspend_vendor_guard(ctx: ActionContext) -> dict[str, Any]:
     "facilities",
     "Cancel an open purchase order before its expected date",
     ref("order", "purchase_order"),
-    text("decided_on"),
+    date_f("decided_on"),
     text("reason"),
 )
 def cancel_purchase_order_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -95,7 +95,7 @@ def cancel_purchase_order_guard(ctx: ActionContext) -> dict[str, Any]:
     "facilities",
     "Expire a licence on or after its expiry date",
     ref("license", "software_license"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def expire_software_license_guard(ctx: ActionContext) -> dict[str, Any]:

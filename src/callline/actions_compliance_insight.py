@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ref, text
+from callline.specs import date_f, ref, text
 
 
 @action(
@@ -51,7 +51,7 @@ def waive_check_guard(ctx: ActionContext) -> dict[str, Any]:
     "compliance",
     "Accept an open finding risk with a review date",
     ref("finding", "audit_finding"),
-    text("review_on"),
+    date_f("review_on"),
     text("reason"),
 )
 def accept_finding_risk_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -80,7 +80,7 @@ def accept_finding_risk_guard(ctx: ActionContext) -> dict[str, Any]:
     "compliance",
     "Reject an open data request with a stated basis",
     ref("request", "data_request"),
-    text("decided_on"),
+    date_f("decided_on"),
     text("reason"),
 )
 def reject_data_request_guard(ctx: ActionContext) -> dict[str, Any]:

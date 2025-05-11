@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ref, text
+from callline.specs import date_f, ref, text
 
 
 @action(
@@ -19,7 +19,7 @@ from callline.specs import ref, text
     "campaigns",
     "Complete an active or paused campaign after its window",
     ref("campaign", "campaign"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def complete_campaign_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -109,7 +109,7 @@ def activate_script_guard(ctx: ActionContext) -> dict[str, Any]:
     "campaigns",
     "Publish a draft knowledge article with a future review date",
     ref("article", "knowledge_article"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def publish_knowledge_guard(ctx: ActionContext) -> dict[str, Any]:

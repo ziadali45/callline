@@ -15,7 +15,7 @@ from typing import Any
 
 from callline.actions_engine import ActionContext, action
 from callline.clock import parse_date
-from callline.specs import money, ref, text
+from callline.specs import date_f, money, ref, text
 
 
 @action(
@@ -58,7 +58,7 @@ def assign_workstation_guard(ctx: ActionContext) -> dict[str, Any]:
     "facilities",
     "Retire an unheld headset aged at least two years",
     ref("headset", "headset_asset"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def retire_headset_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -92,8 +92,8 @@ def retire_headset_guard(ctx: ActionContext) -> dict[str, Any]:
     "facilities",
     "Renew a licence inside its expiry window as a successor",
     ref("license", "software_license"),
-    text("as_of"),
-    text("new_expires_on"),
+    date_f("as_of"),
+    date_f("new_expires_on"),
     money("annual_cost"),
 )
 def renew_software_license(ctx: ActionContext) -> dict[str, Any]:
@@ -161,7 +161,7 @@ def renew_software_license(ctx: ActionContext) -> dict[str, Any]:
     "facilities",
     "Receive an approved purchase order from an active vendor",
     ref("order", "purchase_order"),
-    text("received_on"),
+    date_f("received_on"),
     text("reason"),
 )
 def receive_purchase_order_guard(ctx: ActionContext) -> dict[str, Any]:

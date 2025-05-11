@@ -17,7 +17,7 @@ from typing import Any
 
 from callline.actions_engine import ActionContext, action
 from callline.clock import parse_date
-from callline.specs import count, money, pct, ref, text
+from callline.specs import count, date_f, money, pct, ref, text
 
 
 @action(
@@ -112,7 +112,7 @@ def apply_credit_partial(ctx: ActionContext) -> dict[str, Any]:
     "clients",
     "Suspend an active client whose overdue debt is aged enough",
     ref("client", "client"),
-    text("as_of"),
+    date_f("as_of"),
     count("threshold_days", minimum=1),
 )
 def suspend_client_overdue(ctx: ActionContext) -> dict[str, Any]:
@@ -149,8 +149,8 @@ def suspend_client_overdue(ctx: ActionContext) -> dict[str, Any]:
     "clients",
     "Renew a contract inside its expiry window as a successor",
     ref("contract", "contract"),
-    text("as_of"),
-    text("new_ends_on"),
+    date_f("as_of"),
+    date_f("new_ends_on"),
     money("monthly_fee"),
 )
 def renew_contract_window(ctx: ActionContext) -> dict[str, Any]:
