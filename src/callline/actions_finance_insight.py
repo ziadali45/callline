@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ref, text
+from callline.specs import date_f, ref, text
 
 
 @action(
@@ -19,7 +19,7 @@ from callline.specs import ref, text
     "finance",
     "Activate an approved budget inside its period",
     ref("budget", "budget"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def activate_budget_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -58,7 +58,7 @@ def activate_budget_guard(ctx: ActionContext) -> dict[str, Any]:
     "finance",
     "Reject an open expense claim with a stated basis",
     ref("claim", "expense_claim"),
-    text("decided_on"),
+    date_f("decided_on"),
     text("reason"),
 )
 def reject_expense_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -93,7 +93,7 @@ def reject_expense_guard(ctx: ActionContext) -> dict[str, Any]:
     "finance",
     "Approve a submitted timesheet after its period ends",
     ref("timesheet", "timesheet"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def approve_timesheet_guard(ctx: ActionContext) -> dict[str, Any]:

@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import count, ref, text
+from callline.specs import count, date_f, ref, text
 
 _RANKS = {"agent": 0, "qa": 1, "senior": 2, "team_lead": 3}
 
@@ -25,7 +25,7 @@ def _leads(ctx: ActionContext, team_id: object) -> int:
     ref("agent", "agent"),
     ref("team", "team"),
     text("role"),
-    text("joined_on"),
+    date_f("joined_on"),
     text("reason"),
 )
 def assign_agent_to_team_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -76,7 +76,7 @@ def assign_agent_to_team_guard(ctx: ActionContext) -> dict[str, Any]:
     "Promote a team member one role step with tenure and skill guards",
     ref("member", "team_member"),
     text("new_role"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def promote_team_member_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -121,8 +121,8 @@ def promote_team_member_guard(ctx: ActionContext) -> dict[str, Any]:
     "Renew an active agent skill without downgrading it",
     ref("agent_skill", "agent_skill"),
     count("level", minimum=1, maximum=5),
-    text("certified_on"),
-    text("expires_on"),
+    date_f("certified_on"),
+    date_f("expires_on"),
     text("reason"),
 )
 def renew_agent_skill_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -182,7 +182,7 @@ def renew_agent_skill_guard(ctx: ActionContext) -> dict[str, Any]:
     "people",
     "Retire a shift pattern with no future roster load",
     ref("pattern", "shift_pattern"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def retire_shift_pattern_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -215,7 +215,7 @@ def retire_shift_pattern_guard(ctx: ActionContext) -> dict[str, Any]:
     "people",
     "Disband a team once future roster load clears",
     ref("team", "team"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def disband_team_guard(ctx: ActionContext) -> dict[str, Any]:

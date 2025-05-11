@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ref, text
+from callline.specs import date_f, ref, text
 
 
 @action(
@@ -53,7 +53,7 @@ def activate_qa_criterion_guard(ctx: ActionContext) -> dict[str, Any]:
     "quality",
     "Cancel a scheduled coaching session ahead of time",
     ref("session", "coaching_session"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def cancel_coaching_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -113,7 +113,7 @@ def complete_training_course_guard(ctx: ActionContext) -> dict[str, Any]:
     "quality",
     "Share a draft performance review after its period",
     ref("review", "performance_review"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def share_performance_review_guard(ctx: ActionContext) -> dict[str, Any]:

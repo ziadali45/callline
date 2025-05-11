@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action, simple_move
-from callline.specs import count, ref, text
+from callline.specs import count, date_f, ref, text
 
 simple_move(
     "approve_leave",
@@ -54,7 +54,9 @@ def approve_swap(ctx: ActionContext) -> dict[str, Any]:
     return {"swap": done["code"], "shift": shift["code"], "cover": swap["cover"]}
 
 
-@action("publish_roster", "people", "Publish planned roster entries for a date", text("work_date"))
+@action(
+    "publish_roster", "people", "Publish planned roster entries for a date", date_f("work_date")
+)
 def publish_roster(ctx: ActionContext) -> dict[str, Any]:
     rows = ctx.store.conn.execute(
         "SELECT id FROM roster_entry WHERE work_date = ? AND status = 'planned' ORDER BY id",
@@ -70,7 +72,7 @@ def publish_roster(ctx: ActionContext) -> dict[str, Any]:
     "Enrol an agent on a training course",
     ref("course", "training_course"),
     ref("agent", "agent"),
-    text("enrolled_on"),
+    date_f("enrolled_on"),
 )
 def enrol_agent(ctx: ActionContext) -> dict[str, Any]:
     enrollment = ctx.create(
@@ -89,7 +91,7 @@ def enrol_agent(ctx: ActionContext) -> dict[str, Any]:
     "scheduling",
     "Record and verify an absence",
     ref("agent", "agent"),
-    text("absence_date"),
+    date_f("absence_date"),
     text("kind"),
 )
 def record_absence(ctx: ActionContext) -> dict[str, Any]:
@@ -111,7 +113,7 @@ def record_absence(ctx: ActionContext) -> dict[str, Any]:
     "Move an agent to another team",
     ref("agent", "agent"),
     ref("team", "team"),
-    text("joined_on"),
+    date_f("joined_on"),
 )
 def move_agent_team(ctx: ActionContext) -> dict[str, Any]:
     rows = ctx.store.conn.execute(
@@ -139,7 +141,7 @@ def move_agent_team(ctx: ActionContext) -> dict[str, Any]:
     ref("agent", "agent"),
     ref("skill", "skill"),
     count("level", minimum=1, maximum=5),
-    text("certified_on"),
+    date_f("certified_on"),
 )
 def certify_skill(ctx: ActionContext) -> dict[str, Any]:
     row = ctx.store.conn.execute(

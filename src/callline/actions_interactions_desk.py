@@ -13,7 +13,7 @@ from typing import Any
 
 from callline.actions_engine import ActionContext, action
 from callline.clock import parse_stamp
-from callline.specs import ref, text
+from callline.specs import date_f, ref, text
 
 
 @action(
@@ -22,7 +22,7 @@ from callline.specs import ref, text
     "Push a scheduled callback promise to a later time",
     ref("callback", "callback"),
     text("new_due_at"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def reschedule_callback_promise(ctx: ActionContext) -> dict[str, Any]:

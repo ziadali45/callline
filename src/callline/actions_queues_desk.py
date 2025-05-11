@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ref, text
+from callline.specs import date_f, ref, text
 
 
 @action(
@@ -172,7 +172,7 @@ def retire_disposition_guard(ctx: ActionContext) -> dict[str, Any]:
     "queues",
     "Approve a draft staffing plan inside the planning horizon",
     ref("plan", "staffing_plan"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def approve_staffing_plan_guard(ctx: ActionContext) -> dict[str, Any]:

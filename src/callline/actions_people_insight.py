@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ref, text
+from callline.specs import date_f, ref, text
 
 
 @action(
@@ -44,7 +44,7 @@ def start_training_guard(ctx: ActionContext) -> dict[str, Any]:
     "people",
     "Return an agent from leave with upcoming roster cover",
     ref("agent", "agent"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def return_from_leave_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -68,7 +68,7 @@ def return_from_leave_guard(ctx: ActionContext) -> dict[str, Any]:
     "people",
     "Expire an agent skill on or after its expiry date",
     ref("agent_skill", "agent_skill"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def expire_agent_skill_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -103,7 +103,7 @@ def expire_agent_skill_guard(ctx: ActionContext) -> dict[str, Any]:
     "people",
     "Cancel a future roster entry",
     ref("entry", "roster_entry"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def cancel_roster_entry_guard(ctx: ActionContext) -> dict[str, Any]:

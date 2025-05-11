@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ref, text
+from callline.specs import date_f, ref, text
 
 _EXPENSE_CAP_CENTS = 100000
 _EXPENSE_MAX_AGE_DAYS = 90
@@ -21,7 +21,7 @@ _EXPENSE_MAX_AGE_DAYS = 90
     "finance",
     "Approve a submitted expense claim within cap and age limits",
     ref("claim", "expense_claim"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def approve_expense_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -64,7 +64,7 @@ def approve_expense_guard(ctx: ActionContext) -> dict[str, Any]:
     "finance",
     "Pay an approved bonus award once",
     ref("award", "bonus_award"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def pay_bonus_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -98,7 +98,7 @@ def pay_bonus_guard(ctx: ActionContext) -> dict[str, Any]:
     "finance",
     "Close an active budget once its period ends",
     ref("budget", "budget"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def close_budget_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -133,7 +133,7 @@ def close_budget_guard(ctx: ActionContext) -> dict[str, Any]:
     "finance",
     "Pay an approved payroll run with no overlapping paid run",
     ref("run", "payroll_run"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def pay_payroll_guard(ctx: ActionContext) -> dict[str, Any]:
