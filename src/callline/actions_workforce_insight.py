@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ref, text
+from callline.specs import date_f, ref, text
 
 
 @action(
@@ -58,7 +58,7 @@ def supersede_forecast_guard(ctx: ActionContext) -> dict[str, Any]:
     "workforce",
     "Execute an approved staffing plan on its plan date",
     ref("plan", "staffing_plan"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def execute_staffing_plan_guard(ctx: ActionContext) -> dict[str, Any]:

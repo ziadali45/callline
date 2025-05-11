@@ -12,7 +12,7 @@ from datetime import date
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import count, ref, text
+from callline.specs import count, date_f, ref, text
 
 
 def _reason(ctx: ActionContext, code: str) -> str:
@@ -86,7 +86,7 @@ def approve_swap_with_fairness(ctx: ActionContext) -> dict[str, Any]:
     "scheduling",
     "Verify a reported absence once its evidence clears",
     ref("absence", "absence"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def verify_absence_guard(ctx: ActionContext) -> dict[str, Any]:
@@ -128,7 +128,7 @@ def verify_absence_guard(ctx: ActionContext) -> dict[str, Any]:
     "scheduling",
     "Approve overtime inside the monthly load cap",
     ref("request", "overtime_request"),
-    text("as_of"),
+    date_f("as_of"),
     count("cap_hours", minimum=1, maximum=744),
     text("reason"),
 )
@@ -231,7 +231,7 @@ def reject_leave_over_liability(ctx: ActionContext) -> dict[str, Any]:
     "scheduling",
     "Observe a holiday once its cover clears the floor",
     ref("holiday", "holiday"),
-    text("as_of"),
+    date_f("as_of"),
     count("min_agents", minimum=0, maximum=999),
     text("reason"),
 )

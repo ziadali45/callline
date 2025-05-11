@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ref, text
+from callline.specs import date_f, ref, text
 
 
 @action(
@@ -134,7 +134,7 @@ def start_ivr_testing_guard(ctx: ActionContext) -> dict[str, Any]:
     "telephony",
     "Delete a recording after retention lapses",
     ref("recording", "recording"),
-    text("as_of"),
+    date_f("as_of"),
     text("reason"),
 )
 def delete_recording_guard(ctx: ActionContext) -> dict[str, Any]:

@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import count, ref, text
+from callline.specs import count, date_f, ref, text
 
 
 def _require_cover_free(ctx: ActionContext, cover_id: int, starts_at: str, ends_at: str) -> None:
@@ -164,7 +164,7 @@ def complete_swap(ctx: ActionContext) -> dict[str, Any]:
     "mark_roster_worked",
     "scheduling",
     "Mark a published roster day worked for a queue",
-    text("work_date"),
+    date_f("work_date"),
     ref("queue", "queue"),
 )
 def mark_roster_worked(ctx: ActionContext) -> dict[str, Any]:

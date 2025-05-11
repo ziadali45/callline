@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from callline.actions_engine import ActionContext, action
-from callline.specs import ref, text
+from callline.specs import date_f, ref, text
 
 
 @action(
@@ -63,7 +63,7 @@ def close_absence_guard(ctx: ActionContext) -> dict[str, Any]:
     "scheduling",
     "Observe a declared holiday",
     ref("holiday", "holiday"),
-    text("as_of"),
+    date_f("as_of"),
 )
 def mark_holiday_observed_guard(ctx: ActionContext) -> dict[str, Any]:
     holiday = ctx.record("holiday", ctx.param("holiday"))
