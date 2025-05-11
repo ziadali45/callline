@@ -47,6 +47,7 @@ select = ["E", "F", "W", "I", "B", "S", "UP", "SIM", "RUF"]
 # validated against the live schema; values are always bound parameters.
 "src/callline/records.py" = ["S608"]
 "src/callline/reports_engine.py" = ["S608"]
+"src/callline/reports_audit.py" = ["S608"]
 "src/callline/store.py" = ["S608"]
 "src/callline/validators.py" = ["S608"]
 "src/callline/transfer.py" = ["S608"]
