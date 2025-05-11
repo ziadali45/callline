@@ -44,7 +44,7 @@ def test_lead_scenario_exact(store, seeder):
 
 
 def test_lead_attempt_scenario_exact(store, seeder):
-    record = seeder.seed("lead_attempt")
+    seeder.seed("lead_attempt")
     ledger = report_result(store, "lead_attempt_status_ledger_audit")
     assert sum(r["records"] for r in ledger["rows"]) >= 1
     assert sum(r["share_bp"] for r in ledger["rows"]) >= 9990
@@ -65,7 +65,7 @@ def test_script_scenario_exact(store, seeder):
 
 
 def test_knowledge_article_scenario_exact(store, seeder):
-    record = seeder.seed("knowledge_article")
+    seeder.seed("knowledge_article")
     ledger = report_result(store, "knowledge_article_status_ledger_audit")
     assert sum(r["records"] for r in ledger["rows"]) >= 1
     assert sum(r["share_bp"] for r in ledger["rows"]) >= 9990

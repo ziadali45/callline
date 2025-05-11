@@ -39,14 +39,14 @@ def test_lead_rollups_exact(store, seeder):
 
 
 def test_lead_attempt_rollups_exact(store, seeder):
-    record = seeder.seed("lead_attempt")
+    seeder.seed("lead_attempt")
     context = report_result(store, "lead_attempt_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("lead_code" in r for r in context["rows"])
 
 
 def test_script_rollups_exact(store, seeder):
-    record = seeder.seed("script")
+    seeder.seed("script")
     context = report_result(store, "script_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("queue_code" in r for r in context["rows"])

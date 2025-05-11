@@ -18,7 +18,7 @@ def test_site_scenario_exact(store, seeder):
 
 
 def test_workstation_scenario_exact(store, seeder):
-    record = seeder.seed("workstation")
+    seeder.seed("workstation")
     ledger = report_result(store, "workstation_status_ledger_audit")
     assert sum(r["records"] for r in ledger["rows"]) >= 1
     assert sum(r["share_bp"] for r in ledger["rows"]) >= 9990
