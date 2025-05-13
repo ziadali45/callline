@@ -18,35 +18,35 @@ def test_shift_rollups_exact(store, seeder):
 
 
 def test_shift_swap_rollups_exact(store, seeder):
-    record = seeder.seed("shift_swap")
+    seeder.seed("shift_swap")
     context = report_result(store, "shift_swap_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("shift_code" in r for r in context["rows"])
 
 
 def test_absence_rollups_exact(store, seeder):
-    record = seeder.seed("absence")
+    seeder.seed("absence")
     context = report_result(store, "absence_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("agent_code" in r for r in context["rows"])
 
 
 def test_leave_request_rollups_exact(store, seeder):
-    record = seeder.seed("leave_request")
+    seeder.seed("leave_request")
     context = report_result(store, "leave_request_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("agent_code" in r for r in context["rows"])
 
 
 def test_overtime_request_rollups_exact(store, seeder):
-    record = seeder.seed("overtime_request")
+    seeder.seed("overtime_request")
     context = report_result(store, "overtime_request_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("agent_code" in r for r in context["rows"])
 
 
 def test_holiday_rollups_exact(store, seeder):
-    record = seeder.seed("holiday")
+    seeder.seed("holiday")
     context = report_result(store, "holiday_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("site_code" in r for r in context["rows"])

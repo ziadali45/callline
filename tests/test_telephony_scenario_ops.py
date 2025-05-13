@@ -19,7 +19,7 @@ def test_trunk_scenario_exact(store, seeder):
 
 
 def test_extension_scenario_exact(store, seeder):
-    record = seeder.seed("extension")
+    seeder.seed("extension")
     ledger = report_result(store, "extension_status_ledger_audit")
     assert sum(r["records"] for r in ledger["rows"]) >= 1
     assert sum(r["share_bp"] for r in ledger["rows"]) >= 9990
@@ -40,7 +40,7 @@ def test_ivr_flow_scenario_exact(store, seeder):
 
 
 def test_ivr_node_scenario_exact(store, seeder):
-    record = seeder.seed("ivr_node")
+    seeder.seed("ivr_node")
     ledger = report_result(store, "ivr_node_status_ledger_audit")
     assert sum(r["records"] for r in ledger["rows"]) >= 1
     assert sum(r["share_bp"] for r in ledger["rows"]) >= 9990

@@ -18,7 +18,7 @@ def test_shift_scenario_exact(store, seeder):
 
 
 def test_shift_swap_scenario_exact(store, seeder):
-    record = seeder.seed("shift_swap")
+    seeder.seed("shift_swap")
     ledger = report_result(store, "shift_swap_status_ledger_audit")
     assert sum(r["records"] for r in ledger["rows"]) >= 1
     assert sum(r["share_bp"] for r in ledger["rows"]) >= 9990
@@ -27,7 +27,7 @@ def test_shift_swap_scenario_exact(store, seeder):
 
 
 def test_absence_scenario_exact(store, seeder):
-    record = seeder.seed("absence")
+    seeder.seed("absence")
     ledger = report_result(store, "absence_status_ledger_audit")
     assert sum(r["records"] for r in ledger["rows"]) >= 1
     assert sum(r["share_bp"] for r in ledger["rows"]) >= 9990
@@ -61,7 +61,7 @@ def test_overtime_request_scenario_exact(store, seeder):
 
 
 def test_holiday_scenario_exact(store, seeder):
-    record = seeder.seed("holiday")
+    seeder.seed("holiday")
     ledger = report_result(store, "holiday_status_ledger_audit")
     assert sum(r["records"] for r in ledger["rows"]) >= 1
     assert sum(r["share_bp"] for r in ledger["rows"]) >= 9990

@@ -6,14 +6,14 @@ from harness import report_result
 
 
 def test_trunk_rollups_exact(store, seeder):
-    record = seeder.seed("trunk")
+    seeder.seed("trunk")
     context = report_result(store, "trunk_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("site_code" in r for r in context["rows"])
 
 
 def test_extension_rollups_exact(store, seeder):
-    record = seeder.seed("extension")
+    seeder.seed("extension")
     context = report_result(store, "extension_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("agent_code" in r for r in context["rows"])
@@ -31,14 +31,14 @@ def test_ivr_flow_rollups_exact(store, seeder):
 
 
 def test_ivr_node_rollups_exact(store, seeder):
-    record = seeder.seed("ivr_node")
+    seeder.seed("ivr_node")
     context = report_result(store, "ivr_node_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("flow_code" in r for r in context["rows"])
 
 
 def test_recording_rollups_exact(store, seeder):
-    record = seeder.seed("recording")
+    seeder.seed("recording")
     context = report_result(store, "recording_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("call_code" in r for r in context["rows"])
