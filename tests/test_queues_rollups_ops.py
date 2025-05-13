@@ -27,14 +27,14 @@ def test_skill_rollups_exact(store, seeder):
 
 
 def test_queue_skill_rollups_exact(store, seeder):
-    record = seeder.seed("queue_skill")
+    seeder.seed("queue_skill")
     context = report_result(store, "queue_skill_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("queue_code" in r for r in context["rows"])
 
 
 def test_sla_policy_rollups_exact(store, seeder):
-    record = seeder.seed("sla_policy")
+    seeder.seed("sla_policy")
     context = report_result(store, "sla_policy_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("queue_code" in r for r in context["rows"])

@@ -30,7 +30,7 @@ def test_qa_evaluation_scenario_exact(store, seeder):
 
 
 def test_coaching_session_scenario_exact(store, seeder):
-    record = seeder.seed("coaching_session")
+    seeder.seed("coaching_session")
     ledger = report_result(store, "coaching_session_status_ledger_audit")
     assert sum(r["records"] for r in ledger["rows"]) >= 1
     assert sum(r["share_bp"] for r in ledger["rows"]) >= 9990

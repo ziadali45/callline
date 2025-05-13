@@ -19,7 +19,7 @@ def test_queue_scenario_exact(store, seeder):
 
 
 def test_skill_scenario_exact(store, seeder):
-    record = seeder.seed("skill")
+    seeder.seed("skill")
     ledger = report_result(store, "skill_status_ledger_audit")
     assert sum(r["records"] for r in ledger["rows"]) >= 1
     assert sum(r["share_bp"] for r in ledger["rows"]) >= 9990
@@ -54,7 +54,7 @@ def test_sla_policy_scenario_exact(store, seeder):
 
 
 def test_disposition_scenario_exact(store, seeder):
-    record = seeder.seed("disposition")
+    seeder.seed("disposition")
     ledger = report_result(store, "disposition_status_ledger_audit")
     assert sum(r["records"] for r in ledger["rows"]) >= 1
     assert sum(r["share_bp"] for r in ledger["rows"]) >= 9990

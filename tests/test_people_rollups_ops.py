@@ -29,14 +29,14 @@ def test_team_rollups_exact(store, seeder):
 
 
 def test_team_member_rollups_exact(store, seeder):
-    record = seeder.seed("team_member")
+    seeder.seed("team_member")
     context = report_result(store, "team_member_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("team_code" in r for r in context["rows"])
 
 
 def test_agent_skill_rollups_exact(store, seeder):
-    record = seeder.seed("agent_skill")
+    seeder.seed("agent_skill")
     context = report_result(store, "agent_skill_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("agent_code" in r for r in context["rows"])
@@ -51,7 +51,7 @@ def test_shift_pattern_rollups_exact(store, seeder):
 
 
 def test_roster_entry_rollups_exact(store, seeder):
-    record = seeder.seed("roster_entry")
+    seeder.seed("roster_entry")
     context = report_result(store, "roster_entry_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("agent_code" in r for r in context["rows"])

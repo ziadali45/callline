@@ -11,14 +11,14 @@ def test_qa_criterion_rollups_exact(store, seeder):
 
 
 def test_qa_evaluation_rollups_exact(store, seeder):
-    record = seeder.seed("qa_evaluation")
+    seeder.seed("qa_evaluation")
     context = report_result(store, "qa_evaluation_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("agent_code" in r for r in context["rows"])
 
 
 def test_coaching_session_rollups_exact(store, seeder):
-    record = seeder.seed("coaching_session")
+    seeder.seed("coaching_session")
     context = report_result(store, "coaching_session_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("agent_code" in r for r in context["rows"])
@@ -36,14 +36,14 @@ def test_training_course_rollups_exact(store, seeder):
 
 
 def test_training_enrollment_rollups_exact(store, seeder):
-    record = seeder.seed("training_enrollment")
+    seeder.seed("training_enrollment")
     context = report_result(store, "training_enrollment_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("course_code" in r for r in context["rows"])
 
 
 def test_performance_review_rollups_exact(store, seeder):
-    record = seeder.seed("performance_review")
+    seeder.seed("performance_review")
     context = report_result(store, "performance_review_parent_context_audit")
     assert sum(r["records"] for r in context["rows"]) >= 1
     assert all("agent_code" in r for r in context["rows"])

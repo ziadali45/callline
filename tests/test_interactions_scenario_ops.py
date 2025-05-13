@@ -43,7 +43,7 @@ def test_callback_scenario_exact(store, seeder):
 
 
 def test_ticket_scenario_exact(store, seeder):
-    record = seeder.seed("ticket")
+    seeder.seed("ticket")
     ledger = report_result(store, "ticket_status_ledger_audit")
     assert sum(r["records"] for r in ledger["rows"]) >= 1
     assert sum(r["share_bp"] for r in ledger["rows"]) >= 9990

@@ -6,7 +6,7 @@ from harness import report_result
 
 
 def test_agent_scenario_exact(store, seeder):
-    record = seeder.seed("agent")
+    seeder.seed("agent")
     ledger = report_result(store, "agent_status_ledger_audit")
     assert sum(r["records"] for r in ledger["rows"]) >= 1
     assert sum(r["share_bp"] for r in ledger["rows"]) >= 9990
@@ -27,7 +27,7 @@ def test_team_scenario_exact(store, seeder):
 
 
 def test_team_member_scenario_exact(store, seeder):
-    record = seeder.seed("team_member")
+    seeder.seed("team_member")
     ledger = report_result(store, "team_member_status_ledger_audit")
     assert sum(r["records"] for r in ledger["rows"]) >= 1
     assert sum(r["share_bp"] for r in ledger["rows"]) >= 9990
@@ -60,7 +60,7 @@ def test_shift_pattern_scenario_exact(store, seeder):
 
 
 def test_roster_entry_scenario_exact(store, seeder):
-    record = seeder.seed("roster_entry")
+    seeder.seed("roster_entry")
     ledger = report_result(store, "roster_entry_status_ledger_audit")
     assert sum(r["records"] for r in ledger["rows"]) >= 1
     assert sum(r["share_bp"] for r in ledger["rows"]) >= 9990
