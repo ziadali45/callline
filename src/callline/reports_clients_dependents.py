@@ -7,17 +7,19 @@ report(
     "clients",
     "client dependent records by parent status",
     (
-        "SELECT t.status AS status, COUNT(DISTINCT t.id) AS records, COUNT(DISTINCT c0.id) AS "
-        "contract_records, COALESCE(SUM(c0.status NOT IN ('ended')),0) AS contract_open, "
-        "COALESCE(SUM(c0.monthly_fee),0) AS contract_monthly_fee_total, COUNT(DISTINCT c1.id) "
-        "AS queue_records, COALESCE(SUM(c1.status NOT IN ('retired')),0) AS queue_open, "
-        "COALESCE(SUM(c1.priority),0) AS queue_priority_total, COUNT(DISTINCT c2.id) AS "
-        "campaign_records, COALESCE(SUM(c2.status NOT IN ('cancelled')),0) AS campaign_open, "
-        "COALESCE(SUM(c2.budget),0) AS campaign_budget_total, COUNT(DISTINCT c3.id) AS "
-        "complaint_records, COALESCE(SUM(c3.status NOT IN ('closed')),0) AS complaint_open FROM "
-        "client t LEFT JOIN contract c0 ON c0.client = t.id LEFT JOIN queue c1 ON c1.client = "
-        "t.id LEFT JOIN campaign c2 ON c2.client = t.id LEFT JOIN complaint c3 ON c3.client = "
-        "t.id GROUP BY t.status ORDER BY t.status "
+        "SELECT t.status AS status, COUNT(*) AS records, (SELECT COUNT(*) FROM contract WHERE "
+        "client = t.id) AS contract_records, (SELECT COUNT(*) FROM contract WHERE client = t.id "
+        "AND status NOT IN ('ended')) AS contract_open, (SELECT COALESCE(SUM(monthly_fee),0) "
+        "FROM contract WHERE client = t.id) AS contract_monthly_fee_total, (SELECT COUNT(*) "
+        "FROM queue WHERE client = t.id) AS queue_records, (SELECT COUNT(*) FROM queue WHERE "
+        "client = t.id AND status NOT IN ('retired')) AS queue_open, (SELECT "
+        "COALESCE(SUM(priority),0) FROM queue WHERE client = t.id) AS queue_priority_total, "
+        "(SELECT COUNT(*) FROM campaign WHERE client = t.id) AS campaign_records, (SELECT "
+        "COUNT(*) FROM campaign WHERE client = t.id AND status NOT IN ('cancelled')) AS "
+        "campaign_open, (SELECT COALESCE(SUM(budget),0) FROM campaign WHERE client = t.id) AS "
+        "campaign_budget_total, (SELECT COUNT(*) FROM complaint WHERE client = t.id) AS "
+        "complaint_records, (SELECT COUNT(*) FROM complaint WHERE client = t.id AND status NOT "
+        "IN ('closed')) AS complaint_open FROM client t GROUP BY t.status ORDER BY t.status "
     ),
 )
 
@@ -26,13 +28,15 @@ report(
     "clients",
     "contract dependent records by parent status",
     (
-        "SELECT t.status AS status, COUNT(DISTINCT t.id) AS records, COUNT(DISTINCT c0.id) AS "
-        "rate_card_records, COALESCE(SUM(c0.status NOT IN ('superseded')),0) AS rate_card_open, "
-        "COALESCE(SUM(c0.per_minute),0) AS rate_card_per_minute_total, COUNT(DISTINCT c1.id) AS "
-        "client_invoice_records, COALESCE(SUM(c1.status NOT IN ('void')),0) AS "
-        "client_invoice_open, COALESCE(SUM(c1.subtotal),0) AS client_invoice_subtotal_total "
-        "FROM contract t LEFT JOIN rate_card c0 ON c0.contract = t.id LEFT JOIN client_invoice "
-        "c1 ON c1.contract = t.id GROUP BY t.status ORDER BY t.status "
+        "SELECT t.status AS status, COUNT(*) AS records, (SELECT COUNT(*) FROM rate_card WHERE "
+        "contract = t.id) AS rate_card_records, (SELECT COUNT(*) FROM rate_card WHERE contract "
+        "= t.id AND status NOT IN ('superseded')) AS rate_card_open, (SELECT "
+        "COALESCE(SUM(per_minute),0) FROM rate_card WHERE contract = t.id) AS "
+        "rate_card_per_minute_total, (SELECT COUNT(*) FROM client_invoice WHERE contract = "
+        "t.id) AS client_invoice_records, (SELECT COUNT(*) FROM client_invoice WHERE contract = "
+        "t.id AND status NOT IN ('void')) AS client_invoice_open, (SELECT "
+        "COALESCE(SUM(subtotal),0) FROM client_invoice WHERE contract = t.id) AS "
+        "client_invoice_subtotal_total FROM contract t GROUP BY t.status ORDER BY t.status "
     ),
 )
 
@@ -71,12 +75,14 @@ report(
     "clients",
     "client invoice dependent records by parent status",
     (
-        "SELECT t.status AS status, COUNT(DISTINCT t.id) AS records, COUNT(DISTINCT c0.id) AS "
-        "invoice_line_records, COALESCE(SUM(c0.status NOT IN ('void')),0) AS invoice_line_open, "
-        "COALESCE(SUM(c0.quantity),0) AS invoice_line_quantity_total, COUNT(DISTINCT c1.id) AS "
-        "credit_note_records, COALESCE(SUM(c1.status NOT IN ('void')),0) AS credit_note_open, "
-        "COALESCE(SUM(c1.amount),0) AS credit_note_amount_total FROM client_invoice t LEFT JOIN "
-        "invoice_line c0 ON c0.invoice = t.id LEFT JOIN credit_note c1 ON c1.invoice = t.id "
+        "SELECT t.status AS status, COUNT(*) AS records, (SELECT COUNT(*) FROM invoice_line "
+        "WHERE invoice = t.id) AS invoice_line_records, (SELECT COUNT(*) FROM invoice_line "
+        "WHERE invoice = t.id AND status NOT IN ('void')) AS invoice_line_open, (SELECT "
+        "COALESCE(SUM(quantity),0) FROM invoice_line WHERE invoice = t.id) AS "
+        "invoice_line_quantity_total, (SELECT COUNT(*) FROM credit_note WHERE invoice = t.id) "
+        "AS credit_note_records, (SELECT COUNT(*) FROM credit_note WHERE invoice = t.id AND "
+        "status NOT IN ('void')) AS credit_note_open, (SELECT COALESCE(SUM(amount),0) FROM "
+        "credit_note WHERE invoice = t.id) AS credit_note_amount_total FROM client_invoice t "
         "GROUP BY t.status ORDER BY t.status "
     ),
 )
