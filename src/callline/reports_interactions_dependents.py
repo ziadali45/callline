@@ -7,16 +7,18 @@ report(
     "interactions",
     "call dependent records by parent status",
     (
-        "SELECT t.status AS status, COUNT(DISTINCT t.id) AS records, COUNT(DISTINCT c0.id) AS "
-        "survey_response_records, COALESCE(SUM(c0.status NOT IN ('actioned')),0) AS "
-        "survey_response_open, COALESCE(SUM(c0.score),0) AS survey_response_score_total, "
-        "COUNT(DISTINCT c1.id) AS qa_evaluation_records, COALESCE(SUM(c1.status NOT IN "
-        "('final')),0) AS qa_evaluation_open, COALESCE(SUM(c1.score),0) AS "
-        "qa_evaluation_score_total, COUNT(DISTINCT c2.id) AS recording_records, "
-        "COALESCE(SUM(c2.status NOT IN ('deleted')),0) AS recording_open, "
-        "COALESCE(SUM(c2.duration_seconds),0) AS recording_duration_seconds_total FROM call t "
-        "LEFT JOIN survey_response c0 ON c0.call = t.id LEFT JOIN qa_evaluation c1 ON c1.call = "
-        "t.id LEFT JOIN recording c2 ON c2.call = t.id GROUP BY t.status ORDER BY t.status "
+        "SELECT t.status AS status, COUNT(*) AS records, (SELECT COUNT(*) FROM survey_response "
+        "WHERE call = t.id) AS survey_response_records, (SELECT COUNT(*) FROM survey_response "
+        "WHERE call = t.id AND status NOT IN ('actioned')) AS survey_response_open, (SELECT "
+        "COALESCE(SUM(score),0) FROM survey_response WHERE call = t.id) AS "
+        "survey_response_score_total, (SELECT COUNT(*) FROM qa_evaluation WHERE call = t.id) AS "
+        "qa_evaluation_records, (SELECT COUNT(*) FROM qa_evaluation WHERE call = t.id AND "
+        "status NOT IN ('final')) AS qa_evaluation_open, (SELECT COALESCE(SUM(score),0) FROM "
+        "qa_evaluation WHERE call = t.id) AS qa_evaluation_score_total, (SELECT COUNT(*) FROM "
+        "recording WHERE call = t.id) AS recording_records, (SELECT COUNT(*) FROM recording "
+        "WHERE call = t.id AND status NOT IN ('deleted')) AS recording_open, (SELECT "
+        "COALESCE(SUM(duration_seconds),0) FROM recording WHERE call = t.id) AS "
+        "recording_duration_seconds_total FROM call t GROUP BY t.status ORDER BY t.status "
     ),
 )
 
@@ -67,10 +69,11 @@ report(
     "interactions",
     "ticket dependent records by parent status",
     (
-        "SELECT t.status AS status, COUNT(DISTINCT t.id) AS records, COUNT(DISTINCT c0.id) AS "
-        "escalation_records, COALESCE(SUM(c0.status NOT IN ('resolved')),0) AS escalation_open, "
-        "COALESCE(SUM(c0.level),0) AS escalation_level_total FROM ticket t LEFT JOIN escalation "
-        "c0 ON c0.ticket = t.id GROUP BY t.status ORDER BY t.status "
+        "SELECT t.status AS status, COUNT(*) AS records, (SELECT COUNT(*) FROM escalation WHERE "
+        "ticket = t.id) AS escalation_records, (SELECT COUNT(*) FROM escalation WHERE ticket = "
+        "t.id AND status NOT IN ('resolved')) AS escalation_open, (SELECT "
+        "COALESCE(SUM(level),0) FROM escalation WHERE ticket = t.id) AS escalation_level_total "
+        "FROM ticket t GROUP BY t.status ORDER BY t.status "
     ),
 )
 
