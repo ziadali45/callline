@@ -7,11 +7,11 @@ report(
     "campaigns",
     "campaign dependent records by parent status",
     (
-        "SELECT t.status AS status, COUNT(DISTINCT t.id) AS records, COUNT(DISTINCT c0.id) AS "
-        "campaign_list_records, COALESCE(SUM(c0.status NOT IN ('archived')),0) AS "
-        "campaign_list_open, COALESCE(SUM(c0.record_count),0) AS "
-        "campaign_list_record_count_total FROM campaign t LEFT JOIN campaign_list c0 ON "
-        "c0.campaign = t.id GROUP BY t.status ORDER BY t.status "
+        "SELECT t.status AS status, COUNT(*) AS records, (SELECT COUNT(*) FROM campaign_list "
+        "WHERE campaign = t.id) AS campaign_list_records, (SELECT COUNT(*) FROM campaign_list "
+        "WHERE campaign = t.id AND status NOT IN ('archived')) AS campaign_list_open, (SELECT "
+        "COALESCE(SUM(record_count),0) FROM campaign_list WHERE campaign = t.id) AS "
+        "campaign_list_record_count_total FROM campaign t GROUP BY t.status ORDER BY t.status "
     ),
 )
 
@@ -35,10 +35,11 @@ report(
     "campaigns",
     "campaign list dependent records by parent status",
     (
-        "SELECT t.status AS status, COUNT(DISTINCT t.id) AS records, COUNT(DISTINCT c0.id) AS "
-        "lead_records, COALESCE(SUM(c0.status NOT IN ('do_not_call')),0) AS lead_open, "
-        "COALESCE(SUM(c0.priority),0) AS lead_priority_total FROM campaign_list t LEFT JOIN "
-        "lead c0 ON c0.list = t.id GROUP BY t.status ORDER BY t.status "
+        "SELECT t.status AS status, COUNT(*) AS records, (SELECT COUNT(*) FROM lead WHERE list "
+        "= t.id) AS lead_records, (SELECT COUNT(*) FROM lead WHERE list = t.id AND status NOT "
+        "IN ('do_not_call')) AS lead_open, (SELECT COALESCE(SUM(priority),0) FROM lead WHERE "
+        "list = t.id) AS lead_priority_total FROM campaign_list t GROUP BY t.status ORDER BY "
+        "t.status "
     ),
 )
 
@@ -61,9 +62,9 @@ report(
     "campaigns",
     "lead dependent records by parent status",
     (
-        "SELECT t.status AS status, COUNT(DISTINCT t.id) AS records, COUNT(DISTINCT c0.id) AS "
-        "lead_attempt_records, COALESCE(SUM(c0.status NOT IN ('verified')),0) AS "
-        "lead_attempt_open FROM lead t LEFT JOIN lead_attempt c0 ON c0.lead = t.id GROUP BY "
+        "SELECT t.status AS status, COUNT(*) AS records, (SELECT COUNT(*) FROM lead_attempt "
+        "WHERE lead = t.id) AS lead_attempt_records, (SELECT COUNT(*) FROM lead_attempt WHERE "
+        "lead = t.id AND status NOT IN ('verified')) AS lead_attempt_open FROM lead t GROUP BY "
         "t.status ORDER BY t.status "
     ),
 )
