@@ -7,13 +7,14 @@ report(
     "scheduling",
     "shift dependent records by parent status",
     (
-        "SELECT t.status AS status, COUNT(DISTINCT t.id) AS records, COUNT(DISTINCT c0.id) AS "
-        "shift_swap_records, COALESCE(SUM(c0.status NOT IN ('completed','rejected')),0) AS "
-        "shift_swap_open, COUNT(DISTINCT c1.id) AS adherence_event_records, "
-        "COALESCE(SUM(c1.status NOT IN ('confirmed')),0) AS adherence_event_open, "
-        "COALESCE(SUM(c1.minutes),0) AS adherence_event_minutes_total FROM shift t LEFT JOIN "
-        "shift_swap c0 ON c0.shift = t.id LEFT JOIN adherence_event c1 ON c1.shift = t.id GROUP "
-        "BY t.status ORDER BY t.status "
+        "SELECT t.status AS status, COUNT(*) AS records, (SELECT COUNT(*) FROM shift_swap WHERE "
+        "shift = t.id) AS shift_swap_records, (SELECT COUNT(*) FROM shift_swap WHERE shift = "
+        "t.id AND status NOT IN ('completed','rejected')) AS shift_swap_open, (SELECT COUNT(*) "
+        "FROM adherence_event WHERE shift = t.id) AS adherence_event_records, (SELECT COUNT(*) "
+        "FROM adherence_event WHERE shift = t.id AND status NOT IN ('confirmed')) AS "
+        "adherence_event_open, (SELECT COALESCE(SUM(minutes),0) FROM adherence_event WHERE "
+        "shift = t.id) AS adherence_event_minutes_total FROM shift t GROUP BY t.status ORDER BY "
+        "t.status "
     ),
 )
 
