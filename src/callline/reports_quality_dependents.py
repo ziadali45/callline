@@ -32,11 +32,12 @@ report(
     "quality",
     "training course dependent records by parent status",
     (
-        "SELECT t.status AS status, COUNT(DISTINCT t.id) AS records, COUNT(DISTINCT c0.id) AS "
-        "training_enrollment_records, COALESCE(SUM(c0.status NOT IN ('dropped')),0) AS "
-        "training_enrollment_open, COALESCE(SUM(c0.score),0) AS training_enrollment_score_total "
-        "FROM training_course t LEFT JOIN training_enrollment c0 ON c0.course = t.id GROUP BY "
-        "t.status ORDER BY t.status "
+        "SELECT t.status AS status, COUNT(*) AS records, (SELECT COUNT(*) FROM "
+        "training_enrollment WHERE course = t.id) AS training_enrollment_records, (SELECT "
+        "COUNT(*) FROM training_enrollment WHERE course = t.id AND status NOT IN ('dropped')) "
+        "AS training_enrollment_open, (SELECT COALESCE(SUM(score),0) FROM training_enrollment "
+        "WHERE course = t.id) AS training_enrollment_score_total FROM training_course t GROUP "
+        "BY t.status ORDER BY t.status "
     ),
 )
 
