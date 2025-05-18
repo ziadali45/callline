@@ -34,9 +34,10 @@ report(
     "telephony",
     "ivr flow dependent records by parent status",
     (
-        "SELECT t.status AS status, COUNT(DISTINCT t.id) AS records, COUNT(DISTINCT c0.id) AS "
-        "ivr_node_records, COALESCE(SUM(c0.status NOT IN ('retired')),0) AS ivr_node_open FROM "
-        "ivr_flow t LEFT JOIN ivr_node c0 ON c0.flow = t.id GROUP BY t.status ORDER BY t.status "
+        "SELECT t.status AS status, COUNT(*) AS records, (SELECT COUNT(*) FROM ivr_node WHERE "
+        "flow = t.id) AS ivr_node_records, (SELECT COUNT(*) FROM ivr_node WHERE flow = t.id AND "
+        "status NOT IN ('retired')) AS ivr_node_open FROM ivr_flow t GROUP BY t.status ORDER BY "
+        "t.status "
     ),
 )
 
