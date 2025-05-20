@@ -7,10 +7,10 @@ report(
     "compliance",
     "compliance check dependent records by parent status",
     (
-        "SELECT t.status AS status, COUNT(DISTINCT t.id) AS records, COUNT(DISTINCT c0.id) AS "
-        "audit_finding_records, COALESCE(SUM(c0.status NOT IN ('accepted_risk')),0) AS "
-        "audit_finding_open FROM compliance_check t LEFT JOIN audit_finding c0 ON "
-        "c0.compliance_check = t.id GROUP BY t.status ORDER BY t.status "
+        "SELECT t.status AS status, COUNT(*) AS records, (SELECT COUNT(*) FROM audit_finding "
+        "WHERE compliance_check = t.id) AS audit_finding_records, (SELECT COUNT(*) FROM "
+        "audit_finding WHERE compliance_check = t.id AND status NOT IN ('accepted_risk')) AS "
+        "audit_finding_open FROM compliance_check t GROUP BY t.status ORDER BY t.status "
     ),
 )
 
