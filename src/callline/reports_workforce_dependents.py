@@ -52,11 +52,11 @@ report(
     "workforce",
     "aux code dependent records by parent status",
     (
-        "SELECT t.status AS status, COUNT(DISTINCT t.id) AS records, COUNT(DISTINCT c0.id) AS "
-        "break_entry_records, COALESCE(SUM(c0.status NOT IN ('flagged')),0) AS "
-        "break_entry_open, COALESCE(SUM(c0.minutes),0) AS break_entry_minutes_total FROM "
-        "aux_code t LEFT JOIN break_entry c0 ON c0.aux_code = t.id GROUP BY t.status ORDER BY "
-        "t.status "
+        "SELECT t.status AS status, COUNT(*) AS records, (SELECT COUNT(*) FROM break_entry "
+        "WHERE aux_code = t.id) AS break_entry_records, (SELECT COUNT(*) FROM break_entry WHERE "
+        "aux_code = t.id AND status NOT IN ('flagged')) AS break_entry_open, (SELECT "
+        "COALESCE(SUM(minutes),0) FROM break_entry WHERE aux_code = t.id) AS "
+        "break_entry_minutes_total FROM aux_code t GROUP BY t.status ORDER BY t.status "
     ),
 )
 
