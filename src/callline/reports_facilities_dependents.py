@@ -7,18 +7,19 @@ report(
     "facilities",
     "site dependent records by parent status",
     (
-        "SELECT t.status AS status, COUNT(DISTINCT t.id) AS records, COUNT(DISTINCT c0.id) AS "
-        "agent_records, COALESCE(SUM(c0.status NOT IN ('exited')),0) AS agent_open, "
-        "COUNT(DISTINCT c1.id) AS holiday_records, COALESCE(SUM(c1.status NOT IN "
-        "('observed')),0) AS holiday_open, COUNT(DISTINCT c2.id) AS trunk_records, "
-        "COALESCE(SUM(c2.status NOT IN ('decommissioned')),0) AS trunk_open, "
-        "COALESCE(SUM(c2.channels),0) AS trunk_channels_total, COUNT(DISTINCT c3.id) AS "
-        "extension_records, COALESCE(SUM(c3.status NOT IN ('disabled')),0) AS extension_open, "
-        "COUNT(DISTINCT c4.id) AS workstation_records, COALESCE(SUM(c4.status NOT IN "
-        "('retired')),0) AS workstation_open FROM site t LEFT JOIN agent c0 ON c0.site = t.id "
-        "LEFT JOIN holiday c1 ON c1.site = t.id LEFT JOIN trunk c2 ON c2.site = t.id LEFT JOIN "
-        "extension c3 ON c3.site = t.id LEFT JOIN workstation c4 ON c4.site = t.id GROUP BY "
-        "t.status ORDER BY t.status "
+        "SELECT t.status AS status, COUNT(*) AS records, (SELECT COUNT(*) FROM agent WHERE site "
+        "= t.id) AS agent_records, (SELECT COUNT(*) FROM agent WHERE site = t.id AND status NOT "
+        "IN ('exited')) AS agent_open, (SELECT COUNT(*) FROM holiday WHERE site = t.id) AS "
+        "holiday_records, (SELECT COUNT(*) FROM holiday WHERE site = t.id AND status NOT IN "
+        "('observed')) AS holiday_open, (SELECT COUNT(*) FROM trunk WHERE site = t.id) AS "
+        "trunk_records, (SELECT COUNT(*) FROM trunk WHERE site = t.id AND status NOT IN "
+        "('decommissioned')) AS trunk_open, (SELECT COALESCE(SUM(channels),0) FROM trunk WHERE "
+        "site = t.id) AS trunk_channels_total, (SELECT COUNT(*) FROM extension WHERE site = "
+        "t.id) AS extension_records, (SELECT COUNT(*) FROM extension WHERE site = t.id AND "
+        "status NOT IN ('disabled')) AS extension_open, (SELECT COUNT(*) FROM workstation WHERE "
+        "site = t.id) AS workstation_records, (SELECT COUNT(*) FROM workstation WHERE site = "
+        "t.id AND status NOT IN ('retired')) AS workstation_open FROM site t GROUP BY t.status "
+        "ORDER BY t.status "
     ),
 )
 
@@ -67,14 +68,15 @@ report(
     "facilities",
     "vendor dependent records by parent status",
     (
-        "SELECT t.status AS status, COUNT(DISTINCT t.id) AS records, COUNT(DISTINCT c0.id) AS "
-        "software_license_records, COALESCE(SUM(c0.status NOT IN ('cancelled')),0) AS "
-        "software_license_open, COALESCE(SUM(c0.seats),0) AS software_license_seats_total, "
-        "COUNT(DISTINCT c1.id) AS purchase_order_records, COALESCE(SUM(c1.status NOT IN "
-        "('cancelled')),0) AS purchase_order_open, COALESCE(SUM(c1.amount),0) AS "
-        "purchase_order_amount_total FROM vendor t LEFT JOIN software_license c0 ON c0.vendor = "
-        "t.id LEFT JOIN purchase_order c1 ON c1.vendor = t.id GROUP BY t.status ORDER BY "
-        "t.status "
+        "SELECT t.status AS status, COUNT(*) AS records, (SELECT COUNT(*) FROM software_license "
+        "WHERE vendor = t.id) AS software_license_records, (SELECT COUNT(*) FROM "
+        "software_license WHERE vendor = t.id AND status NOT IN ('cancelled')) AS "
+        "software_license_open, (SELECT COALESCE(SUM(seats),0) FROM software_license WHERE "
+        "vendor = t.id) AS software_license_seats_total, (SELECT COUNT(*) FROM purchase_order "
+        "WHERE vendor = t.id) AS purchase_order_records, (SELECT COUNT(*) FROM purchase_order "
+        "WHERE vendor = t.id AND status NOT IN ('cancelled')) AS purchase_order_open, (SELECT "
+        "COALESCE(SUM(amount),0) FROM purchase_order WHERE vendor = t.id) AS "
+        "purchase_order_amount_total FROM vendor t GROUP BY t.status ORDER BY t.status "
     ),
 )
 
