@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- Dependent rollups use correlated subqueries per child instead of
+  multi-child joins, so totals cannot fan out.
+
 ## 0.5.0
 
 - Audit depth across all twelve groups: status ledgers, dimension
