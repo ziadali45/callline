@@ -246,3 +246,20 @@ def assert_reports_empty_quiet(
             assert row_tuples(result, columns) == expected, name
         else:
             assert result["rows"] == [], name
+
+
+def group_entities(group: str) -> list[str]:
+    """Entity names declared for one group, in registry order."""
+    return [spec.name for spec in ENTITIES.values() if spec.group == group]
+
+
+def audit_reports(group: str) -> list[str]:
+    """Audit report names registered for one group, derived not restated."""
+    from callline.reports import REPORTS
+
+    return sorted(
+        name
+        for name, spec in REPORTS.items()
+        if spec.group == group and name.endswith("_audit")
+        and not name.endswith(("_ageing_audit", "_monthly_trend_audit"))
+    )

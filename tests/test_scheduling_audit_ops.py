@@ -4,36 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from harness import act, move_record, refused, report_result
+from harness import act, audit_reports, group_entities, move_record, refused, report_result
 
-REPORTS = [
-    "shift_status_ledger_audit",
-    "shift_numeric_profile_audit",
-    "shift_starts_at_horizon_audit",
-    "shift_reference_audit",
-    "shift_swap_status_ledger_audit",
-    "shift_swap_by_reason_audit",
-    "shift_swap_reference_audit",
-    "absence_status_ledger_audit",
-    "absence_by_kind_audit",
-    "absence_absence_date_horizon_audit",
-    "absence_reference_audit",
-    "leave_request_status_ledger_audit",
-    "leave_request_by_kind_audit",
-    "leave_request_numeric_profile_audit",
-    "leave_request_starts_on_horizon_audit",
-    "leave_request_reference_audit",
-    "overtime_request_status_ledger_audit",
-    "overtime_request_by_reason_audit",
-    "overtime_request_numeric_profile_audit",
-    "overtime_request_work_date_horizon_audit",
-    "overtime_request_reference_audit",
-    "holiday_status_ledger_audit",
-    "holiday_by_name_audit",
-    "holiday_holiday_date_horizon_audit",
-    "holiday_reference_audit",
-]
-ENTITIES = ["shift", "shift_swap", "absence", "leave_request", "overtime_request", "holiday"]
+REPORTS = audit_reports("scheduling")
+ENTITIES = group_entities("scheduling")
 ACTIONS = [
     ("shift_audit_cancelled_guard", "shift", ["missed"], "cancelled"),
     ("shift_swap_audit_rejected_guard", "shift_swap", ["approved"], "rejected"),

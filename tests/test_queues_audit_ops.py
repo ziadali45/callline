@@ -4,29 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from harness import act, move_record, refused, report_result
+from harness import act, audit_reports, group_entities, move_record, refused, report_result
 
-REPORTS = [
-    "queue_status_ledger_audit",
-    "queue_by_name_audit",
-    "queue_numeric_profile_audit",
-    "queue_reference_audit",
-    "skill_status_ledger_audit",
-    "skill_by_name_audit",
-    "queue_skill_status_ledger_audit",
-    "queue_skill_numeric_profile_audit",
-    "queue_skill_reference_audit",
-    "sla_policy_status_ledger_audit",
-    "sla_policy_by_name_audit",
-    "sla_policy_numeric_profile_audit",
-    "sla_policy_reference_audit",
-    "disposition_status_ledger_audit",
-    "disposition_by_name_audit",
-    "wrapup_code_status_ledger_audit",
-    "wrapup_code_by_name_audit",
-    "wrapup_code_numeric_profile_audit",
-]
-ENTITIES = ["queue", "skill", "queue_skill", "sla_policy", "disposition", "wrapup_code"]
+REPORTS = audit_reports("queues")
+ENTITIES = group_entities("queues")
 ACTIONS = [
     ("queue_audit_active_guard", "queue", ["active", "paused"], "active"),
     ("skill_audit_retired_guard", "skill", ["active"], "retired"),

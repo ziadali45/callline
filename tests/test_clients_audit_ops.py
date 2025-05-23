@@ -4,37 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from harness import act, move_record, refused, report_result
+from harness import act, audit_reports, group_entities, move_record, refused, report_result
 
-REPORTS = [
-    "client_status_ledger_audit",
-    "client_by_name_audit",
-    "client_numeric_profile_audit",
-    "contract_status_ledger_audit",
-    "contract_by_name_audit",
-    "contract_numeric_profile_audit",
-    "contract_starts_on_horizon_audit",
-    "contract_reference_audit",
-    "rate_card_status_ledger_audit",
-    "rate_card_by_name_audit",
-    "rate_card_numeric_profile_audit",
-    "rate_card_effective_from_horizon_audit",
-    "rate_card_reference_audit",
-    "client_invoice_status_ledger_audit",
-    "client_invoice_numeric_profile_audit",
-    "client_invoice_period_start_horizon_audit",
-    "client_invoice_reference_audit",
-    "invoice_line_status_ledger_audit",
-    "invoice_line_by_description_audit",
-    "invoice_line_numeric_profile_audit",
-    "invoice_line_reference_audit",
-    "credit_note_status_ledger_audit",
-    "credit_note_by_reason_audit",
-    "credit_note_numeric_profile_audit",
-    "credit_note_issued_on_horizon_audit",
-    "credit_note_reference_audit",
-]
-ENTITIES = ["client", "contract", "rate_card", "client_invoice", "invoice_line", "credit_note"]
+REPORTS = audit_reports("clients")
+ENTITIES = group_entities("clients")
 ACTIONS = [
     ("client_audit_active_guard", "client", ["active", "suspended"], "active"),
     ("contract_audit_ended_guard", "contract", ["active", "expiring"], "ended"),

@@ -4,33 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from harness import act, move_record, refused, report_result
+from harness import act, audit_reports, group_entities, move_record, refused, report_result
 
-REPORTS = [
-    "agent_status_ledger_audit",
-    "agent_by_name_audit",
-    "agent_hired_on_horizon_audit",
-    "agent_reference_audit",
-    "team_status_ledger_audit",
-    "team_by_name_audit",
-    "team_numeric_profile_audit",
-    "team_reference_audit",
-    "team_member_status_ledger_audit",
-    "team_member_by_role_audit",
-    "team_member_joined_on_horizon_audit",
-    "team_member_reference_audit",
-    "agent_skill_status_ledger_audit",
-    "agent_skill_numeric_profile_audit",
-    "agent_skill_certified_on_horizon_audit",
-    "agent_skill_reference_audit",
-    "shift_pattern_status_ledger_audit",
-    "shift_pattern_by_name_audit",
-    "shift_pattern_numeric_profile_audit",
-    "roster_entry_status_ledger_audit",
-    "roster_entry_work_date_horizon_audit",
-    "roster_entry_reference_audit",
-]
-ENTITIES = ["agent", "team", "team_member", "agent_skill", "shift_pattern", "roster_entry"]
+REPORTS = audit_reports("people")
+ENTITIES = group_entities("people")
 ACTIONS = [
     ("agent_audit_active_guard", "agent", ["training", "active", "on_leave"], "active"),
     ("team_audit_disbanded_guard", "team", ["active"], "disbanded"),
