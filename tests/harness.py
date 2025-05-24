@@ -263,3 +263,24 @@ def audit_reports(group: str) -> list[str]:
         if spec.group == group and name.endswith("_audit")
         and not name.endswith(("_ageing_audit", "_monthly_trend_audit"))
     )
+
+
+def profile_reports(group: str) -> list[str]:
+    """Profile report names registered for one group, derived not restated."""
+    from callline.reports import REPORTS
+
+    return sorted(
+        name
+        for name, spec in REPORTS.items()
+        if spec.group == group and name.endswith("_profile")
+    )
+
+
+def pin_clock(monkeypatch: Any, stamp: str) -> None:
+    """Pin the single clock seam to one ISO stamp for seeded records."""
+    from datetime import datetime
+
+    from callline import clock
+
+    moment = datetime.fromisoformat(stamp)
+    monkeypatch.setattr(clock, "now", lambda: moment)
