@@ -4,33 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from harness import act, move_record, refused, report_result
+from harness import act, audit_reports, group_entities, move_record, refused, report_result
 
-REPORTS = [
-    "trunk_status_ledger_audit",
-    "trunk_by_name_audit",
-    "trunk_numeric_profile_audit",
-    "trunk_reference_audit",
-    "extension_status_ledger_audit",
-    "extension_by_number_audit",
-    "extension_reference_audit",
-    "ivr_flow_status_ledger_audit",
-    "ivr_flow_by_name_audit",
-    "ivr_flow_numeric_profile_audit",
-    "ivr_flow_reference_audit",
-    "ivr_node_status_ledger_audit",
-    "ivr_node_by_name_audit",
-    "ivr_node_reference_audit",
-    "recording_status_ledger_audit",
-    "recording_by_storage_ref_audit",
-    "recording_numeric_profile_audit",
-    "recording_recorded_at_horizon_audit",
-    "recording_reference_audit",
-    "retention_policy_status_ledger_audit",
-    "retention_policy_by_name_audit",
-    "retention_policy_numeric_profile_audit",
-]
-ENTITIES = ["trunk", "extension", "ivr_flow", "ivr_node", "recording", "retention_policy"]
+REPORTS = audit_reports("telephony")
+ENTITIES = group_entities("telephony")
 ACTIONS = [
     ("trunk_audit_active_guard", "trunk", ["active", "suspended"], "active"),
     ("extension_audit_available_guard", "extension", ["assigned"], "available"),
