@@ -4,36 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from harness import act, move_record, refused, report_result
+from harness import act, audit_reports, group_entities, move_record, refused, report_result
 
-REPORTS = [
-    "budget_status_ledger_audit",
-    "budget_by_name_audit",
-    "budget_numeric_profile_audit",
-    "budget_period_start_horizon_audit",
-    "expense_claim_status_ledger_audit",
-    "expense_claim_by_category_audit",
-    "expense_claim_numeric_profile_audit",
-    "expense_claim_incurred_on_horizon_audit",
-    "expense_claim_reference_audit",
-    "payroll_run_status_ledger_audit",
-    "payroll_run_numeric_profile_audit",
-    "payroll_run_period_start_horizon_audit",
-    "timesheet_status_ledger_audit",
-    "timesheet_numeric_profile_audit",
-    "timesheet_period_start_horizon_audit",
-    "timesheet_reference_audit",
-    "bonus_award_status_ledger_audit",
-    "bonus_award_by_reason_audit",
-    "bonus_award_numeric_profile_audit",
-    "bonus_award_awarded_on_horizon_audit",
-    "bonus_award_reference_audit",
-    "referral_status_ledger_audit",
-    "referral_by_candidate_name_audit",
-    "referral_numeric_profile_audit",
-    "referral_reference_audit",
-]
-ENTITIES = ["budget", "expense_claim", "payroll_run", "timesheet", "bonus_award", "referral"]
+REPORTS = audit_reports("finance")
+ENTITIES = group_entities("finance")
 ACTIONS = [
     ("budget_audit_closed_guard", "budget", ["approved", "active"], "closed"),
     ("expense_claim_audit_paid_guard", "expense_claim", ["rejected"], "paid"),

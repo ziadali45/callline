@@ -4,36 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from harness import act, move_record, refused, report_result
+from harness import act, audit_reports, group_entities, move_record, refused, report_result
 
-REPORTS = [
-    "site_status_ledger_audit",
-    "site_by_name_audit",
-    "site_numeric_profile_audit",
-    "site_opened_on_horizon_audit",
-    "workstation_status_ledger_audit",
-    "workstation_by_label_audit",
-    "workstation_reference_audit",
-    "headset_asset_status_ledger_audit",
-    "headset_asset_by_serial_audit",
-    "headset_asset_numeric_profile_audit",
-    "headset_asset_purchased_on_horizon_audit",
-    "headset_asset_reference_audit",
-    "software_license_status_ledger_audit",
-    "software_license_by_product_audit",
-    "software_license_numeric_profile_audit",
-    "software_license_expires_on_horizon_audit",
-    "software_license_reference_audit",
-    "vendor_status_ledger_audit",
-    "vendor_by_name_audit",
-    "vendor_numeric_profile_audit",
-    "purchase_order_status_ledger_audit",
-    "purchase_order_by_description_audit",
-    "purchase_order_numeric_profile_audit",
-    "purchase_order_ordered_on_horizon_audit",
-    "purchase_order_reference_audit",
-]
-ENTITIES = ["site", "workstation", "headset_asset", "software_license", "vendor", "purchase_order"]
+REPORTS = audit_reports("facilities")
+ENTITIES = group_entities("facilities")
 ACTIONS = [
     ("site_audit_closed_guard", "site", ["active"], "closed"),
     ("workstation_audit_available_guard", "workstation", ["maintenance"], "available"),
