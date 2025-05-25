@@ -89,7 +89,10 @@ class Seeder:
 
     def seed(self, entity: str, **overrides: Any) -> dict[str, Any]:
         """Create one record; references seed (and cache) their targets."""
+        notes = overrides.pop("notes", "")
         values = self.values(entity, overrides)
+        if notes:
+            values["notes"] = notes
         record = records.create_record(self.store, entity, values, ACTOR)
         self.cache.setdefault(entity, record)
         return record
