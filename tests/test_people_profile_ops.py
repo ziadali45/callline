@@ -8,7 +8,9 @@ from harness import (
     group_entities,
     pin_clock,
     profile_reports,
+    refused,
     report_result,
+    run_json,
 )
 
 ENTITIES = group_entities("people")
@@ -252,3 +254,142 @@ def test_people_ref_coverage_exact(store, seeder, monkeypatch, entity, expected)
     seeder.seed(entity)
     result = report_result(store, f"{entity}_ref_coverage_profile")
     assert result["rows"] == [expected]
+
+
+def test_agent_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "agent_completeness_profile")
+    assert code == 0 and payload["report"] == "agent_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "agent_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "agent_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "agent_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "agent_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+def test_team_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "team_completeness_profile")
+    assert code == 0 and payload["report"] == "team_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "team_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "team_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "team_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "team_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+def test_team_member_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "team_member_completeness_profile")
+    assert code == 0 and payload["report"] == "team_member_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "team_member_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "team_member_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "team_member_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "team_member_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+def test_agent_skill_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "agent_skill_completeness_profile")
+    assert code == 0 and payload["report"] == "agent_skill_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "agent_skill_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "agent_skill_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "agent_skill_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "agent_skill_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+def test_shift_pattern_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "shift_pattern_completeness_profile")
+    assert code == 0 and payload["report"] == "shift_pattern_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "shift_pattern_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "shift_pattern_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "shift_pattern_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "shift_pattern_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+def test_roster_entry_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "roster_entry_completeness_profile")
+    assert code == 0 and payload["report"] == "roster_entry_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "roster_entry_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "roster_entry_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "roster_entry_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "roster_entry_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+SCENARIO = [
+    "agent",
+    "team",
+    "team_member",
+    "agent_skill",
+    "shift_pattern",
+    "roster_entry",
+]
+
+
+@pytest.mark.parametrize("entity", SCENARIO)
+def test_people_profile_scenario_totals(store, seeder, monkeypatch, entity):
+    pin_clock(monkeypatch, PINNED)
+    first = seeder.seed(entity)
+    second = seeder.seed(entity)
+    assert first["code"] != second["code"]
+    span = report_result(store, f"{entity}_code_span_profile")
+    assert sum(row["records"] for row in span["rows"]) == 2
+    assert sum(row["gaps"] for row in span["rows"]) == 0
+    weekday = report_result(store, f"{entity}_weekday_profile")
+    assert sum(row["records"] for row in weekday["rows"]) == 2
+    assert sum(row["share_bp"] for row in weekday["rows"]) == 10000
+    notes = report_result(store, f"{entity}_notes_profile")
+    assert sum(row["empty_notes"] for row in notes["rows"]) == 2
+
+
+def test_people_profile_param_refusals(store):
+    refused(
+        "bad_date",
+        report_result,
+        store,
+        ENTITIES[0] + "_freshness_profile",
+        as_of="not-a-date",
+    )
+    refused(
+        "unknown_param",
+        report_result,
+        store,
+        ENTITIES[0] + "_weekday_profile",
+        bogus="x",
+    )
