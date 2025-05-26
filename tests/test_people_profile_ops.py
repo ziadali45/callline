@@ -171,3 +171,84 @@ def test_people_weekday_and_code_span_exact(
             "avg_number_x10": 10,
         }
     ]
+
+
+NOTES = [
+    ("agent", "applicant"),
+    ("team", "forming"),
+    ("team_member", "active"),
+    ("agent_skill", "active"),
+    ("shift_pattern", "draft"),
+    ("roster_entry", "planned"),
+]
+
+
+@pytest.mark.parametrize("entity,status", NOTES)
+def test_people_notes_profile_exact(store, seeder, monkeypatch, entity, status):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity, notes="checked the people queue twice")
+    result = report_result(store, f"{entity}_notes_profile")
+    assert result["rows"] == [
+        {
+            "status": status,
+            "records": 1,
+            "empty_notes": 0,
+            "short_notes": 1,
+            "medium_notes": 0,
+            "long_notes": 0,
+            "note_chars": 30,
+            "longest_note": 30,
+        }
+    ]
+    complete = report_result(store, f"{entity}_completeness_profile")
+    assert complete["rows"][0]["with_notes"] == 1
+    assert complete["rows"][0]["without_notes"] == 0
+
+
+REF_COVERAGE = [
+    ("agent", {"status": "applicant", "records": 1, "linked_site": 0, "targets_site": 0}),
+    ("team", {"status": "forming", "records": 1, "linked_queue": 0, "targets_queue": 0}),
+    (
+        "team_member",
+        {
+            "status": "active",
+            "records": 1,
+            "linked_team": 1,
+            "targets_team": 1,
+            "linked_agent": 1,
+            "targets_agent": 1,
+        },
+    ),
+    (
+        "agent_skill",
+        {
+            "status": "active",
+            "records": 1,
+            "linked_agent": 1,
+            "targets_agent": 1,
+            "linked_skill": 1,
+            "targets_skill": 1,
+        },
+    ),
+    (
+        "roster_entry",
+        {
+            "status": "planned",
+            "records": 1,
+            "linked_agent": 1,
+            "targets_agent": 1,
+            "linked_pattern": 1,
+            "targets_pattern": 1,
+            "linked_queue": 0,
+            "targets_queue": 0,
+        },
+    ),
+]
+
+
+@pytest.mark.parametrize("entity,expected", REF_COVERAGE)
+def test_people_ref_coverage_exact(store, seeder, monkeypatch, entity, expected):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity)
+    result = report_result(store, f"{entity}_ref_coverage_profile")
+    assert result["rows"] == [expected]
