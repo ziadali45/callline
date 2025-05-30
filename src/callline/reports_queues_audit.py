@@ -1,6 +1,7 @@
 """queues audit reports, declared from entity specs."""
 
 from callline.reports_audit import declare_ageing, declare_audit, declare_trend
+from callline.reports_profile import declare_profile
 
 declare_audit(
     "queue",
@@ -21,6 +22,15 @@ declare_ageing(
 )
 
 declare_trend(
+    "queue",
+    "skill",
+    "queue_skill",
+    "sla_policy",
+    "disposition",
+    "wrapup_code",
+)
+
+declare_profile(
     "queue",
     "skill",
     "queue_skill",
