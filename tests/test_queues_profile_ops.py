@@ -88,3 +88,83 @@ def test_queues_completeness_exact(store, seeder, monkeypatch, entity, expected)
     result = report_result(store, f"{entity}_completeness_profile")
     assert result["rows"] == [expected]
     assert result["alerts"] == 0
+
+
+FRESHNESS = [
+    ("queue", "planned"),
+    ("skill", "draft"),
+    ("queue_skill", "active"),
+    ("sla_policy", "draft"),
+    ("disposition", "active"),
+    ("wrapup_code", "active"),
+]
+
+
+@pytest.mark.parametrize("entity,status", FRESHNESS)
+def test_queues_freshness_bands_exact(store, seeder, monkeypatch, entity, status):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity)
+    today = report_result(store, f"{entity}_freshness_profile", as_of="2026-01-15")
+    assert today["rows"] == [
+        {
+            "status": status,
+            "records": 1,
+            "today": 1,
+            "within_week": 0,
+            "within_month": 0,
+            "within_quarter": 0,
+            "stale": 0,
+            "oldest_update": PINNED,
+            "newest_update": PINNED,
+        }
+    ]
+    assert today["alerts"] == 0
+    stale = report_result(store, f"{entity}_freshness_profile", as_of="2026-05-01")
+    assert stale["rows"][0]["stale"] == 1
+    assert stale["rows"][0]["today"] == 0
+    assert stale["alerts"] == 1
+
+
+WEEKDAY = [
+    ("queue", "planned", "QUE", ["priority", "target_answer_seconds"]),
+    ("skill", "draft", "SKL", []),
+    ("queue_skill", "active", "QSK", ["minimum_level", "weight"]),
+    (
+        "sla_policy",
+        "draft",
+        "SLA",
+        ["answer_within_seconds", "answer_pct", "resolution_hours", "penalty_per_point"],
+    ),
+    ("disposition", "active", "DSP", []),
+    ("wrapup_code", "active", "WRP", ["max_seconds"]),
+]
+
+
+@pytest.mark.parametrize("entity,status,prefix,numeric", WEEKDAY)
+def test_queues_weekday_and_code_span_exact(
+    store, seeder, monkeypatch, entity, status, prefix, numeric
+):
+    pin_clock(monkeypatch, PINNED)
+    record = seeder.seed(entity)
+    assert record["code"] == f"{prefix}-0001"
+    weekday = report_result(store, f"{entity}_weekday_profile")
+    assert len(weekday["rows"]) == 1
+    row = weekday["rows"][0]
+    assert row["weekday"] == 4  # 2026-01-15 is a Thursday
+    assert row["status"] == status and row["records"] == 1
+    assert row["share_bp"] == 10000
+    for name in numeric:
+        assert row[f"total_{name}"] == record[name]
+        assert row[f"max_{name}"] == record[name]
+    span = report_result(store, f"{entity}_code_span_profile")
+    assert span["rows"] == [
+        {
+            "prefix": prefix,
+            "status": status,
+            "records": 1,
+            "first_number": 1,
+            "last_number": 1,
+            "gaps": 0,
+            "avg_number_x10": 10,
+        }
+    ]
