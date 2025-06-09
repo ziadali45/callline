@@ -164,3 +164,78 @@ def test_scheduling_weekday_and_code_span_exact(
             "avg_number_x10": 10,
         }
     ]
+
+
+NOTES = [
+    ("shift", "scheduled"),
+    ("shift_swap", "requested"),
+    ("absence", "reported"),
+    ("leave_request", "requested"),
+    ("overtime_request", "requested"),
+    ("holiday", "declared"),
+]
+
+
+@pytest.mark.parametrize("entity,status", NOTES)
+def test_scheduling_notes_profile_exact(store, seeder, monkeypatch, entity, status):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity, notes="checked the scheduling queue twice")
+    result = report_result(store, f"{entity}_notes_profile")
+    assert result["rows"] == [
+        {
+            "status": status,
+            "records": 1,
+            "empty_notes": 0,
+            "short_notes": 1,
+            "medium_notes": 0,
+            "long_notes": 0,
+            "note_chars": 34,
+            "longest_note": 34,
+        }
+    ]
+    complete = report_result(store, f"{entity}_completeness_profile")
+    assert complete["rows"][0]["with_notes"] == 1
+    assert complete["rows"][0]["without_notes"] == 0
+
+
+REF_COVERAGE = [
+    (
+        "shift",
+        {
+            "status": "scheduled",
+            "records": 1,
+            "linked_agent": 1,
+            "targets_agent": 1,
+            "linked_queue": 1,
+            "targets_queue": 1,
+        },
+    ),
+    (
+        "shift_swap",
+        {
+            "status": "requested",
+            "records": 1,
+            "linked_shift": 1,
+            "targets_shift": 1,
+            "linked_requester": 1,
+            "targets_requester": 1,
+            "linked_cover": 1,
+            "targets_cover": 1,
+        },
+    ),
+    ("absence", {"status": "reported", "records": 1, "linked_agent": 1, "targets_agent": 1}),
+    ("leave_request", {"status": "requested", "records": 1, "linked_agent": 1, "targets_agent": 1}),
+    (
+        "overtime_request",
+        {"status": "requested", "records": 1, "linked_agent": 1, "targets_agent": 1},
+    ),
+    ("holiday", {"status": "declared", "records": 1, "linked_site": 0, "targets_site": 0}),
+]
+
+
+@pytest.mark.parametrize("entity,expected", REF_COVERAGE)
+def test_scheduling_ref_coverage_exact(store, seeder, monkeypatch, entity, expected):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity)
+    result = report_result(store, f"{entity}_ref_coverage_profile")
+    assert result["rows"] == [expected]
