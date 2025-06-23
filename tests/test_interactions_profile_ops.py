@@ -187,3 +187,115 @@ def test_interactions_weekday_and_code_span_exact(
             "avg_number_x10": 10,
         }
     ]
+
+
+NOTES = [
+    ("call", "queued"),
+    ("interaction", "open"),
+    ("callback", "scheduled"),
+    ("ticket", "open"),
+    ("escalation", "raised"),
+    ("survey_response", "received"),
+]
+
+
+@pytest.mark.parametrize("entity,status", NOTES)
+def test_interactions_notes_profile_exact(store, seeder, monkeypatch, entity, status):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity, notes="checked the interactions queue twice")
+    result = report_result(store, f"{entity}_notes_profile")
+    assert result["rows"] == [
+        {
+            "status": status,
+            "records": 1,
+            "empty_notes": 0,
+            "short_notes": 1,
+            "medium_notes": 0,
+            "long_notes": 0,
+            "note_chars": 36,
+            "longest_note": 36,
+        }
+    ]
+    complete = report_result(store, f"{entity}_completeness_profile")
+    assert complete["rows"][0]["with_notes"] == 1
+    assert complete["rows"][0]["without_notes"] == 0
+
+
+REF_COVERAGE = [
+    (
+        "call",
+        {
+            "status": "queued",
+            "records": 1,
+            "linked_queue": 1,
+            "targets_queue": 1,
+            "linked_agent": 0,
+            "targets_agent": 0,
+            "linked_disposition": 0,
+            "targets_disposition": 0,
+        },
+    ),
+    (
+        "interaction",
+        {
+            "status": "open",
+            "records": 1,
+            "linked_queue": 1,
+            "targets_queue": 1,
+            "linked_agent": 0,
+            "targets_agent": 0,
+        },
+    ),
+    (
+        "callback",
+        {
+            "status": "scheduled",
+            "records": 1,
+            "linked_queue": 1,
+            "targets_queue": 1,
+            "linked_agent": 0,
+            "targets_agent": 0,
+        },
+    ),
+    (
+        "ticket",
+        {
+            "status": "open",
+            "records": 1,
+            "linked_queue": 1,
+            "targets_queue": 1,
+            "linked_agent": 0,
+            "targets_agent": 0,
+        },
+    ),
+    (
+        "escalation",
+        {
+            "status": "raised",
+            "records": 1,
+            "linked_ticket": 1,
+            "targets_ticket": 1,
+            "linked_raised_by": 1,
+            "targets_raised_by": 1,
+        },
+    ),
+    (
+        "survey_response",
+        {
+            "status": "received",
+            "records": 1,
+            "linked_call": 0,
+            "targets_call": 0,
+            "linked_agent": 1,
+            "targets_agent": 1,
+        },
+    ),
+]
+
+
+@pytest.mark.parametrize("entity,expected", REF_COVERAGE)
+def test_interactions_ref_coverage_exact(store, seeder, monkeypatch, entity, expected):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity)
+    result = report_result(store, f"{entity}_ref_coverage_profile")
+    assert result["rows"] == [expected]
