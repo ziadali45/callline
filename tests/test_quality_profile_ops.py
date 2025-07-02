@@ -276,3 +276,146 @@ def test_quality_ref_coverage_exact(store, seeder, monkeypatch, entity, expected
     seeder.seed(entity)
     result = report_result(store, f"{entity}_ref_coverage_profile")
     assert result["rows"] == [expected]
+
+
+def test_qa_criterion_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "qa_criterion_completeness_profile")
+    assert code == 0 and payload["report"] == "qa_criterion_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "qa_criterion_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "qa_criterion_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "qa_criterion_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "qa_criterion_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+def test_qa_evaluation_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "qa_evaluation_completeness_profile")
+    assert code == 0 and payload["report"] == "qa_evaluation_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "qa_evaluation_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "qa_evaluation_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "qa_evaluation_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "qa_evaluation_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+def test_coaching_session_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "coaching_session_completeness_profile")
+    assert code == 0 and payload["report"] == "coaching_session_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "coaching_session_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "coaching_session_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "coaching_session_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "coaching_session_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+def test_training_course_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "training_course_completeness_profile")
+    assert code == 0 and payload["report"] == "training_course_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "training_course_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "training_course_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "training_course_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "training_course_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+def test_training_enrollment_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "training_enrollment_completeness_profile"
+    )
+    assert code == 0 and payload["report"] == "training_enrollment_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "training_enrollment_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "training_enrollment_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "training_enrollment_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "training_enrollment_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+def test_performance_review_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "performance_review_completeness_profile"
+    )
+    assert code == 0 and payload["report"] == "performance_review_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "performance_review_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "performance_review_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "performance_review_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "performance_review_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+SCENARIO = [
+    "qa_criterion",
+    "qa_evaluation",
+    "coaching_session",
+    "training_course",
+    "training_enrollment",
+    "performance_review",
+]
+
+
+@pytest.mark.parametrize("entity", SCENARIO)
+def test_quality_profile_scenario_totals(store, seeder, monkeypatch, entity):
+    pin_clock(monkeypatch, PINNED)
+    first = seeder.seed(entity)
+    second = seeder.seed(entity)
+    assert first["code"] != second["code"]
+    span = report_result(store, f"{entity}_code_span_profile")
+    assert sum(row["records"] for row in span["rows"]) == 2
+    assert sum(row["gaps"] for row in span["rows"]) == 0
+    weekday = report_result(store, f"{entity}_weekday_profile")
+    assert sum(row["records"] for row in weekday["rows"]) == 2
+    assert sum(row["share_bp"] for row in weekday["rows"]) == 10000
+    notes = report_result(store, f"{entity}_notes_profile")
+    assert sum(row["empty_notes"] for row in notes["rows"]) == 2
+
+
+def test_quality_profile_param_refusals(store):
+    refused(
+        "bad_date",
+        report_result,
+        store,
+        ENTITIES[0] + "_freshness_profile",
+        as_of="not-a-date",
+    )
+    refused(
+        "unknown_param",
+        report_result,
+        store,
+        ENTITIES[0] + "_weekday_profile",
+        bogus="x",
+    )
