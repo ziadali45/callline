@@ -151,3 +151,65 @@ def test_campaigns_weekday_and_code_span_exact(
             "avg_number_x10": 10,
         }
     ]
+
+
+NOTES = [
+    ("campaign", "draft"),
+    ("campaign_list", "loading"),
+    ("lead", "new"),
+    ("lead_attempt", "recorded"),
+    ("script", "draft"),
+    ("knowledge_article", "draft"),
+]
+
+
+@pytest.mark.parametrize("entity,status", NOTES)
+def test_campaigns_notes_profile_exact(store, seeder, monkeypatch, entity, status):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity, notes="checked the campaigns queue twice")
+    result = report_result(store, f"{entity}_notes_profile")
+    assert result["rows"] == [
+        {
+            "status": status,
+            "records": 1,
+            "empty_notes": 0,
+            "short_notes": 1,
+            "medium_notes": 0,
+            "long_notes": 0,
+            "note_chars": 33,
+            "longest_note": 33,
+        }
+    ]
+    complete = report_result(store, f"{entity}_completeness_profile")
+    assert complete["rows"][0]["with_notes"] == 1
+    assert complete["rows"][0]["without_notes"] == 0
+
+
+REF_COVERAGE = [
+    ("campaign", {"status": "draft", "records": 1, "linked_client": 1, "targets_client": 1}),
+    (
+        "campaign_list",
+        {"status": "loading", "records": 1, "linked_campaign": 1, "targets_campaign": 1},
+    ),
+    ("lead", {"status": "new", "records": 1, "linked_list": 1, "targets_list": 1}),
+    (
+        "lead_attempt",
+        {
+            "status": "recorded",
+            "records": 1,
+            "linked_lead": 1,
+            "targets_lead": 1,
+            "linked_agent": 1,
+            "targets_agent": 1,
+        },
+    ),
+    ("script", {"status": "draft", "records": 1, "linked_queue": 0, "targets_queue": 0}),
+]
+
+
+@pytest.mark.parametrize("entity,expected", REF_COVERAGE)
+def test_campaigns_ref_coverage_exact(store, seeder, monkeypatch, entity, expected):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity)
+    result = report_result(store, f"{entity}_ref_coverage_profile")
+    assert result["rows"] == [expected]
