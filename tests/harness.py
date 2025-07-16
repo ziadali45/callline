@@ -275,7 +275,17 @@ def profile_reports(group: str) -> list[str]:
     return sorted(
         name
         for name, spec in REPORTS.items()
-        if spec.group == group and name.endswith("_profile")
+        if spec.group == group
+        and name.endswith(
+            (
+                "_completeness_profile",
+                "_freshness_profile",
+                "_weekday_profile",
+                "_code_span_profile",
+                "_notes_profile",
+                "_ref_coverage_profile",
+            )
+        )
     )
 
 
