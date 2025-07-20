@@ -164,3 +164,75 @@ def test_workforce_weekday_and_code_span_exact(
             "avg_number_x10": 10,
         }
     ]
+
+
+NOTES = [
+    ("forecast", "draft"),
+    ("staffing_plan", "draft"),
+    ("adherence_event", "recorded"),
+    ("aux_code", "active"),
+    ("break_entry", "open"),
+    ("service_snapshot", "captured"),
+]
+
+
+@pytest.mark.parametrize("entity,status", NOTES)
+def test_workforce_notes_profile_exact(store, seeder, monkeypatch, entity, status):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity, notes="checked the workforce queue twice")
+    result = report_result(store, f"{entity}_notes_profile")
+    assert result["rows"] == [
+        {
+            "status": status,
+            "records": 1,
+            "empty_notes": 0,
+            "short_notes": 1,
+            "medium_notes": 0,
+            "long_notes": 0,
+            "note_chars": 33,
+            "longest_note": 33,
+        }
+    ]
+    complete = report_result(store, f"{entity}_completeness_profile")
+    assert complete["rows"][0]["with_notes"] == 1
+    assert complete["rows"][0]["without_notes"] == 0
+
+
+REF_COVERAGE = [
+    ("forecast", {"status": "draft", "records": 1, "linked_queue": 1, "targets_queue": 1}),
+    ("staffing_plan", {"status": "draft", "records": 1, "linked_queue": 1, "targets_queue": 1}),
+    (
+        "adherence_event",
+        {
+            "status": "recorded",
+            "records": 1,
+            "linked_agent": 1,
+            "targets_agent": 1,
+            "linked_shift": 0,
+            "targets_shift": 0,
+        },
+    ),
+    (
+        "break_entry",
+        {
+            "status": "open",
+            "records": 1,
+            "linked_agent": 1,
+            "targets_agent": 1,
+            "linked_aux_code": 1,
+            "targets_aux_code": 1,
+        },
+    ),
+    (
+        "service_snapshot",
+        {"status": "captured", "records": 1, "linked_queue": 1, "targets_queue": 1},
+    ),
+]
+
+
+@pytest.mark.parametrize("entity,expected", REF_COVERAGE)
+def test_workforce_ref_coverage_exact(store, seeder, monkeypatch, entity, expected):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity)
+    result = report_result(store, f"{entity}_ref_coverage_profile")
+    assert result["rows"] == [expected]
