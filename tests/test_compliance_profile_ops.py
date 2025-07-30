@@ -169,3 +169,57 @@ def test_compliance_weekday_and_code_span_exact(
             "avg_number_x10": 10,
         }
     ]
+
+
+NOTES = [
+    ("compliance_check", "scheduled"),
+    ("audit_finding", "open"),
+    ("data_request", "received"),
+    ("breach_incident", "reported"),
+    ("consent_record", "active"),
+    ("complaint", "received"),
+]
+
+
+@pytest.mark.parametrize("entity,status", NOTES)
+def test_compliance_notes_profile_exact(store, seeder, monkeypatch, entity, status):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity, notes="checked the compliance queue twice")
+    result = report_result(store, f"{entity}_notes_profile")
+    assert result["rows"] == [
+        {
+            "status": status,
+            "records": 1,
+            "empty_notes": 0,
+            "short_notes": 1,
+            "medium_notes": 0,
+            "long_notes": 0,
+            "note_chars": 34,
+            "longest_note": 34,
+        }
+    ]
+    complete = report_result(store, f"{entity}_completeness_profile")
+    assert complete["rows"][0]["with_notes"] == 1
+    assert complete["rows"][0]["without_notes"] == 0
+
+
+REF_COVERAGE = [
+    (
+        "audit_finding",
+        {
+            "status": "open",
+            "records": 1,
+            "linked_compliance_check": 1,
+            "targets_compliance_check": 1,
+        },
+    ),
+    ("complaint", {"status": "received", "records": 1, "linked_client": 0, "targets_client": 0}),
+]
+
+
+@pytest.mark.parametrize("entity,expected", REF_COVERAGE)
+def test_compliance_ref_coverage_exact(store, seeder, monkeypatch, entity, expected):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity)
+    result = report_result(store, f"{entity}_ref_coverage_profile")
+    assert result["rows"] == [expected]
