@@ -171,3 +171,64 @@ def test_facilities_weekday_and_code_span_exact(
             "avg_number_x10": 10,
         }
     ]
+
+
+NOTES = [
+    ("site", "planned"),
+    ("workstation", "available"),
+    ("headset_asset", "in_stock"),
+    ("software_license", "active"),
+    ("vendor", "prospect"),
+    ("purchase_order", "draft"),
+]
+
+
+@pytest.mark.parametrize("entity,status", NOTES)
+def test_facilities_notes_profile_exact(store, seeder, monkeypatch, entity, status):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity, notes="checked the facilities queue twice")
+    result = report_result(store, f"{entity}_notes_profile")
+    assert result["rows"] == [
+        {
+            "status": status,
+            "records": 1,
+            "empty_notes": 0,
+            "short_notes": 1,
+            "medium_notes": 0,
+            "long_notes": 0,
+            "note_chars": 34,
+            "longest_note": 34,
+        }
+    ]
+    complete = report_result(store, f"{entity}_completeness_profile")
+    assert complete["rows"][0]["with_notes"] == 1
+    assert complete["rows"][0]["without_notes"] == 0
+
+
+REF_COVERAGE = [
+    (
+        "workstation",
+        {
+            "status": "available",
+            "records": 1,
+            "linked_site": 1,
+            "targets_site": 1,
+            "linked_agent": 0,
+            "targets_agent": 0,
+        },
+    ),
+    ("headset_asset", {"status": "in_stock", "records": 1, "linked_agent": 0, "targets_agent": 0}),
+    (
+        "software_license",
+        {"status": "active", "records": 1, "linked_vendor": 0, "targets_vendor": 0},
+    ),
+    ("purchase_order", {"status": "draft", "records": 1, "linked_vendor": 1, "targets_vendor": 1}),
+]
+
+
+@pytest.mark.parametrize("entity,expected", REF_COVERAGE)
+def test_facilities_ref_coverage_exact(store, seeder, monkeypatch, entity, expected):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity)
+    result = report_result(store, f"{entity}_ref_coverage_profile")
+    assert result["rows"] == [expected]
