@@ -129,3 +129,54 @@ def test_finance_weekday_and_code_span_exact(
             "avg_number_x10": 10,
         }
     ]
+
+
+NOTES = [
+    ("budget", "draft"),
+    ("expense_claim", "submitted"),
+    ("payroll_run", "draft"),
+    ("timesheet", "open"),
+    ("bonus_award", "nominated"),
+    ("referral", "submitted"),
+]
+
+
+@pytest.mark.parametrize("entity,status", NOTES)
+def test_finance_notes_profile_exact(store, seeder, monkeypatch, entity, status):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity, notes="checked the finance queue twice")
+    result = report_result(store, f"{entity}_notes_profile")
+    assert result["rows"] == [
+        {
+            "status": status,
+            "records": 1,
+            "empty_notes": 0,
+            "short_notes": 1,
+            "medium_notes": 0,
+            "long_notes": 0,
+            "note_chars": 31,
+            "longest_note": 31,
+        }
+    ]
+    complete = report_result(store, f"{entity}_completeness_profile")
+    assert complete["rows"][0]["with_notes"] == 1
+    assert complete["rows"][0]["without_notes"] == 0
+
+
+REF_COVERAGE = [
+    ("expense_claim", {"status": "submitted", "records": 1, "linked_agent": 1, "targets_agent": 1}),
+    ("timesheet", {"status": "open", "records": 1, "linked_agent": 1, "targets_agent": 1}),
+    ("bonus_award", {"status": "nominated", "records": 1, "linked_agent": 1, "targets_agent": 1}),
+    (
+        "referral",
+        {"status": "submitted", "records": 1, "linked_referrer": 1, "targets_referrer": 1},
+    ),
+]
+
+
+@pytest.mark.parametrize("entity,expected", REF_COVERAGE)
+def test_finance_ref_coverage_exact(store, seeder, monkeypatch, entity, expected):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity)
+    result = report_result(store, f"{entity}_ref_coverage_profile")
+    assert result["rows"] == [expected]
