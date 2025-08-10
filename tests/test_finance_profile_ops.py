@@ -180,3 +180,142 @@ def test_finance_ref_coverage_exact(store, seeder, monkeypatch, entity, expected
     seeder.seed(entity)
     result = report_result(store, f"{entity}_ref_coverage_profile")
     assert result["rows"] == [expected]
+
+
+def test_budget_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "budget_completeness_profile")
+    assert code == 0 and payload["report"] == "budget_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "budget_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "budget_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "budget_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "budget_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+def test_expense_claim_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "expense_claim_completeness_profile")
+    assert code == 0 and payload["report"] == "expense_claim_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "expense_claim_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "expense_claim_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "expense_claim_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "expense_claim_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+def test_payroll_run_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "payroll_run_completeness_profile")
+    assert code == 0 and payload["report"] == "payroll_run_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "payroll_run_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "payroll_run_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "payroll_run_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "payroll_run_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+def test_timesheet_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "timesheet_completeness_profile")
+    assert code == 0 and payload["report"] == "timesheet_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "timesheet_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "timesheet_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "timesheet_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "timesheet_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+def test_bonus_award_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "bonus_award_completeness_profile")
+    assert code == 0 and payload["report"] == "bonus_award_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "bonus_award_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "bonus_award_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "bonus_award_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "bonus_award_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+def test_referral_profile_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "referral_completeness_profile")
+    assert code == 0 and payload["report"] == "referral_completeness_profile"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "referral_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "referral_weekday_profile")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "referral_code_span_profile")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "referral_notes_profile")
+    assert code == 0 and payload["row_count"] == 0
+
+
+SCENARIO = [
+    "budget",
+    "expense_claim",
+    "payroll_run",
+    "timesheet",
+    "bonus_award",
+    "referral",
+]
+
+
+@pytest.mark.parametrize("entity", SCENARIO)
+def test_finance_profile_scenario_totals(store, seeder, monkeypatch, entity):
+    pin_clock(monkeypatch, PINNED)
+    first = seeder.seed(entity)
+    second = seeder.seed(entity)
+    assert first["code"] != second["code"]
+    span = report_result(store, f"{entity}_code_span_profile")
+    assert sum(row["records"] for row in span["rows"]) == 2
+    assert sum(row["gaps"] for row in span["rows"]) == 0
+    weekday = report_result(store, f"{entity}_weekday_profile")
+    assert sum(row["records"] for row in weekday["rows"]) == 2
+    assert sum(row["share_bp"] for row in weekday["rows"]) == 10000
+    notes = report_result(store, f"{entity}_notes_profile")
+    assert sum(row["empty_notes"] for row in notes["rows"]) == 2
+
+
+def test_finance_profile_param_refusals(store):
+    refused(
+        "bad_date",
+        report_result,
+        store,
+        ENTITIES[0] + "_freshness_profile",
+        as_of="not-a-date",
+    )
+    refused(
+        "unknown_param",
+        report_result,
+        store,
+        ENTITIES[0] + "_weekday_profile",
+        bogus="x",
+    )
