@@ -23,10 +23,9 @@ def _dependents(spec: EntitySpec) -> None:
     entity = spec.name
     columns = ""
     for child in ENTITIES.values():
-        for field in child.ref_fields():
-            if field.ref != entity:
-                continue
-            alias = f"{child.name}_{field.name}"
+        pointing = [field for field in child.ref_fields() if field.ref == entity]
+        for field in pointing:
+            alias = child.name if len(pointing) == 1 else f"{child.name}_{field.name}"
             columns += (
                 f", (SELECT COUNT(*) FROM {child.name} WHERE {field.name} = t.id)"
                 f" AS {alias}_records"
