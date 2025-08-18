@@ -297,3 +297,14 @@ def pin_clock(monkeypatch: Any, stamp: str) -> None:
 
     moment = datetime.fromisoformat(stamp)
     monkeypatch.setattr(clock, "now", lambda: moment)
+
+
+def profile2_reports(group: str) -> list[str]:
+    """Second-profile report names for one group, derived not restated."""
+    from callline.reports import REPORTS
+
+    return sorted(
+        name
+        for name, spec in REPORTS.items()
+        if spec.group == group and name.endswith("_profile2")
+    )
