@@ -83,8 +83,8 @@ def _date_span(spec: EntitySpec) -> None:
             "SELECT status, COUNT(*) AS records, "
             f"MIN(date({dated})) AS earliest, MAX(date({dated})) AS latest, "
             f"COUNT(DISTINCT date({dated})) AS distinct_days, "
-            f"SUM(date({dated}) < date(:as_of)) AS before_as_of, "
-            f"SUM(date({dated}) >= date(:as_of)) AS from_as_of "
+            f"COALESCE(SUM(date({dated}) < date(:as_of)),0) AS before_as_of, "
+            f"COALESCE(SUM(date({dated}) >= date(:as_of)),0) AS from_as_of "
             f"FROM {entity} GROUP BY status ORDER BY status"
         ),
         alert=("before_as_of", 0),
