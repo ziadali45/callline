@@ -99,3 +99,186 @@ def test_queues_text_span_and_flag_mix_exact(
         expected[f"{flag}_on"] = 1 if record[flag] else 0
         expected[f"{flag}_off"] = 0 if record[flag] else 1
     assert mix["rows"] == [expected]
+
+
+DATE_NUMERIC = [
+    ("queue", "planned", None, "priority"),
+    ("skill", "draft", None, None),
+    ("queue_skill", "active", None, "minimum_level"),
+    ("sla_policy", "draft", None, "answer_within_seconds"),
+    ("disposition", "active", None, None),
+    ("wrapup_code", "active", None, "max_seconds"),
+]
+
+
+@pytest.mark.parametrize("entity,status,dated,numeric", DATE_NUMERIC)
+def test_queues_date_span_numeric_bands_status_age_exact(
+    store, seeder, monkeypatch, entity, status, dated, numeric
+):
+    pin_clock(monkeypatch, PINNED)
+    record = seeder.seed(entity)
+    if dated is not None:
+        span = report_result(store, f"{entity}_date_span_profile2", as_of="2026-01-15")
+        day = str(record[dated])[:10] if record[dated] else None
+        assert span["rows"] == [
+            {
+                "status": status,
+                "records": 1,
+                "earliest": day,
+                "latest": day,
+                "distinct_days": 1 if day else 0,
+                "before_as_of": 1 if day and day < "2026-01-15" else 0,
+                "from_as_of": 1 if day and day >= "2026-01-15" else 0,
+            }
+        ]
+    if numeric is not None:
+        bands = report_result(store, f"{entity}_numeric_bands_profile2")
+        value = record[numeric] or 0
+        assert bands["rows"] == [
+            {
+                "status": status,
+                "records": 1,
+                "zero_band": 1 if value == 0 else 0,
+                "small_band": 1 if 1 <= value <= 99 else 0,
+                "medium_band": 1 if 100 <= value <= 999 else 0,
+                "large_band": 1 if value >= 1000 else 0,
+                f"total_{numeric}": value,
+                f"max_{numeric}": value,
+            }
+        ]
+    age = report_result(store, f"{entity}_status_age_profile2", as_of="2026-01-25")
+    assert age["rows"] == [
+        {
+            "status": status,
+            "records": 1,
+            "avg_age_days_x10": 90,
+            "oldest_age_days": 9,
+            "newest_age_days": 9,
+            "first_created": PINNED,
+            "last_created": PINNED,
+        }
+    ]
+
+
+def test_queue_profile2_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "queue_lifecycle_profile2")
+    assert code == 0 and payload["report"] == "queue_lifecycle_profile2"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "queue_text_span_profile2")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "queue_flag_mix_profile2")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "queue_status_age_profile2", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+
+
+def test_skill_profile2_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "skill_lifecycle_profile2")
+    assert code == 0 and payload["report"] == "skill_lifecycle_profile2"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "skill_text_span_profile2")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "skill_flag_mix_profile2")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "skill_status_age_profile2", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+
+
+def test_queue_skill_profile2_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "queue_skill_lifecycle_profile2")
+    assert code == 0 and payload["report"] == "queue_skill_lifecycle_profile2"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "queue_skill_text_span_profile2")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "queue_skill_flag_mix_profile2")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "queue_skill_status_age_profile2", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+
+
+def test_sla_policy_profile2_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "sla_policy_lifecycle_profile2")
+    assert code == 0 and payload["report"] == "sla_policy_lifecycle_profile2"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "sla_policy_text_span_profile2")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "sla_policy_flag_mix_profile2")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "sla_policy_status_age_profile2", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+
+
+def test_disposition_profile2_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "disposition_lifecycle_profile2")
+    assert code == 0 and payload["report"] == "disposition_lifecycle_profile2"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "disposition_text_span_profile2")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "disposition_flag_mix_profile2")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "disposition_status_age_profile2", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+
+
+def test_wrapup_code_profile2_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "wrapup_code_lifecycle_profile2")
+    assert code == 0 and payload["report"] == "wrapup_code_lifecycle_profile2"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "wrapup_code_text_span_profile2")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "wrapup_code_flag_mix_profile2")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "wrapup_code_status_age_profile2", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+
+
+SCENARIO = [
+    "queue",
+    "skill",
+    "queue_skill",
+    "sla_policy",
+    "disposition",
+    "wrapup_code",
+]
+
+
+@pytest.mark.parametrize("entity", SCENARIO)
+def test_queues_profile2_scenario_totals(store, seeder, monkeypatch, entity):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity)
+    seeder.seed(entity)
+    lifecycle = report_result(store, f"{entity}_lifecycle_profile2")
+    assert sum(row["records"] for row in lifecycle["rows"]) == 2
+    assert sum(row["share_bp"] for row in lifecycle["rows"]) == 10000
+    assert sum(row["codes"] for row in lifecycle["rows"]) == 2
+    age = report_result(store, f"{entity}_status_age_profile2", as_of="2026-02-14")
+    assert sum(row["records"] for row in age["rows"]) == 2
+    assert all(row["oldest_age_days"] == 29 for row in age["rows"])
+
+
+def test_queues_profile2_param_refusals(store):
+    refused(
+        "bad_date",
+        report_result,
+        store,
+        ENTITIES[0] + "_status_age_profile2",
+        as_of="not-a-date",
+    )
+    refused(
+        "missing_param",
+        report_result,
+        store,
+        ENTITIES[0] + "_status_age_profile2",
+    )
