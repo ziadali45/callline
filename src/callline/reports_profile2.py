@@ -46,8 +46,8 @@ def _text_span(spec: EntitySpec) -> None:
             f"COALESCE(MIN(length({label})),0) AS shortest_label, "
             f"COALESCE(MAX(length({label})),0) AS longest_label, "
             f"COALESCE(SUM(length({label})),0) * 10 / COUNT(*) AS avg_label_x10, "
-            f"SUM(length({label}) <= 8) AS short_labels, "
-            f"SUM(length({label}) > 24) AS long_labels "
+            f"COALESCE(SUM(length({label}) <= 8),0) AS short_labels, "
+            f"COALESCE(SUM(length({label}) > 24),0) AS long_labels "
             f"FROM {entity} GROUP BY status ORDER BY status"
         ),
     )
