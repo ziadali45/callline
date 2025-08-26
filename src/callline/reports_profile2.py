@@ -102,10 +102,10 @@ def _numeric_bands(spec: EntitySpec) -> None:
         f"{entity.replace('_', ' ')} {numeric.replace('_', ' ')} bands by status",
         (
             "SELECT status, COUNT(*) AS records, "
-            f"SUM({numeric} IS NULL OR {numeric} = 0) AS zero_band, "
-            f"SUM({numeric} BETWEEN 1 AND 99) AS small_band, "
-            f"SUM({numeric} BETWEEN 100 AND 999) AS medium_band, "
-            f"SUM({numeric} >= 1000) AS large_band, "
+            f"COALESCE(SUM({numeric} IS NULL OR {numeric} = 0),0) AS zero_band, "
+            f"COALESCE(SUM({numeric} BETWEEN 1 AND 99),0) AS small_band, "
+            f"COALESCE(SUM({numeric} BETWEEN 100 AND 999),0) AS medium_band, "
+            f"COALESCE(SUM({numeric} >= 1000),0) AS large_band, "
             f"COALESCE(SUM({numeric}),0) AS total_{numeric}, "
             f"COALESCE(MAX({numeric}),0) AS max_{numeric} "
             f"FROM {entity} GROUP BY status ORDER BY status"
