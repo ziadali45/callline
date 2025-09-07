@@ -99,3 +99,186 @@ def test_finance_text_span_and_flag_mix_exact(
         expected[f"{flag}_on"] = 1 if record[flag] else 0
         expected[f"{flag}_off"] = 0 if record[flag] else 1
     assert mix["rows"] == [expected]
+
+
+DATE_NUMERIC = [
+    ("budget", "draft", "period_start", "amount"),
+    ("expense_claim", "submitted", "incurred_on", "amount"),
+    ("payroll_run", "draft", "period_start", "gross_total"),
+    ("timesheet", "open", "period_start", "regular_hours"),
+    ("bonus_award", "nominated", "awarded_on", "amount"),
+    ("referral", "submitted", None, "bonus"),
+]
+
+
+@pytest.mark.parametrize("entity,status,dated,numeric", DATE_NUMERIC)
+def test_finance_date_span_numeric_bands_status_age_exact(
+    store, seeder, monkeypatch, entity, status, dated, numeric
+):
+    pin_clock(monkeypatch, PINNED)
+    record = seeder.seed(entity)
+    if dated is not None:
+        span = report_result(store, f"{entity}_date_span_profile2", as_of="2026-01-15")
+        day = str(record[dated])[:10] if record[dated] else None
+        assert span["rows"] == [
+            {
+                "status": status,
+                "records": 1,
+                "earliest": day,
+                "latest": day,
+                "distinct_days": 1 if day else 0,
+                "before_as_of": 1 if day and day < "2026-01-15" else 0,
+                "from_as_of": 1 if day and day >= "2026-01-15" else 0,
+            }
+        ]
+    if numeric is not None:
+        bands = report_result(store, f"{entity}_numeric_bands_profile2")
+        value = record[numeric] or 0
+        assert bands["rows"] == [
+            {
+                "status": status,
+                "records": 1,
+                "zero_band": 1 if value == 0 else 0,
+                "small_band": 1 if 1 <= value <= 99 else 0,
+                "medium_band": 1 if 100 <= value <= 999 else 0,
+                "large_band": 1 if value >= 1000 else 0,
+                f"total_{numeric}": value,
+                f"max_{numeric}": value,
+            }
+        ]
+    age = report_result(store, f"{entity}_status_age_profile2", as_of="2026-01-25")
+    assert age["rows"] == [
+        {
+            "status": status,
+            "records": 1,
+            "avg_age_days_x10": 90,
+            "oldest_age_days": 9,
+            "newest_age_days": 9,
+            "first_created": PINNED,
+            "last_created": PINNED,
+        }
+    ]
+
+
+def test_budget_profile2_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "budget_lifecycle_profile2")
+    assert code == 0 and payload["report"] == "budget_lifecycle_profile2"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "budget_text_span_profile2")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "budget_flag_mix_profile2")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "budget_status_age_profile2", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+
+
+def test_expense_claim_profile2_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "expense_claim_lifecycle_profile2")
+    assert code == 0 and payload["report"] == "expense_claim_lifecycle_profile2"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "expense_claim_text_span_profile2")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "expense_claim_flag_mix_profile2")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "expense_claim_status_age_profile2", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+
+
+def test_payroll_run_profile2_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "payroll_run_lifecycle_profile2")
+    assert code == 0 and payload["report"] == "payroll_run_lifecycle_profile2"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "payroll_run_text_span_profile2")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "payroll_run_flag_mix_profile2")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "payroll_run_status_age_profile2", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+
+
+def test_timesheet_profile2_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "timesheet_lifecycle_profile2")
+    assert code == 0 and payload["report"] == "timesheet_lifecycle_profile2"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "timesheet_text_span_profile2")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "timesheet_flag_mix_profile2")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "timesheet_status_age_profile2", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+
+
+def test_bonus_award_profile2_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "bonus_award_lifecycle_profile2")
+    assert code == 0 and payload["report"] == "bonus_award_lifecycle_profile2"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "bonus_award_text_span_profile2")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "bonus_award_flag_mix_profile2")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "bonus_award_status_age_profile2", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+
+
+def test_referral_profile2_cli_leaves(db_path, capsys):
+    code, payload, _ = run_json(db_path, capsys, "report", "referral_lifecycle_profile2")
+    assert code == 0 and payload["report"] == "referral_lifecycle_profile2"
+    assert payload["rows"] == []
+    code, payload, _ = run_json(db_path, capsys, "report", "referral_text_span_profile2")
+    assert code == 0 and payload["row_count"] == 0
+    code, payload, _ = run_json(db_path, capsys, "report", "referral_flag_mix_profile2")
+    assert code == 0 and payload["rows"] == []
+    code, payload, _ = run_json(
+        db_path, capsys, "report", "referral_status_age_profile2", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+
+
+SCENARIO = [
+    "budget",
+    "expense_claim",
+    "payroll_run",
+    "timesheet",
+    "bonus_award",
+    "referral",
+]
+
+
+@pytest.mark.parametrize("entity", SCENARIO)
+def test_finance_profile2_scenario_totals(store, seeder, monkeypatch, entity):
+    pin_clock(monkeypatch, PINNED)
+    seeder.seed(entity)
+    seeder.seed(entity)
+    lifecycle = report_result(store, f"{entity}_lifecycle_profile2")
+    assert sum(row["records"] for row in lifecycle["rows"]) == 2
+    assert sum(row["share_bp"] for row in lifecycle["rows"]) == 10000
+    assert sum(row["codes"] for row in lifecycle["rows"]) == 2
+    age = report_result(store, f"{entity}_status_age_profile2", as_of="2026-02-14")
+    assert sum(row["records"] for row in age["rows"]) == 2
+    assert all(row["oldest_age_days"] == 29 for row in age["rows"])
+
+
+def test_finance_profile2_param_refusals(store):
+    refused(
+        "bad_date",
+        report_result,
+        store,
+        ENTITIES[0] + "_status_age_profile2",
+        as_of="not-a-date",
+    )
+    refused(
+        "missing_param",
+        report_result,
+        store,
+        ENTITIES[0] + "_status_age_profile2",
+    )
