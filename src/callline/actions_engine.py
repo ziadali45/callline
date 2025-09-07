@@ -79,14 +79,6 @@ class ActionContext:
         )
         return shift
 
-    def increment_and_move(
-        self, entity: str, key: object, field: str, via: str, target: str
-    ) -> Record:
-        """Bump a counter field, then walk the record to its target status."""
-        record = self.record(entity, key)
-        self.update(entity, record["id"], {field: int(record[field]) + 1})
-        return self.move_through(entity, record, via, target)
-
     def finish_swap(self, swap: Record) -> tuple[Record, Record]:
         """Reassign the swapped shift to its cover and complete the swap."""
         shift = self.require_swap_current(swap)
