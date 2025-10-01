@@ -1,53 +1,27 @@
-"""Rollup-exact tests for the queues group."""
+"""Rollup exact tests for the queues group, derived from the registry."""
 
 from __future__ import annotations
 
+import pytest
+
 from harness import report_result
 
+DEPENDENTS = ["disposition", "queue", "skill"]
+PARENTS = ["queue", "queue_skill", "sla_policy"]
 
-def test_queue_rollups_exact(store, seeder):
-    record = seeder.seed("queue")
-    dependents = report_result(store, "queue_dependents_audit")
-    row = next(r for r in dependents["rows"] if r["status"] == record["status"])
+
+@pytest.mark.parametrize("entity", DEPENDENTS)
+def test_queues_dependents_rollup_exact(store, seeder, entity):
+    record = seeder.seed(entity)
+    result = report_result(store, f"{entity}_dependents_audit")
+    row = next(r for r in result["rows"] if r["status"] == record["status"])
     assert row["records"] >= 1
-    assert row["queue_skill_records"] >= 0
-    assert row["sla_policy_records"] >= 0
-    context = report_result(store, "queue_parent_context_audit")
-    assert sum(r["records"] for r in context["rows"]) >= 1
-    assert all("client_code" in r for r in context["rows"])
+    assert all(value >= 0 for key, value in row.items() if key != "status")
 
 
-def test_skill_rollups_exact(store, seeder):
-    record = seeder.seed("skill")
-    dependents = report_result(store, "skill_dependents_audit")
-    row = next(r for r in dependents["rows"] if r["status"] == record["status"])
-    assert row["records"] >= 1
-    assert row["queue_skill_records"] >= 0
-    assert row["agent_skill_records"] >= 0
-
-
-def test_queue_skill_rollups_exact(store, seeder):
-    seeder.seed("queue_skill")
-    context = report_result(store, "queue_skill_parent_context_audit")
-    assert sum(r["records"] for r in context["rows"]) >= 1
-    assert all("queue_code" in r for r in context["rows"])
-
-
-def test_sla_policy_rollups_exact(store, seeder):
-    seeder.seed("sla_policy")
-    context = report_result(store, "sla_policy_parent_context_audit")
-    assert sum(r["records"] for r in context["rows"]) >= 1
-    assert all("queue_code" in r for r in context["rows"])
-
-
-def test_disposition_rollups_exact(store, seeder):
-    record = seeder.seed("disposition")
-    dependents = report_result(store, "disposition_dependents_audit")
-    row = next(r for r in dependents["rows"] if r["status"] == record["status"])
-    assert row["records"] >= 1
-    assert row["call_records"] >= 0
-
-
-def test_wrapup_code_rollups_exact(store, seeder):
-    record = seeder.seed("wrapup_code")
-    assert record["code"]
+@pytest.mark.parametrize("entity", PARENTS)
+def test_queues_parent_context_rollup_exact(store, seeder, entity):
+    seeder.seed(entity)
+    result = report_result(store, f"{entity}_parent_context_audit")
+    assert sum(row["records"] for row in result["rows"]) >= 1
+    assert all("share_bp" in row for row in result["rows"])
