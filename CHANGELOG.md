@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0
+
+- Derived profile reports across all twelve groups: completeness,
+  freshness, weekday, code-span, notes, and reference coverage, plus
+  lifecycle, text-span, flag-mix, date-span, numeric-band, and
+  status-age profiles declared from entity specs in two builders.
+- Dependent and parent-context rollups derive from the reference
+  graph in one builder; child aliases qualify by field when a record
+  references the same parent twice, so totals cannot overwrite.
+- Audit test shapes and catalogue module lists derive from specs and
+  imports instead of restated per-group lists.
+- Catalogue now declares 1801 reports and 328 actions (2571 leaves).
+
 ## 0.5.1
 
 - Dependent rollups use correlated subqueries per child instead of
