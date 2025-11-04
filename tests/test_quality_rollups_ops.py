@@ -1,49 +1,33 @@
-"""Rollup-exact tests for the quality group."""
+"""Rollup exact tests for the quality group, derived from the registry."""
 
 from __future__ import annotations
 
+import pytest
+
 from harness import report_result
 
-
-def test_qa_criterion_rollups_exact(store, seeder):
-    record = seeder.seed("qa_criterion")
-    assert record["code"]
-
-
-def test_qa_evaluation_rollups_exact(store, seeder):
-    seeder.seed("qa_evaluation")
-    context = report_result(store, "qa_evaluation_parent_context_audit")
-    assert sum(r["records"] for r in context["rows"]) >= 1
-    assert all("agent_code" in r for r in context["rows"])
+DEPENDENTS = ["training_course"]
+PARENTS = [
+    "coaching_session",
+    "performance_review",
+    "qa_evaluation",
+    "training_course",
+    "training_enrollment",
+]
 
 
-def test_coaching_session_rollups_exact(store, seeder):
-    seeder.seed("coaching_session")
-    context = report_result(store, "coaching_session_parent_context_audit")
-    assert sum(r["records"] for r in context["rows"]) >= 1
-    assert all("agent_code" in r for r in context["rows"])
-
-
-def test_training_course_rollups_exact(store, seeder):
-    record = seeder.seed("training_course")
-    dependents = report_result(store, "training_course_dependents_audit")
-    row = next(r for r in dependents["rows"] if r["status"] == record["status"])
+@pytest.mark.parametrize("entity", DEPENDENTS)
+def test_quality_dependents_rollup_exact(store, seeder, entity):
+    record = seeder.seed(entity)
+    result = report_result(store, f"{entity}_dependents_audit")
+    row = next(r for r in result["rows"] if r["status"] == record["status"])
     assert row["records"] >= 1
-    assert row["training_enrollment_records"] >= 0
-    context = report_result(store, "training_course_parent_context_audit")
-    assert sum(r["records"] for r in context["rows"]) >= 1
-    assert all("skill_code" in r for r in context["rows"])
+    assert all(value >= 0 for key, value in row.items() if key != "status")
 
 
-def test_training_enrollment_rollups_exact(store, seeder):
-    seeder.seed("training_enrollment")
-    context = report_result(store, "training_enrollment_parent_context_audit")
-    assert sum(r["records"] for r in context["rows"]) >= 1
-    assert all("course_code" in r for r in context["rows"])
-
-
-def test_performance_review_rollups_exact(store, seeder):
-    seeder.seed("performance_review")
-    context = report_result(store, "performance_review_parent_context_audit")
-    assert sum(r["records"] for r in context["rows"]) >= 1
-    assert all("agent_code" in r for r in context["rows"])
+@pytest.mark.parametrize("entity", PARENTS)
+def test_quality_parent_context_rollup_exact(store, seeder, entity):
+    seeder.seed(entity)
+    result = report_result(store, f"{entity}_parent_context_audit")
+    assert sum(row["records"] for row in result["rows"]) >= 1
+    assert all("share_bp" in row for row in result["rows"])

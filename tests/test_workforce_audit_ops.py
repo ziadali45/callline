@@ -4,43 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from harness import act, move_record, refused, report_result
+from harness import act, audit_reports, group_entities, move_record, refused, report_result
 
-REPORTS = [
-    "forecast_status_ledger_audit",
-    "forecast_by_interval_start_audit",
-    "forecast_numeric_profile_audit",
-    "forecast_forecast_date_horizon_audit",
-    "forecast_reference_audit",
-    "staffing_plan_status_ledger_audit",
-    "staffing_plan_numeric_profile_audit",
-    "staffing_plan_plan_date_horizon_audit",
-    "staffing_plan_reference_audit",
-    "adherence_event_status_ledger_audit",
-    "adherence_event_by_kind_audit",
-    "adherence_event_numeric_profile_audit",
-    "adherence_event_occurred_at_horizon_audit",
-    "adherence_event_reference_audit",
-    "aux_code_status_ledger_audit",
-    "aux_code_by_name_audit",
-    "aux_code_numeric_profile_audit",
-    "break_entry_status_ledger_audit",
-    "break_entry_numeric_profile_audit",
-    "break_entry_started_at_horizon_audit",
-    "break_entry_reference_audit",
-    "service_snapshot_status_ledger_audit",
-    "service_snapshot_numeric_profile_audit",
-    "service_snapshot_captured_at_horizon_audit",
-    "service_snapshot_reference_audit",
-]
-ENTITIES = [
-    "forecast",
-    "staffing_plan",
-    "adherence_event",
-    "aux_code",
-    "break_entry",
-    "service_snapshot",
-]
+REPORTS = audit_reports("workforce")
+ENTITIES = group_entities("workforce")
 ACTIONS = [
     ("forecast_audit_superseded_guard", "forecast", ["published"], "superseded"),
     (

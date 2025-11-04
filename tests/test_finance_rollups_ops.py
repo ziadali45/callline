@@ -1,43 +1,27 @@
-"""Rollup-exact tests for the finance group."""
+"""Rollup exact tests for the finance group, derived from the registry."""
 
 from __future__ import annotations
 
+import pytest
+
 from harness import report_result
 
-
-def test_budget_rollups_exact(store, seeder):
-    record = seeder.seed("budget")
-    assert record["code"]
+DEPENDENTS = []
+PARENTS = ["bonus_award", "expense_claim", "referral", "timesheet"]
 
 
-def test_expense_claim_rollups_exact(store, seeder):
-    seeder.seed("expense_claim")
-    context = report_result(store, "expense_claim_parent_context_audit")
-    assert sum(r["records"] for r in context["rows"]) >= 1
-    assert all("agent_code" in r for r in context["rows"])
+@pytest.mark.parametrize("entity", DEPENDENTS)
+def test_finance_dependents_rollup_exact(store, seeder, entity):
+    record = seeder.seed(entity)
+    result = report_result(store, f"{entity}_dependents_audit")
+    row = next(r for r in result["rows"] if r["status"] == record["status"])
+    assert row["records"] >= 1
+    assert all(value >= 0 for key, value in row.items() if key != "status")
 
 
-def test_payroll_run_rollups_exact(store, seeder):
-    record = seeder.seed("payroll_run")
-    assert record["code"]
-
-
-def test_timesheet_rollups_exact(store, seeder):
-    seeder.seed("timesheet")
-    context = report_result(store, "timesheet_parent_context_audit")
-    assert sum(r["records"] for r in context["rows"]) >= 1
-    assert all("agent_code" in r for r in context["rows"])
-
-
-def test_bonus_award_rollups_exact(store, seeder):
-    seeder.seed("bonus_award")
-    context = report_result(store, "bonus_award_parent_context_audit")
-    assert sum(r["records"] for r in context["rows"]) >= 1
-    assert all("agent_code" in r for r in context["rows"])
-
-
-def test_referral_rollups_exact(store, seeder):
-    seeder.seed("referral")
-    context = report_result(store, "referral_parent_context_audit")
-    assert sum(r["records"] for r in context["rows"]) >= 1
-    assert all("referrer_code" in r for r in context["rows"])
+@pytest.mark.parametrize("entity", PARENTS)
+def test_finance_parent_context_rollup_exact(store, seeder, entity):
+    seeder.seed(entity)
+    result = report_result(store, f"{entity}_parent_context_audit")
+    assert sum(row["records"] for row in result["rows"]) >= 1
+    assert all("share_bp" in row for row in result["rows"])

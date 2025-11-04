@@ -89,7 +89,10 @@ class Seeder:
 
     def seed(self, entity: str, **overrides: Any) -> dict[str, Any]:
         """Create one record; references seed (and cache) their targets."""
+        notes = overrides.pop("notes", "")
         values = self.values(entity, overrides)
+        if notes:
+            values["notes"] = notes
         record = records.create_record(self.store, entity, values, ACTOR)
         self.cache.setdefault(entity, record)
         return record
@@ -246,3 +249,62 @@ def assert_reports_empty_quiet(
             assert row_tuples(result, columns) == expected, name
         else:
             assert result["rows"] == [], name
+
+
+def group_entities(group: str) -> list[str]:
+    """Entity names declared for one group, in registry order."""
+    return [spec.name for spec in ENTITIES.values() if spec.group == group]
+
+
+def audit_reports(group: str) -> list[str]:
+    """Audit report names registered for one group, derived not restated."""
+    from callline.reports import REPORTS
+
+    return sorted(
+        name
+        for name, spec in REPORTS.items()
+        if spec.group == group and name.endswith("_audit")
+        and not name.endswith(("_ageing_audit", "_monthly_trend_audit"))
+    )
+
+
+def profile_reports(group: str) -> list[str]:
+    """Profile report names registered for one group, derived not restated."""
+    from callline.reports import REPORTS
+
+    return sorted(
+        name
+        for name, spec in REPORTS.items()
+        if spec.group == group
+        and name.endswith(
+            (
+                "_completeness_profile",
+                "_freshness_profile",
+                "_weekday_profile",
+                "_code_span_profile",
+                "_notes_profile",
+                "_ref_coverage_profile",
+            )
+        )
+    )
+
+
+def pin_clock(monkeypatch: Any, stamp: str) -> None:
+    """Pin the single clock seam to one ISO stamp for seeded records."""
+    from datetime import datetime
+
+    from callline import clock
+
+    moment = datetime.fromisoformat(stamp)
+    monkeypatch.setattr(clock, "now", lambda: moment)
+
+
+def profile2_reports(group: str) -> list[str]:
+    """Second-profile report names for one group, derived not restated."""
+    from callline.reports import REPORTS
+
+    return sorted(
+        name
+        for name, spec in REPORTS.items()
+        if spec.group == group and name.endswith("_profile2")
+    )

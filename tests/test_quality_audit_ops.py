@@ -4,42 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from harness import act, move_record, refused, report_result
+from harness import act, audit_reports, group_entities, move_record, refused, report_result
 
-REPORTS = [
-    "qa_criterion_status_ledger_audit",
-    "qa_criterion_by_name_audit",
-    "qa_criterion_numeric_profile_audit",
-    "qa_evaluation_status_ledger_audit",
-    "qa_evaluation_by_notes_summary_audit",
-    "qa_evaluation_numeric_profile_audit",
-    "qa_evaluation_evaluated_at_horizon_audit",
-    "qa_evaluation_reference_audit",
-    "coaching_session_status_ledger_audit",
-    "coaching_session_by_topic_audit",
-    "coaching_session_scheduled_at_horizon_audit",
-    "coaching_session_reference_audit",
-    "training_course_status_ledger_audit",
-    "training_course_by_name_audit",
-    "training_course_numeric_profile_audit",
-    "training_course_reference_audit",
-    "training_enrollment_status_ledger_audit",
-    "training_enrollment_numeric_profile_audit",
-    "training_enrollment_enrolled_on_horizon_audit",
-    "training_enrollment_reference_audit",
-    "performance_review_status_ledger_audit",
-    "performance_review_numeric_profile_audit",
-    "performance_review_period_start_horizon_audit",
-    "performance_review_reference_audit",
-]
-ENTITIES = [
-    "qa_criterion",
-    "qa_evaluation",
-    "coaching_session",
-    "training_course",
-    "training_enrollment",
-    "performance_review",
-]
+REPORTS = audit_reports("quality")
+ENTITIES = group_entities("quality")
 ACTIONS = [
     ("qa_criterion_audit_retired_guard", "qa_criterion", ["active"], "retired"),
     (

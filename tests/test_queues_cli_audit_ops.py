@@ -1,77 +1,22 @@
-"""CLI leaves for queues audit reports."""
+"""CLI leaves for queues audit reports, derived from the registry."""
 
 from __future__ import annotations
 
-from harness import run_json
+import pytest
+
+from harness import group_entities, run_json
+
+ENTITIES = group_entities("queues")
 
 
-def test_queue_audit_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "queue_status_ledger_audit")
-    assert code == 0 and payload["report"] == "queue_status_ledger_audit"
+@pytest.mark.parametrize("entity", ENTITIES)
+def test_queues_audit_cli_leaves(db_path, capsys, entity):
+    code, payload, _ = run_json(db_path, capsys, "report", f"{entity}_status_ledger_audit")
+    assert code == 0 and payload["report"] == f"{entity}_status_ledger_audit"
     assert payload["rows"] == []
     code, payload, _ = run_json(
-        db_path, capsys, "report", "queue_ageing_audit", "--as-of", "2026-01-15"
+        db_path, capsys, "report", f"{entity}_ageing_audit", "--as-of", "2026-01-15"
     )
     assert code == 0 and payload["alerts"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "queue_monthly_trend_audit")
-    assert code == 0 and payload["row_count"] == 0
-
-
-def test_skill_audit_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "skill_status_ledger_audit")
-    assert code == 0 and payload["report"] == "skill_status_ledger_audit"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "skill_ageing_audit", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "skill_monthly_trend_audit")
-    assert code == 0 and payload["row_count"] == 0
-
-
-def test_queue_skill_audit_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "queue_skill_status_ledger_audit")
-    assert code == 0 and payload["report"] == "queue_skill_status_ledger_audit"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "queue_skill_ageing_audit", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "queue_skill_monthly_trend_audit")
-    assert code == 0 and payload["row_count"] == 0
-
-
-def test_sla_policy_audit_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "sla_policy_status_ledger_audit")
-    assert code == 0 and payload["report"] == "sla_policy_status_ledger_audit"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "sla_policy_ageing_audit", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "sla_policy_monthly_trend_audit")
-    assert code == 0 and payload["row_count"] == 0
-
-
-def test_disposition_audit_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "disposition_status_ledger_audit")
-    assert code == 0 and payload["report"] == "disposition_status_ledger_audit"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "disposition_ageing_audit", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "disposition_monthly_trend_audit")
-    assert code == 0 and payload["row_count"] == 0
-
-
-def test_wrapup_code_audit_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "wrapup_code_status_ledger_audit")
-    assert code == 0 and payload["report"] == "wrapup_code_status_ledger_audit"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "wrapup_code_ageing_audit", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "wrapup_code_monthly_trend_audit")
+    code, payload, _ = run_json(db_path, capsys, "report", f"{entity}_monthly_trend_audit")
     assert code == 0 and payload["row_count"] == 0

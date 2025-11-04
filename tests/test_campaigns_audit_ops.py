@@ -4,37 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from harness import act, move_record, refused, report_result
+from harness import act, audit_reports, group_entities, move_record, refused, report_result
 
-REPORTS = [
-    "campaign_status_ledger_audit",
-    "campaign_by_name_audit",
-    "campaign_numeric_profile_audit",
-    "campaign_starts_on_horizon_audit",
-    "campaign_reference_audit",
-    "campaign_list_status_ledger_audit",
-    "campaign_list_by_name_audit",
-    "campaign_list_numeric_profile_audit",
-    "campaign_list_loaded_on_horizon_audit",
-    "campaign_list_reference_audit",
-    "lead_status_ledger_audit",
-    "lead_by_name_audit",
-    "lead_numeric_profile_audit",
-    "lead_last_attempt_at_horizon_audit",
-    "lead_reference_audit",
-    "lead_attempt_status_ledger_audit",
-    "lead_attempt_by_outcome_audit",
-    "lead_attempt_attempted_at_horizon_audit",
-    "lead_attempt_reference_audit",
-    "script_status_ledger_audit",
-    "script_by_name_audit",
-    "script_numeric_profile_audit",
-    "script_reference_audit",
-    "knowledge_article_status_ledger_audit",
-    "knowledge_article_by_title_audit",
-    "knowledge_article_review_due_on_horizon_audit",
-]
-ENTITIES = ["campaign", "campaign_list", "lead", "lead_attempt", "script", "knowledge_article"]
+REPORTS = audit_reports("campaigns")
+ENTITIES = group_entities("campaigns")
 ACTIONS = [
     ("campaign_audit_cancelled_guard", "campaign", ["active", "paused", "completed"], "cancelled"),
     (

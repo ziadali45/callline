@@ -2,16 +2,9 @@
 
 from __future__ import annotations
 
-from harness import report_result
+from harness import group_entities, report_result
 
-ENTITIES = [
-    "compliance_check",
-    "audit_finding",
-    "data_request",
-    "breach_incident",
-    "consent_record",
-    "complaint",
-]
+ENTITIES = group_entities("compliance")
 
 
 def test_ageing_empty_quiet(store):

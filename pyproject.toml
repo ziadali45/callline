@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "callline"
-version = "0.5.1"
+version = "0.6.0"
 description = "Contact centre operations CLI: queues, agents, shifts, calls, quality, campaigns, telephony, and workforce planning"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -48,6 +48,11 @@ select = ["E", "F", "W", "I", "B", "S", "UP", "SIM", "RUF"]
 "src/callline/records.py" = ["S608"]
 "src/callline/reports_engine.py" = ["S608"]
 "src/callline/reports_audit.py" = ["S608"]
+"src/callline/reports_profile.py" = ["S608"]
+"src/callline/reports_dependents.py" = ["S608"]
+"src/callline/reports_profile2.py" = ["S608"]
+"src/callline/reports.py" = ["F401"]
+"src/callline/actions.py" = ["F401"]
 "src/callline/store.py" = ["S608"]
 "src/callline/validators.py" = ["S608"]
 "src/callline/transfer.py" = ["S608"]

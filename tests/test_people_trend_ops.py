@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from harness import report_result
+from harness import group_entities, report_result
 
 
 def test_agent_trend_exact(store, seeder):

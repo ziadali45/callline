@@ -4,39 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from harness import act, move_record, refused, report_result
+from harness import act, audit_reports, group_entities, move_record, refused, report_result
 
-REPORTS = [
-    "compliance_check_status_ledger_audit",
-    "compliance_check_by_name_audit",
-    "compliance_check_due_on_horizon_audit",
-    "audit_finding_status_ledger_audit",
-    "audit_finding_by_title_audit",
-    "audit_finding_found_on_horizon_audit",
-    "audit_finding_reference_audit",
-    "data_request_status_ledger_audit",
-    "data_request_by_requester_ref_audit",
-    "data_request_received_on_horizon_audit",
-    "breach_incident_status_ledger_audit",
-    "breach_incident_by_title_audit",
-    "breach_incident_numeric_profile_audit",
-    "breach_incident_discovered_at_horizon_audit",
-    "consent_record_status_ledger_audit",
-    "consent_record_by_customer_ref_audit",
-    "consent_record_captured_at_horizon_audit",
-    "complaint_status_ledger_audit",
-    "complaint_by_customer_ref_audit",
-    "complaint_received_at_horizon_audit",
-    "complaint_reference_audit",
-]
-ENTITIES = [
-    "compliance_check",
-    "audit_finding",
-    "data_request",
-    "breach_incident",
-    "consent_record",
-    "complaint",
-]
+REPORTS = audit_reports("compliance")
+ENTITIES = group_entities("compliance")
 ACTIONS = [
     (
         "compliance_check_audit_waived_guard",

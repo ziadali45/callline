@@ -8,8 +8,8 @@ facilities, and the money that ties client contracts to invoices.
 Callline keeps one SQLite database per operation. Every mutation is
 audited with the acting operator, every record carries a stable sequence
 code, and every report is a declared query over live data — no cached
-totals to drift. The catalogue declares 72 entities, 997 reports,
-328 actions, and 1767 CLI leaves.
+totals to drift. The catalogue declares 72 entities, 1801 reports,
+328 actions, and 2571 CLI leaves.
 
 ## Installation
 
@@ -132,6 +132,21 @@ draft entry for a date in one transaction.
 callline --db centre.db report invoices_outstanding
 callline --db centre.db report billing_ageing_band_shares --as-of 2026-06-01
 callline --db centre.db --actor finance.lead action issue-invoice --invoice INV-0001
+```
+
+## Profile reports
+
+Every entity carries derived profile reports: completeness and notes
+coverage, freshness against an `--as-of` date with a stale alert,
+weekday mix, code and text spans, reference coverage, lifecycle and
+status age, flag mix, date spans with a before-as-of alert, and
+numeric bands. They are declared from entity specs, so a new field
+appears in the profiles without new report code.
+
+```bash
+callline --db centre.db report agent_completeness_profile
+callline --db centre.db report agent_freshness_profile --as-of 2026-06-01
+callline --db centre.db report invoice_numeric_bands_profile2
 ```
 
 ## Workforce analysis

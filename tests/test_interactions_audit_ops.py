@@ -4,40 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from harness import act, move_record, refused, report_result
+from harness import act, audit_reports, group_entities, move_record, refused, report_result
 
-REPORTS = [
-    "call_status_ledger_audit",
-    "call_by_caller_number_audit",
-    "call_numeric_profile_audit",
-    "call_started_at_horizon_audit",
-    "call_reference_audit",
-    "interaction_status_ledger_audit",
-    "interaction_by_channel_audit",
-    "interaction_numeric_profile_audit",
-    "interaction_started_at_horizon_audit",
-    "interaction_reference_audit",
-    "callback_status_ledger_audit",
-    "callback_by_phone_number_audit",
-    "callback_numeric_profile_audit",
-    "callback_due_at_horizon_audit",
-    "callback_reference_audit",
-    "ticket_status_ledger_audit",
-    "ticket_by_subject_audit",
-    "ticket_opened_at_horizon_audit",
-    "ticket_reference_audit",
-    "escalation_status_ledger_audit",
-    "escalation_by_reason_audit",
-    "escalation_numeric_profile_audit",
-    "escalation_raised_at_horizon_audit",
-    "escalation_reference_audit",
-    "survey_response_status_ledger_audit",
-    "survey_response_by_comment_audit",
-    "survey_response_numeric_profile_audit",
-    "survey_response_received_at_horizon_audit",
-    "survey_response_reference_audit",
-]
-ENTITIES = ["call", "interaction", "callback", "ticket", "escalation", "survey_response"]
+REPORTS = audit_reports("interactions")
+ENTITIES = group_entities("interactions")
 ACTIONS = [
     ("call_audit_completed_guard", "call", ["ringing", "answered"], "completed"),
     ("interaction_audit_closed_guard", "interaction", ["pending", "resolved"], "closed"),
