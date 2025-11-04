@@ -134,6 +134,21 @@ callline --db centre.db report billing_ageing_band_shares --as-of 2026-06-01
 callline --db centre.db --actor finance.lead action issue-invoice --invoice INV-0001
 ```
 
+## Profile reports
+
+Every entity carries derived profile reports: completeness and notes
+coverage, freshness against an `--as-of` date with a stale alert,
+weekday mix, code and text spans, reference coverage, lifecycle and
+status age, flag mix, date spans with a before-as-of alert, and
+numeric bands. They are declared from entity specs, so a new field
+appears in the profiles without new report code.
+
+```bash
+callline --db centre.db report agent_completeness_profile
+callline --db centre.db report agent_freshness_profile --as-of 2026-06-01
+callline --db centre.db report invoice_numeric_bands_profile2
+```
+
 ## Workforce analysis
 
 `analyse` runs the Erlang C staffing model for an interval: contacts,
