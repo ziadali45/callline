@@ -263,7 +263,8 @@ def audit_reports(group: str) -> list[str]:
     return sorted(
         name
         for name, spec in REPORTS.items()
-        if spec.group == group and name.endswith("_audit")
+        if spec.group == group
+        and name.endswith("_audit")
         and not name.endswith(("_ageing_audit", "_monthly_trend_audit"))
     )
 
@@ -304,7 +305,46 @@ def profile2_reports(group: str) -> list[str]:
     from callline.reports import REPORTS
 
     return sorted(
-        name
-        for name, spec in REPORTS.items()
-        if spec.group == group and name.endswith("_profile2")
+        name for name, spec in REPORTS.items() if spec.group == group and name.endswith("_profile2")
     )
+
+
+PINNED = "2026-01-15T10:00:00+00:00"
+AS_OF_ARGS = ("--as-of", "2026-01-15")
+
+
+def cli_empty_reports(db_path: Any, capsys: Any, cases: Any) -> None:
+    """Every named report answers empty and quiet through the real CLI.
+
+    ``cases`` yields ``(report_name, extra_argv)`` pairs; the envelope
+    must name the report and carry no rows, alerts, or row count.
+    """
+    for name, extra in cases:
+        code, payload, _ = run_json(db_path, capsys, "report", name, *extra)
+        assert code == 0, name
+        assert payload["report"] == name, name
+        assert payload["rows"] == [] and payload["alerts"] == 0, name
+        assert payload["row_count"] == 0, name
+
+
+def profile_cli_cases(entities: Any) -> list[tuple[str, tuple[str, ...]]]:
+    """CLI-leaf cases for the five parameter-light profile shapes."""
+    cases: list[tuple[str, tuple[str, ...]]] = []
+    for entity in entities:
+        cases.append((f"{entity}_completeness_profile", ()))
+        cases.append((f"{entity}_freshness_profile", AS_OF_ARGS))
+        cases.append((f"{entity}_weekday_profile", ()))
+        cases.append((f"{entity}_code_span_profile", ()))
+        cases.append((f"{entity}_notes_profile", ()))
+    return cases
+
+
+def profile2_cli_cases(entities: Any) -> list[tuple[str, tuple[str, ...]]]:
+    """CLI-leaf cases for the four parameter-light profile2 shapes."""
+    cases: list[tuple[str, tuple[str, ...]]] = []
+    for entity in entities:
+        cases.append((f"{entity}_lifecycle_profile2", ()))
+        cases.append((f"{entity}_text_span_profile2", ()))
+        cases.append((f"{entity}_flag_mix_profile2", ()))
+        cases.append((f"{entity}_status_age_profile2", AS_OF_ARGS))
+    return cases
