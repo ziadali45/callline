@@ -348,3 +348,77 @@ def profile2_cli_cases(entities: Any) -> list[tuple[str, tuple[str, ...]]]:
         cases.append((f"{entity}_flag_mix_profile2", ()))
         cases.append((f"{entity}_status_age_profile2", AS_OF_ARGS))
     return cases
+
+
+def audit_cli_cases(entities: Any) -> list[tuple[str, tuple[str, ...]]]:
+    """CLI-leaf cases for the three parameter-light audit shapes."""
+    cases: list[tuple[str, tuple[str, ...]]] = []
+    for entity in entities:
+        cases.append((f"{entity}_status_ledger_audit", ()))
+        cases.append((f"{entity}_ageing_audit", AS_OF_ARGS))
+        cases.append((f"{entity}_monthly_trend_audit", ()))
+    return cases
+
+
+def assert_profile_scenario(
+    store: Store,
+    seeder: Seeder,
+    monkeypatch: Any,
+    entity: str,
+    initial: str,
+    next_status: str | None,
+    prefix: str,
+    notes: tuple[str, str, str],
+) -> None:
+    """Seed three noted records and assert the profile scenario totals.
+
+    One home for the scenario every group runs: notes bands, code span,
+    weekday share, lifecycle split, freshness, and completeness must
+    agree exactly on the same three records.
+    """
+    short, medium, long = notes
+    pin_clock(monkeypatch, PINNED)
+    first = seeder.seed(entity, notes=short)
+    second = seeder.seed(entity, notes=medium)
+    third = seeder.seed(entity, notes=long)
+    assert [first["code"], second["code"], third["code"]] == [
+        f"{prefix}-0001",
+        f"{prefix}-0002",
+        f"{prefix}-0003",
+    ]
+    if next_status is not None:
+        move_record(store, entity, third, next_status)
+    notes_result = report_result(store, f"{entity}_notes_profile")
+    assert sum(row["records"] for row in notes_result["rows"]) == 3
+    assert sum(row["empty_notes"] for row in notes_result["rows"]) == 0
+    assert sum(row["short_notes"] for row in notes_result["rows"]) == 1
+    assert sum(row["medium_notes"] for row in notes_result["rows"]) == 1
+    assert sum(row["long_notes"] for row in notes_result["rows"]) == 1
+    total_chars = len(short) + len(medium) + len(long)
+    assert sum(row["note_chars"] for row in notes_result["rows"]) == total_chars
+    assert max(row["longest_note"] for row in notes_result["rows"]) == len(long)
+    span = report_result(store, f"{entity}_code_span_profile")
+    assert sum(row["records"] for row in span["rows"]) == 3
+    assert sum(row["gaps"] for row in span["rows"]) == 0
+    assert min(row["first_number"] for row in span["rows"]) == 1
+    assert max(row["last_number"] for row in span["rows"]) == 3
+    weekday = report_result(store, f"{entity}_weekday_profile")
+    assert sum(row["records"] for row in weekday["rows"]) == 3
+    assert all(row["weekday"] == 4 for row in weekday["rows"])
+    assert sum(row["share_bp"] for row in weekday["rows"]) == 9999
+    lifecycle = report_result(store, f"{entity}_lifecycle_profile2")
+    assert sum(row["records"] for row in lifecycle["rows"]) == 3
+    assert sum(row["codes"] for row in lifecycle["rows"]) == 3
+    assert sum(row["note_chars"] for row in lifecycle["rows"]) == total_chars
+    by_status = {row["status"]: row["records"] for row in lifecycle["rows"]}
+    if next_status is None:
+        assert by_status == {initial: 3}
+    else:
+        assert by_status == {initial: 2, next_status: 1}
+    freshness = report_result(store, f"{entity}_freshness_profile", as_of="2026-01-22")
+    assert sum(row["within_week"] for row in freshness["rows"]) == 3
+    assert sum(row["stale"] for row in freshness["rows"]) == 0
+    assert freshness["alerts"] == 0
+    completeness = report_result(store, f"{entity}_completeness_profile")
+    assert sum(row["with_notes"] for row in completeness["rows"]) == 3
+    assert sum(row["without_notes"] for row in completeness["rows"]) == 0
