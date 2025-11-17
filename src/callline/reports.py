@@ -21,6 +21,7 @@ from callline import (
     reports_clients_desk,
     reports_clients_insight,
     reports_clients_lifecycle,
+    reports_clients_review,
     reports_compliance_audit,
     reports_compliance_dependents,
     reports_compliance_depth,
