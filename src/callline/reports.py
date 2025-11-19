@@ -68,6 +68,7 @@ from callline import (
     reports_queues_desk,
     reports_queues_insight,
     reports_queues_load,
+    reports_queues_review,
     reports_roster_desk,
     reports_roster_leave,
     reports_scheduling,
