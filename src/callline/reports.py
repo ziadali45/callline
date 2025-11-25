@@ -79,6 +79,7 @@ from callline import (
     reports_scheduling_desk,
     reports_scheduling_desk_load,
     reports_scheduling_insight,
+    reports_scheduling_review,
     reports_service_desk,
     reports_service_load,
     reports_telephony,
