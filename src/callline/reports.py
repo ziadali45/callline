@@ -47,6 +47,7 @@ from callline import (
     reports_interactions_depth,
     reports_interactions_desk,
     reports_interactions_insight,
+    reports_interactions_review,
     reports_people,
     reports_people_audit,
     reports_people_dependents,
