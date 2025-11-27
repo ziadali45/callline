@@ -62,6 +62,7 @@ from callline import (
     reports_quality_depth,
     reports_quality_desk,
     reports_quality_insight,
+    reports_quality_review,
     reports_quality_training,
     reports_queues,
     reports_queues_audit,
