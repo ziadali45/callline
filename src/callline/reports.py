@@ -14,6 +14,7 @@ from callline import (
     reports_campaigns_dependents,
     reports_campaigns_depth,
     reports_campaigns_insight,
+    reports_campaigns_review,
     reports_clients,
     reports_clients_audit,
     reports_clients_dependents,
