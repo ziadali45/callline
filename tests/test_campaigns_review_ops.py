@@ -103,7 +103,6 @@ def seed_campaigns_review(seeder, store):
     move_record(store, "lead", leads[1], "queued")
     move_record(store, "lead", leads[2], "queued")
     move_record(store, "lead", leads[2], "contacted")
-    move_record(store, "lead", leads[2], "exhausted")
     move_record(store, "lead", leads[2], "do_not_call")
     move_record(store, "lead", other, "queued")
     move_record(store, "lead", other, "contacted")

@@ -70,10 +70,10 @@ report(
     "campaigns",
     "Script versions per queue",
     (
-        "SELECT q.code AS queue, COUNT(s.id) AS scripts, SUM(s.status = 'active') AS "
-        "active_scripts, MAX(s.version) AS highest_version, MAX(CASE WHEN s.status = "
-        "'active' THEN s.version END) AS active_version FROM queue q LEFT JOIN script "
-        "s ON s.queue = q.id GROUP BY q.id ORDER BY q.code"
+        "SELECT q.code AS queue, COUNT(s.id) AS scripts, COALESCE(SUM(s.status = "
+        "'active'), 0) AS active_scripts, MAX(s.version) AS highest_version, MAX(CASE "
+        "WHEN s.status = 'active' THEN s.version END) AS active_version FROM queue q "
+        "LEFT JOIN script s ON s.queue = q.id GROUP BY q.id ORDER BY q.code"
     ),
 )
 
