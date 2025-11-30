@@ -92,6 +92,7 @@ from callline import (
     reports_telephony_desk,
     reports_telephony_insight,
     reports_telephony_retention,
+    reports_telephony_review,
     reports_workforce,
     reports_workforce_audit,
     reports_workforce_dependents,
