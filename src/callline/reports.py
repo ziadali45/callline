@@ -99,6 +99,7 @@ from callline import (
     reports_workforce_depth,
     reports_workforce_desk,
     reports_workforce_insight,
+    reports_workforce_review,
     reports_workforce_service,
 )
 from callline.reports_engine import REPORTS, report_or_fail, run_report
