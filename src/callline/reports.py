@@ -28,6 +28,7 @@ from callline import (
     reports_compliance_depth,
     reports_compliance_desk,
     reports_compliance_insight,
+    reports_compliance_review,
     reports_estate_desk,
     reports_estate_supply,
     reports_facilities_audit,
