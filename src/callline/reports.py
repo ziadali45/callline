@@ -35,6 +35,7 @@ from callline import (
     reports_facilities_dependents,
     reports_facilities_depth,
     reports_facilities_insight,
+    reports_facilities_review,
     reports_finance,
     reports_finance_audit,
     reports_finance_dependents,
