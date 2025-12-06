@@ -43,6 +43,7 @@ from callline import (
     reports_finance_desk,
     reports_finance_insight,
     reports_finance_pay,
+    reports_finance_review,
     reports_interactions,
     reports_interactions_audit,
     reports_interactions_contact,
