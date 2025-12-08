@@ -16,6 +16,7 @@ from callline import (
     actions_clients_depth,
     actions_clients_desk,
     actions_clients_insight,
+    actions_clients_review,
     actions_compliance_audit,
     actions_compliance_dependents,
     actions_compliance_depth,
