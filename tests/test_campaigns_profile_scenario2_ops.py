@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from harness import pin_clock, report_result
-
-PINNED = "2026-01-15T10:00:00+00:00"
+from harness import pin_clock, report_result, PINNED
 
 SCENARIO = [
     ("campaign", "draft", "name", [], "starts_on", "budget", [("client", 1)]),
