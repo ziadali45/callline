@@ -5,9 +5,7 @@ from __future__ import annotations
 import pytest
 
 from callline.store import Store
-from harness import Seeder, pin_clock, run_cli, run_json
-
-PINNED = "2026-01-15T10:00:00+00:00"
+from harness import PINNED, Seeder, pin_clock, run_cli, run_json
 
 SCENARIO = [
     ("qa_criterion", "draft", "QAC"),
