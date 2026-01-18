@@ -15,6 +15,7 @@ from callline import (
     reports_campaigns_depth,
     reports_campaigns_insight,
     reports_campaigns_review,
+    reports_campaigns_review2,
     reports_clients,
     reports_clients_audit,
     reports_clients_dependents,
@@ -102,6 +103,7 @@ from callline import (
     reports_telephony_insight,
     reports_telephony_retention,
     reports_telephony_review,
+    reports_telephony_review2,
     reports_workforce,
     reports_workforce_audit,
     reports_workforce_dependents,
@@ -109,6 +111,7 @@ from callline import (
     reports_workforce_desk,
     reports_workforce_insight,
     reports_workforce_review,
+    reports_workforce_review2,
     reports_workforce_service,
 )
 from callline.reports_engine import REPORTS, report_or_fail, run_report
