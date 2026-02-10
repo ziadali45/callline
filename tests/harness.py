@@ -422,3 +422,115 @@ def assert_profile_scenario(
     completeness = report_result(store, f"{entity}_completeness_profile")
     assert sum(row["with_notes"] for row in completeness["rows"]) == 3
     assert sum(row["without_notes"] for row in completeness["rows"]) == 0
+
+
+def assert_profile_scenario2(
+    store: Store,
+    seeder: Seeder,
+    monkeypatch: Any,
+    entity: str,
+    initial: str,
+    label: str,
+    flags: Any,
+    dated: str | None,
+    numeric: str | None,
+    refs: Any,
+) -> None:
+    """Seed three records and assert the second-profile scenario totals.
+
+    One home for the scenario every group runs: text span, flag mix,
+    date span, numeric bands, reference coverage, and status age must
+    agree exactly on the same three records.
+    """
+    pin_clock(monkeypatch, PINNED)
+    records = [seeder.seed(entity) for _ in range(3)]
+    assert all(record["status"] == initial for record in records)
+    text = report_result(store, f"{entity}_text_span_profile2")
+    assert sum(row["records"] for row in text["rows"]) == 3
+    labels = {str(record[label]) for record in records if record[label]}
+    assert sum(row["distinct_labels"] for row in text["rows"]) == len(labels)
+    lengths = [len(str(record[label])) if record[label] else 0 for record in records]
+    assert min(row["shortest_label"] for row in text["rows"]) == min(lengths)
+    assert max(row["longest_label"] for row in text["rows"]) == max(lengths)
+    mix = report_result(store, f"{entity}_flag_mix_profile2")
+    for flag in flags:
+        on = sum(1 for record in records if record[flag])
+        assert sum(row[f"{flag}_on"] for row in mix["rows"]) == on
+        assert sum(row[f"{flag}_off"] for row in mix["rows"]) == 3 - on
+    if dated is not None:
+        span = report_result(store, f"{entity}_date_span_profile2", as_of="2026-01-15")
+        assert sum(row["records"] for row in span["rows"]) == 3
+        days = {str(record[dated])[:10] for record in records if record[dated]}
+        assert sum(row["distinct_days"] for row in span["rows"]) == len(days)
+        before = sum(
+            1 for record in records if record[dated] and str(record[dated])[:10] < "2026-01-15"
+        )
+        assert sum(row["before_as_of"] for row in span["rows"]) == before
+        assert sum(row["from_as_of"] for row in span["rows"]) == 3 - before - sum(
+            1 for record in records if not record[dated]
+        )
+    if numeric is not None:
+        bands = report_result(store, f"{entity}_numeric_bands_profile2")
+        values = [record[numeric] or 0 for record in records]
+        assert sum(row[f"total_{numeric}"] for row in bands["rows"]) == sum(values)
+        assert max(row[f"max_{numeric}"] for row in bands["rows"]) == max(values)
+        band_total = sum(
+            row["zero_band"] + row["small_band"] + row["medium_band"] + row["large_band"]
+            for row in bands["rows"]
+        )
+        assert band_total == 3
+    if refs:
+        coverage = report_result(store, f"{entity}_ref_coverage_profile")
+        for field, linked in refs:
+            assert sum(row[f"linked_{field}"] for row in coverage["rows"]) == 3 * linked
+            targets = sum(row[f"targets_{field}"] for row in coverage["rows"])
+            assert targets == (3 if linked else 0)
+    age = report_result(store, f"{entity}_status_age_profile2", as_of="2026-04-15")
+    assert sum(row["records"] for row in age["rows"]) == 3
+    assert all(row["oldest_age_days"] == 89 for row in age["rows"])
+    assert all(row["avg_age_days_x10"] == 890 for row in age["rows"])
+
+
+def assert_profile_cli_scenario(
+    db_path: Any, capsys: Any, monkeypatch: Any, entity: str, initial: str, prefix: str
+) -> None:
+    """Seed one noted record and assert the profile CLI scenario exactly.
+
+    One home for the CLI scenario every group runs: notes, freshness
+    at two as-of dates, lifecycle share, and the bad-date refusal.
+    """
+    pin_clock(monkeypatch, PINNED)
+    store = Store.open(db_path)
+    try:
+        record = Seeder(store).seed(entity, notes="cli scenario note")
+    finally:
+        store.close()
+    assert record["code"] == f"{prefix}-0001"
+    assert record["status"] == initial
+    code, out, _ = run_cli(db_path, capsys, "report", f"{entity}_notes_profile")
+    assert code == 0
+    assert initial in out
+    code, payload, _ = run_json(db_path, capsys, "report", f"{entity}_notes_profile")
+    assert code == 0
+    assert payload["row_count"] == 1
+    assert payload["rows"][0]["short_notes"] == 1
+    assert payload["rows"][0]["note_chars"] == 17
+    code, payload, _ = run_json(
+        db_path, capsys, "report", f"{entity}_freshness_profile", "--as-of", "2026-01-15"
+    )
+    assert code == 0 and payload["alerts"] == 0
+    assert payload["rows"][0]["today"] == 1
+    code, payload, _ = run_json(
+        db_path, capsys, "report", f"{entity}_freshness_profile", "--as-of", "2026-06-01"
+    )
+    assert code == 1 and payload["alerts"] == 1
+    assert payload["rows"][0]["stale"] == 1
+    code, payload, _ = run_json(db_path, capsys, "report", f"{entity}_lifecycle_profile2")
+    assert code == 0
+    assert payload["rows"][0]["share_bp"] == 10000
+    assert payload["rows"][0]["codes"] == 1
+    code, out, err = run_cli(
+        db_path, capsys, "report", f"{entity}_freshness_profile", "--as-of", "bogus"
+    )
+    assert code == 2
+    assert "bad_date" in err
