@@ -6,7 +6,7 @@ import pytest
 
 from callline import records, transfer
 from callline.store import Store
-from harness import ACTOR, pin_clock, report_result, PINNED
+from harness import ACTOR, PINNED, pin_clock, report_result
 
 SCENARIO = [
     ("client", "prospect", "CLI"),
