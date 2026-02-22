@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0
+
+- Cross-entity review reports across all twelve groups: exposure,
+  reconciliation, coverage, backlog, funnel, retention, and earnings
+  views with exact seeded figures, plus a second review family and
+  variant scenarios asserting the same reports on larger datasets.
+- Guarded review actions for settled-contract closure, credit
+  suspension, queue retirement, agent exit, overtime approval,
+  ticket closure, QA finalisation, campaign completion, trunk
+  decommission, plan execution, breach closure, workstation
+  retirement, timesheet approval, and bonus payment.
+- Profile scenario, CLI, export, and pinned-instant test shapes
+  derive from shared harness helpers instead of per-group copies.
+- Catalogue now declares 1969 reports and 352 actions (2763 leaves).
+
 ## 0.6.0
 
 - Derived profile reports across all twelve groups: completeness,
