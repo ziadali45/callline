@@ -46,3 +46,11 @@ telemetry leaves the machine.
 
 `callline --db centre.db health` exits non-zero when integrity checks
 fail, which makes it suitable as a container `HEALTHCHECK`.
+
+## Audit retention
+
+The audit log is append-only inside the database. Export it with the
+database backup on the same schedule, keep backups mode 0600, and
+retain them for at least the longest recording-retention policy in
+force. Restore drills should verify the audit tail matches the
+backup manifest before the restored database accepts mutations.

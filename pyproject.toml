@@ -11,9 +11,9 @@ requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Ziad Ali" }]
 dependencies = [
-    "prometheus-client>=0.21",
-    "sentry-sdk>=2.0",
-    "structlog>=24.1",
+    "prometheus-client>=0.21,<1",
+    "sentry-sdk>=2.0,<3",
+    "structlog>=24.1,<26",
 ]
 
 [project.scripts]
