@@ -584,3 +584,129 @@ def assert_export_import_profile(
         assert len(again["failures"]) == summary["created"]
     finally:
         other.close()
+
+
+def assert_audit_empty(store: Store, report_names: Any) -> None:
+    """Every audit report is empty and quiet on a fresh database."""
+    for name in report_names:
+        params = {"as_of": "2026-01-15"} if "horizon" in name else {}
+        result = report_result(store, name, **params)
+        assert result["rows"] == [] and result["alerts"] == 0, name
+
+
+def assert_audit_ledgers(store: Store, seeder: Seeder, entities: Any) -> None:
+    """Seeded status ledgers carry exact codes and near-full shares."""
+    for entity in entities:
+        record = seeder.seed(entity)
+        result = report_result(store, f"{entity}_status_ledger_audit")
+        rows = [row for row in result["rows"] if row["status"] == record["status"]]
+        assert rows and rows[0]["records"] >= 1, entity
+        assert sum(row["share_bp"] for row in result["rows"]) >= 9990, entity
+        assert rows[0]["codes"] == rows[0]["records"], entity
+
+
+def assert_audit_seeded(store: Store, seeder: Seeder, entities: Any, report_names: Any) -> None:
+    """With every entity seeded, each audit report returns record rows."""
+    for entity in entities:
+        seeder.seed(entity)
+    for name in report_names:
+        params = {"as_of": "2026-01-15"} if "horizon" in name else {}
+        result = report_result(store, name, **params)
+        assert result["row_count"] >= 1, name
+        assert all("records" in row for row in result["rows"]), name
+
+
+def assert_guarded_move(
+    store: Store, seeder: Seeder, name: str, entity: str, path: Any, target: str
+) -> None:
+    """Walk the declared path, then the guarded move lands on target."""
+    record = seeder.seed(entity)
+    for step in path:
+        record = move_record(store, entity, record, step)
+    result = act(store, name, **{entity: record["code"], "reason": "audit review complete"})
+    assert result["status"] == target
+    assert result[entity] == record["code"]
+
+
+def assert_guarded_refusal(store: Store, seeder: Seeder, name: str, entity: str) -> None:
+    """A short reason refuses with the entity's stable reason code."""
+    record = seeder.seed(entity)
+    refused(
+        f"{entity}_reason_short", act, store, name, **{entity: record["code"], "reason": "short"}
+    )
+
+
+def assert_ageing_empty(store: Store, entities: Any) -> None:
+    for entity in entities:
+        result = report_result(store, f"{entity}_ageing_audit", as_of="2026-01-15")
+        assert result["rows"] == [] and result["alerts"] == 0, entity
+
+
+def assert_ageing_bands(store: Store, seeder: Seeder, entities: Any) -> None:
+    for entity in entities:
+        record = seeder.seed(entity)
+        result = report_result(store, f"{entity}_ageing_audit", as_of="2026-01-15")
+        row = next(r for r in result["rows"] if r["status"] == record["status"])
+        bands = row["within_week"] + row["within_month"] + row["within_quarter"] + row["older"]
+        assert bands == row["records"] >= 1, entity
+        assert row["dwell_hours_total"] >= 0 and row["dwell_hours_max"] >= 0, entity
+
+
+def assert_ageing_future(store: Store, seeder: Seeder, entities: Any) -> None:
+    for entity in entities:
+        seeder.seed(entity)
+        result = report_result(store, f"{entity}_ageing_audit", as_of="2027-06-01")
+        assert sum(r["older"] for r in result["rows"]) >= 1, entity
+        assert result["alerts"] >= 1, entity
+
+
+def assert_trend_exact(store: Store, seeder: Seeder, entity: str) -> None:
+    record = seeder.seed(entity)
+    result = report_result(store, f"{entity}_monthly_trend_audit")
+    assert sum(r["records"] for r in result["rows"]) >= 1
+    assert all(len(r["month"]) == 7 for r in result["rows"])
+    row = next(r for r in result["rows"] if r["status"] == record["status"])
+    assert row["share_bp"] > 0
+    assert row["first_created"] <= row["last_created"]
+
+
+def assert_dependents_empty(store: Store, report_names: Any) -> None:
+    for name in report_names:
+        result = report_result(store, name)
+        assert result["rows"] == [] and result["alerts"] == 0, name
+
+
+def assert_dependents_seeded(
+    store: Store, seeder: Seeder, entities: Any, report_names: Any
+) -> None:
+    for entity in entities:
+        seeder.seed(entity)
+    for name in report_names:
+        result = report_result(store, name)
+        assert result["row_count"] >= 1, name
+        assert all("records" in row for row in result["rows"]), name
+        assert sum(row["records"] for row in result["rows"]) >= 1, name
+
+
+def assert_second_edge(
+    store: Store, seeder: Seeder, name: str, entity: str, allowed: str, target: str
+) -> None:
+    record = seeder.seed(entity)
+    assert record["status"] == allowed
+    result = act(store, name, **{entity: record["code"], "reason": "dependent review done"})
+    assert result["status"] == target and result[entity] == record["code"]
+    refused(
+        f"{entity}_not_{allowed}",
+        act,
+        store,
+        name,
+        **{entity: record["code"], "reason": "dependent review done"},
+    )
+
+
+def assert_ledger_exact(store: Store, seeder: Seeder, entity: str) -> None:
+    record = seeder.seed(entity)
+    ledger = report_result(store, f"{entity}_status_ledger_audit")
+    row = next(r for r in ledger["rows"] if r["status"] == record["status"])
+    assert row["records"] >= 1 and row["codes"] == row["records"]
+    assert row["first_created"] <= row["last_created"]
