@@ -5,16 +5,17 @@ from __future__ import annotations
 import pytest
 
 from harness import (
+    PINNED,
+    cli_empty_reports,
     group_entities,
     pin_clock,
+    profile_cli_cases,
     profile_reports,
     refused,
     report_result,
-    run_json,
 )
 
 ENTITIES = group_entities("compliance")
-PINNED = "2026-01-15T10:00:00+00:00"
 
 
 def test_compliance_profile_reports_registered(store):
@@ -225,100 +226,8 @@ def test_compliance_ref_coverage_exact(store, seeder, monkeypatch, entity, expec
     assert result["rows"] == [expected]
 
 
-def test_compliance_check_profile_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "compliance_check_completeness_profile")
-    assert code == 0 and payload["report"] == "compliance_check_completeness_profile"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "compliance_check_freshness_profile", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "compliance_check_weekday_profile")
-    assert code == 0 and payload["row_count"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "compliance_check_code_span_profile")
-    assert code == 0 and payload["rows"] == []
-    code, payload, _ = run_json(db_path, capsys, "report", "compliance_check_notes_profile")
-    assert code == 0 and payload["row_count"] == 0
-
-
-def test_audit_finding_profile_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "audit_finding_completeness_profile")
-    assert code == 0 and payload["report"] == "audit_finding_completeness_profile"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "audit_finding_freshness_profile", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "audit_finding_weekday_profile")
-    assert code == 0 and payload["row_count"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "audit_finding_code_span_profile")
-    assert code == 0 and payload["rows"] == []
-    code, payload, _ = run_json(db_path, capsys, "report", "audit_finding_notes_profile")
-    assert code == 0 and payload["row_count"] == 0
-
-
-def test_data_request_profile_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "data_request_completeness_profile")
-    assert code == 0 and payload["report"] == "data_request_completeness_profile"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "data_request_freshness_profile", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "data_request_weekday_profile")
-    assert code == 0 and payload["row_count"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "data_request_code_span_profile")
-    assert code == 0 and payload["rows"] == []
-    code, payload, _ = run_json(db_path, capsys, "report", "data_request_notes_profile")
-    assert code == 0 and payload["row_count"] == 0
-
-
-def test_breach_incident_profile_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "breach_incident_completeness_profile")
-    assert code == 0 and payload["report"] == "breach_incident_completeness_profile"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "breach_incident_freshness_profile", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "breach_incident_weekday_profile")
-    assert code == 0 and payload["row_count"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "breach_incident_code_span_profile")
-    assert code == 0 and payload["rows"] == []
-    code, payload, _ = run_json(db_path, capsys, "report", "breach_incident_notes_profile")
-    assert code == 0 and payload["row_count"] == 0
-
-
-def test_consent_record_profile_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "consent_record_completeness_profile")
-    assert code == 0 and payload["report"] == "consent_record_completeness_profile"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "consent_record_freshness_profile", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "consent_record_weekday_profile")
-    assert code == 0 and payload["row_count"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "consent_record_code_span_profile")
-    assert code == 0 and payload["rows"] == []
-    code, payload, _ = run_json(db_path, capsys, "report", "consent_record_notes_profile")
-    assert code == 0 and payload["row_count"] == 0
-
-
-def test_complaint_profile_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "complaint_completeness_profile")
-    assert code == 0 and payload["report"] == "complaint_completeness_profile"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "complaint_freshness_profile", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "complaint_weekday_profile")
-    assert code == 0 and payload["row_count"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "complaint_code_span_profile")
-    assert code == 0 and payload["rows"] == []
-    code, payload, _ = run_json(db_path, capsys, "report", "complaint_notes_profile")
-    assert code == 0 and payload["row_count"] == 0
+def test_compliance_profile_cli_leaves(db_path, capsys):
+    cli_empty_reports(db_path, capsys, profile_cli_cases(ENTITIES))
 
 
 SCENARIO = [

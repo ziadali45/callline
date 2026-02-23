@@ -5,16 +5,17 @@ from __future__ import annotations
 import pytest
 
 from harness import (
+    PINNED,
+    cli_empty_reports,
     group_entities,
     pin_clock,
+    profile2_cli_cases,
     profile2_reports,
     refused,
     report_result,
-    run_json,
 )
 
 ENTITIES = group_entities("compliance")
-PINNED = "2026-01-15T10:00:00+00:00"
 
 
 def test_compliance_profile2_reports_registered(store):
@@ -160,88 +161,8 @@ def test_compliance_date_span_numeric_bands_status_age_exact(
     ]
 
 
-def test_compliance_check_profile2_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "compliance_check_lifecycle_profile2")
-    assert code == 0 and payload["report"] == "compliance_check_lifecycle_profile2"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(db_path, capsys, "report", "compliance_check_text_span_profile2")
-    assert code == 0 and payload["row_count"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "compliance_check_flag_mix_profile2")
-    assert code == 0 and payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "compliance_check_status_age_profile2", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-
-
-def test_audit_finding_profile2_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "audit_finding_lifecycle_profile2")
-    assert code == 0 and payload["report"] == "audit_finding_lifecycle_profile2"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(db_path, capsys, "report", "audit_finding_text_span_profile2")
-    assert code == 0 and payload["row_count"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "audit_finding_flag_mix_profile2")
-    assert code == 0 and payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "audit_finding_status_age_profile2", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-
-
-def test_data_request_profile2_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "data_request_lifecycle_profile2")
-    assert code == 0 and payload["report"] == "data_request_lifecycle_profile2"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(db_path, capsys, "report", "data_request_text_span_profile2")
-    assert code == 0 and payload["row_count"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "data_request_flag_mix_profile2")
-    assert code == 0 and payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "data_request_status_age_profile2", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-
-
-def test_breach_incident_profile2_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "breach_incident_lifecycle_profile2")
-    assert code == 0 and payload["report"] == "breach_incident_lifecycle_profile2"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(db_path, capsys, "report", "breach_incident_text_span_profile2")
-    assert code == 0 and payload["row_count"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "breach_incident_flag_mix_profile2")
-    assert code == 0 and payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "breach_incident_status_age_profile2", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-
-
-def test_consent_record_profile2_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "consent_record_lifecycle_profile2")
-    assert code == 0 and payload["report"] == "consent_record_lifecycle_profile2"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(db_path, capsys, "report", "consent_record_text_span_profile2")
-    assert code == 0 and payload["row_count"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "consent_record_flag_mix_profile2")
-    assert code == 0 and payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "consent_record_status_age_profile2", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
-
-
-def test_complaint_profile2_cli_leaves(db_path, capsys):
-    code, payload, _ = run_json(db_path, capsys, "report", "complaint_lifecycle_profile2")
-    assert code == 0 and payload["report"] == "complaint_lifecycle_profile2"
-    assert payload["rows"] == []
-    code, payload, _ = run_json(db_path, capsys, "report", "complaint_text_span_profile2")
-    assert code == 0 and payload["row_count"] == 0
-    code, payload, _ = run_json(db_path, capsys, "report", "complaint_flag_mix_profile2")
-    assert code == 0 and payload["rows"] == []
-    code, payload, _ = run_json(
-        db_path, capsys, "report", "complaint_status_age_profile2", "--as-of", "2026-01-15"
-    )
-    assert code == 0 and payload["alerts"] == 0
+def test_compliance_profile2_cli_leaves(db_path, capsys):
+    cli_empty_reports(db_path, capsys, profile2_cli_cases(ENTITIES))
 
 
 SCENARIO = [

@@ -43,10 +43,10 @@ PROFILE2_SUFFIXES = (
 
 def test_catalogue_counts_exact():
     assert len(ENTITIES) == 72
-    assert len(REPORTS) == 1801
-    assert len(ACTIONS) == 328
+    assert len(REPORTS) == 1969
+    assert len(ACTIONS) == 352
     leaves = len(ENTITIES) * 6 + len(REPORTS) + len(ACTIONS) + 10
-    assert leaves == 2571
+    assert leaves == 2763
 
 
 @pytest.mark.parametrize("group", GROUPS)

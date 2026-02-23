@@ -6,9 +6,7 @@ import pytest
 
 from callline import records, transfer
 from callline.store import Store
-from harness import ACTOR, pin_clock, report_result
-
-PINNED = "2026-01-15T10:00:00+00:00"
+from harness import ACTOR, PINNED, pin_clock, report_result
 
 SCENARIO = [
     ("shift", "scheduled", "SHF"),
