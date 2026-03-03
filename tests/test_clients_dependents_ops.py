@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from harness import act, refused, report_result
+from harness import (
+    assert_dependents_empty,
+    assert_dependents_seeded,
+    assert_ledger_exact,
+    assert_second_edge,
+)
 
 REPORTS = [
     "client_dependents_audit",
@@ -26,79 +31,18 @@ ACTIONS = [
 
 
 def test_dependents_reports_empty_quiet(store):
-    for name in REPORTS:
-        result = report_result(store, name)
-        assert result["rows"] == [] and result["alerts"] == 0, name
+    assert_dependents_empty(store, REPORTS)
 
 
 def test_dependents_reports_seeded(store, seeder):
-    for entity in ENTITIES:
-        seeder.seed(entity)
-    for name in REPORTS:
-        result = report_result(store, name)
-        assert result["row_count"] >= 1, name
-        assert all("records" in row for row in result["rows"]), name
-        assert sum(row["records"] for row in result["rows"]) >= 1, name
+    assert_dependents_seeded(store, seeder, ENTITIES, REPORTS)
 
 
 @pytest.mark.parametrize("name,entity,allowed,target", ACTIONS)
 def test_second_edge_guarded_move(store, seeder, name, entity, allowed, target):
-    record = seeder.seed(entity)
-    assert record["status"] == allowed
-    result = act(store, name, **{entity: record["code"], "reason": "dependent review done"})
-    assert result["status"] == target and result[entity] == record["code"]
-    refused(
-        f"{entity}_not_{allowed}",
-        act,
-        store,
-        name,
-        **{entity: record["code"], "reason": "dependent review done"},
-    )
+    assert_second_edge(store, seeder, name, entity, allowed, target)
 
 
-def test_client_dependents_exact(store, seeder):
-    record = seeder.seed("client")
-    ledger = report_result(store, "client_status_ledger_audit")
-    row = next(r for r in ledger["rows"] if r["status"] == record["status"])
-    assert row["records"] >= 1 and row["codes"] == row["records"]
-    assert row["first_created"] <= row["last_created"]
-
-
-def test_contract_dependents_exact(store, seeder):
-    record = seeder.seed("contract")
-    ledger = report_result(store, "contract_status_ledger_audit")
-    row = next(r for r in ledger["rows"] if r["status"] == record["status"])
-    assert row["records"] >= 1 and row["codes"] == row["records"]
-    assert row["first_created"] <= row["last_created"]
-
-
-def test_rate_card_dependents_exact(store, seeder):
-    record = seeder.seed("rate_card")
-    ledger = report_result(store, "rate_card_status_ledger_audit")
-    row = next(r for r in ledger["rows"] if r["status"] == record["status"])
-    assert row["records"] >= 1 and row["codes"] == row["records"]
-    assert row["first_created"] <= row["last_created"]
-
-
-def test_client_invoice_dependents_exact(store, seeder):
-    record = seeder.seed("client_invoice")
-    ledger = report_result(store, "client_invoice_status_ledger_audit")
-    row = next(r for r in ledger["rows"] if r["status"] == record["status"])
-    assert row["records"] >= 1 and row["codes"] == row["records"]
-    assert row["first_created"] <= row["last_created"]
-
-
-def test_invoice_line_dependents_exact(store, seeder):
-    record = seeder.seed("invoice_line")
-    ledger = report_result(store, "invoice_line_status_ledger_audit")
-    row = next(r for r in ledger["rows"] if r["status"] == record["status"])
-    assert row["records"] >= 1 and row["codes"] == row["records"]
-    assert row["first_created"] <= row["last_created"]
-
-
-def test_credit_note_dependents_exact(store, seeder):
-    record = seeder.seed("credit_note")
-    ledger = report_result(store, "credit_note_status_ledger_audit")
-    row = next(r for r in ledger["rows"] if r["status"] == record["status"])
-    assert row["records"] >= 1 and row["codes"] == row["records"]
-    assert row["first_created"] <= row["last_created"]
+@pytest.mark.parametrize("entity", ENTITIES)
+def test_dependents_ledger_exact(store, seeder, entity):
+    assert_ledger_exact(store, seeder, entity)
