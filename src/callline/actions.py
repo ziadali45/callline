@@ -44,6 +44,7 @@ from callline import (
     actions_interactions_review,
     actions_ops,
     actions_people,
+    actions_people_assurance,
     actions_people_audit,
     actions_people_dependents,
     actions_people_depth,

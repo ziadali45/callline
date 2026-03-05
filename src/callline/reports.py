@@ -59,6 +59,7 @@ from callline import (
     reports_interactions_review,
     reports_interactions_review2,
     reports_people,
+    reports_people_assurance,
     reports_people_audit,
     reports_people_dependents,
     reports_people_depth,
