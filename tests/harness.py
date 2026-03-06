@@ -710,3 +710,77 @@ def assert_ledger_exact(store: Store, seeder: Seeder, entity: str) -> None:
     row = next(r for r in ledger["rows"] if r["status"] == record["status"])
     assert row["records"] >= 1 and row["codes"] == row["records"]
     assert row["first_created"] <= row["last_created"]
+
+
+def assurance_reports(group: str) -> list[str]:
+    """Assurance report names for one group, derived not restated."""
+    from callline.reports import REPORTS
+
+    return sorted(
+        name
+        for name, spec in REPORTS.items()
+        if spec.group == group and name.endswith("_assurance")
+    )
+
+
+def assert_assurance_scenario(store: Store, seeder: Seeder, monkeypatch: Any, entity: str) -> None:
+    """Seed two records and assert every assurance shape exactly."""
+    pin_clock(monkeypatch, PINNED)
+    first = seeder.seed(entity, notes="assurance check note")
+    second = seeder.seed(entity)
+    assert first["status"] == second["status"]
+    code = report_result(store, f"{entity}_code_integrity_assurance")
+    expect_rows(
+        code,
+        "status records distinct_codes duplicate_codes first_code last_code empty_notes noted",
+        (first["status"], 2, 2, 0, first["code"], second["code"], 1, 1),
+    )
+    assert code["alerts"] == 0
+    coverage = report_result(store, f"{entity}_field_coverage_assurance")
+    assert len(coverage["rows"]) == 1
+    row = coverage["rows"][0]
+    assert row["status"] == first["status"] and row["records"] == 2
+    for field in ENTITIES[entity].fields:
+        filled = sum(1 for record in (first, second) if record[field.name] not in (None, ""))
+        assert row[f"filled_{field.name}"] == filled, field.name
+    refs = report_result(store, f"{entity}_ref_integrity_assurance")
+    assert len(refs["rows"]) == 1
+    ref_row = refs["rows"][0]
+    assert ref_row["refs_declared"] == len(ENTITIES[entity].ref_fields())
+    for field in ENTITIES[entity].ref_fields():
+        linked = sum(1 for record in (first, second) if record[field.name] is not None)
+        assert ref_row[f"linked_{field.name}"] == linked, field.name
+        assert ref_row[f"unlinked_{field.name}"] == 2 - linked, field.name
+        targets = {record[field.name] for record in (first, second) if record[field.name]}
+        assert ref_row[f"targets_{field.name}"] == len(targets), field.name
+    stamps = report_result(store, f"{entity}_timestamp_integrity_assurance", as_of="2026-01-15")
+    expect_rows(
+        stamps,
+        "status records created_after_as_of updated_before_created same_day_updates "
+        "dwell_hours_total dwell_hours_max first_created last_updated",
+        (first["status"], 2, 0, 0, 2, 0, 0, PINNED, PINNED),
+    )
+    assert stamps["alerts"] == 0
+
+
+def assert_assurance_note(store: Store, seeder: Seeder, entity: str) -> None:
+    """Attest a plain record exactly; short and repeat notes refuse."""
+    record = seeder.seed(entity)
+    refused(
+        f"{entity}_reason_short",
+        act,
+        store,
+        f"{entity}_assurance_note",
+        **{entity: record["code"], "reason": "short"},
+    )
+    result = act(
+        store, f"{entity}_assurance_note", **{entity: record["code"], "reason": "checked and sound"}
+    )
+    assert result == {entity: record["code"], "status": record["status"], "notes_chars": 17}
+    refused(
+        f"{entity}_already_noted",
+        act,
+        store,
+        f"{entity}_assurance_note",
+        **{entity: record["code"], "reason": "checked again here"},
+    )
