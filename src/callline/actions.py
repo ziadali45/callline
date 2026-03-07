@@ -57,6 +57,7 @@ from callline import (
     actions_quality_desk,
     actions_quality_insight,
     actions_quality_review,
+    actions_queues_assurance,
     actions_queues_audit,
     actions_queues_dependents,
     actions_queues_depth,

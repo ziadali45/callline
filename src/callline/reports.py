@@ -78,6 +78,7 @@ from callline import (
     reports_quality_review2,
     reports_quality_training,
     reports_queues,
+    reports_queues_assurance,
     reports_queues_audit,
     reports_queues_dependents,
     reports_queues_depth,
