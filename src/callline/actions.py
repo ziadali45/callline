@@ -12,6 +12,7 @@ from callline import (
     actions_campaigns_depth,
     actions_campaigns_insight,
     actions_campaigns_review,
+    actions_clients_assurance,
     actions_clients_audit,
     actions_clients_dependents,
     actions_clients_depth,
