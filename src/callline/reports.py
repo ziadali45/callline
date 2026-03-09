@@ -91,6 +91,7 @@ from callline import (
     reports_roster_desk,
     reports_roster_leave,
     reports_scheduling,
+    reports_scheduling_assurance,
     reports_scheduling_audit,
     reports_scheduling_dependents,
     reports_scheduling_depth,
