@@ -52,6 +52,7 @@ from callline import (
     actions_people,
     actions_people_assurance,
     actions_people_audit,
+    actions_people_control,
     actions_people_dependents,
     actions_people_depth,
     actions_people_desk,

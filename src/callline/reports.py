@@ -67,6 +67,7 @@ from callline import (
     reports_people,
     reports_people_assurance,
     reports_people_audit,
+    reports_people_control,
     reports_people_dependents,
     reports_people_depth,
     reports_people_desk,
