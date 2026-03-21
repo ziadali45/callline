@@ -784,3 +784,77 @@ def assert_assurance_note(store: Store, seeder: Seeder, entity: str) -> None:
         f"{entity}_assurance_note",
         **{entity: record["code"], "reason": "checked again here"},
     )
+
+
+def control_reports(group: str) -> list[str]:
+    """Control report names for one group, derived not restated."""
+    from callline.reports import REPORTS
+
+    return sorted(
+        name for name, spec in REPORTS.items() if spec.group == group and name.endswith("_control")
+    )
+
+
+def assert_control_scenario(store: Store, seeder: Seeder, monkeypatch: Any, entity: str) -> None:
+    """Seed two records and assert every control shape's totals."""
+    pin_clock(monkeypatch, PINNED)
+    first = seeder.seed(entity, notes="control check note")
+    second = seeder.seed(entity)
+    spec = ENTITIES[entity]
+    choice = report_result(store, f"{entity}_choice_mix_control")
+    assert sum(row["records"] for row in choice["rows"]) == 2
+    if any(field.kind == "choice" for field in spec.fields):
+        assert sum(row["share_bp"] for row in choice["rows"]) >= 9990
+    numeric = report_result(store, f"{entity}_numeric_span_control")
+    assert len(numeric["rows"]) == 1 and numeric["rows"][0]["records"] == 2
+    for field in spec.fields:
+        if field.kind in ("int", "money"):
+            values = [record[field.name] or 0 for record in (first, second)]
+            row = numeric["rows"][0]
+            assert row[f"total_{field.name}"] == sum(values), field.name
+            assert row[f"span_{field.name}"] == max(values) - min(values), field.name
+            assert row[f"zero_{field.name}"] == sum(1 for value in values if value == 0)
+    dated = any(field.kind in ("date", "stamp") for field in spec.fields)
+    window = report_result(
+        store, f"{entity}_date_window_control", **({"as_of": "2026-01-15"} if dated else {})
+    )
+    assert sum(row["records"] for row in window["rows"]) == 2
+    labels = report_result(store, f"{entity}_label_duplicates_control")
+    assert len(labels["rows"]) == 1
+    label_row = labels["rows"][0]
+    distinct = len({first[spec.label_field], second[spec.label_field]})
+    assert label_row["distinct_labels"] == distinct
+    assert label_row["duplicate_labels"] == 2 - distinct
+    mix = report_result(store, f"{entity}_ref_status_mix_control")
+    assert sum(row["records"] for row in mix["rows"]) == 2
+    dwell = report_result(store, f"{entity}_dwell_bands_control")
+    expect_rows(
+        dwell,
+        "status records same_hour within_day within_week over_week dwell_hours_max",
+        (first["status"], 2, 2, 0, 0, 0, 0),
+    )
+
+
+def assert_control_note_clear(store: Store, seeder: Seeder, entity: str) -> None:
+    """Clear a noted record exactly; blank and short reasons refuse."""
+    record = seeder.seed(entity, notes="note to clear here")
+    refused(
+        f"{entity}_reason_short",
+        act,
+        store,
+        f"{entity}_control_note_clear",
+        **{entity: record["code"], "reason": "short"},
+    )
+    result = act(
+        store,
+        f"{entity}_control_note_clear",
+        **{entity: record["code"], "reason": "clearing after review"},
+    )
+    assert result == {entity: record["code"], "status": record["status"], "cleared_chars": 18}
+    refused(
+        f"{entity}_no_note",
+        act,
+        store,
+        f"{entity}_control_note_clear",
+        **{entity: record["code"], "reason": "clearing after review"},
+    )
