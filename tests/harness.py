@@ -812,8 +812,16 @@ def assert_control_scenario(store: Store, seeder: Seeder, monkeypatch: Any, enti
             values = [record[field.name] or 0 for record in (first, second)]
             row = numeric["rows"][0]
             assert row[f"total_{field.name}"] == sum(values), field.name
-            assert row[f"span_{field.name}"] == max(values) - min(values), field.name
-            assert row[f"zero_{field.name}"] == sum(1 for value in values if value == 0)
+            present = [
+                record[field.name] for record in (first, second) if record[field.name] is not None
+            ]
+            assert row[f"span_{field.name}"] == (max(present) - min(present) if present else 0)
+            assert row[f"zero_{field.name}"] == sum(
+                1 for record in (first, second) if record[field.name] == 0
+            )
+            assert row[f"missing_{field.name}"] == sum(
+                1 for record in (first, second) if record[field.name] is None
+            )
     dated = any(field.kind in ("date", "stamp") for field in spec.fields)
     window = report_result(
         store, f"{entity}_date_window_control", **({"as_of": "2026-01-15"} if dated else {})
@@ -822,9 +830,10 @@ def assert_control_scenario(store: Store, seeder: Seeder, monkeypatch: Any, enti
     labels = report_result(store, f"{entity}_label_duplicates_control")
     assert len(labels["rows"]) == 1
     label_row = labels["rows"][0]
-    distinct = len({first[spec.label_field], second[spec.label_field]})
+    distinct = len({r[spec.label_field] for r in (first, second) if r[spec.label_field]})
     assert label_row["distinct_labels"] == distinct
-    assert label_row["duplicate_labels"] == 2 - distinct
+    labelled = sum(1 for r in (first, second) if r[spec.label_field])
+    assert label_row["duplicate_labels"] == labelled - distinct
     mix = report_result(store, f"{entity}_ref_status_mix_control")
     assert sum(row["records"] for row in mix["rows"]) == 2
     dwell = report_result(store, f"{entity}_dwell_bands_control")

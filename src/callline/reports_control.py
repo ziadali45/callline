@@ -101,7 +101,7 @@ def _label_duplicates(spec: EntitySpec) -> None:
         (
             "SELECT status, COUNT(*) AS records, "
             f"COUNT(DISTINCT {label}) AS distinct_labels, "
-            f"COUNT(*) - COUNT(DISTINCT {label}) AS duplicate_labels, "
+            f"COUNT({label}) - COUNT(DISTINCT {label}) AS duplicate_labels, "
             f"COALESCE(MIN(LENGTH({label})),0) AS shortest_label, "
             f"COALESCE(MAX(LENGTH({label})),0) AS longest_label, "
             f"SUM({label} IS NULL OR {label} = '') AS blank_labels "
