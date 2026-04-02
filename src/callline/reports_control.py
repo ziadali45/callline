@@ -42,7 +42,7 @@ def _numeric_span(spec: EntitySpec) -> None:
     columns = "".join(
         f", COALESCE(SUM({field.name}),0) AS total_{field.name}"
         f", COALESCE(MAX({field.name}),0) - COALESCE(MIN({field.name}),0) AS span_{field.name}"
-        f", SUM({field.name} = 0) AS zero_{field.name}"
+        f", COALESCE(SUM({field.name} = 0),0) AS zero_{field.name}"
         f", SUM({field.name} IS NULL) AS missing_{field.name}"
         for field in spec.fields
         if field.kind in ("int", "money")
