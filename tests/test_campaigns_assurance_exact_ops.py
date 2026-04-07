@@ -23,7 +23,10 @@ CASES = [
         "campaign",
         "campaign_field_coverage_assurance",
         {},
-        "status records filled_client filled_name filled_starts_on filled_ends_on filled_budget filled_target_conversions",
+        (
+            "status records filled_client filled_name filled_starts_on "
+            "filled_ends_on filled_budget filled_target_conversions"
+        ),
         (("active", 1, 1, 1, 1, 1, 1, 1), ("draft", 2, 2, 2, 2, 2, 2, 2)),
         0,
     ),
@@ -39,7 +42,11 @@ CASES = [
         "campaign",
         "campaign_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("draft", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -61,7 +68,10 @@ CASES = [
         "campaign_list",
         "campaign_list_field_coverage_assurance",
         {},
-        "status records filled_campaign filled_name filled_source filled_record_count filled_loaded_on",
+        (
+            "status records filled_campaign filled_name filled_source "
+            "filled_record_count filled_loaded_on"
+        ),
         (("loading", 2, 2, 2, 2, 2, 2), ("ready", 1, 1, 1, 1, 1, 1)),
         0,
     ),
@@ -77,7 +87,11 @@ CASES = [
         "campaign_list",
         "campaign_list_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("loading", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("ready", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -99,7 +113,10 @@ CASES = [
         "lead",
         "lead_field_coverage_assurance",
         {},
-        "status records filled_list filled_name filled_phone_number filled_priority filled_attempts filled_last_attempt_at",
+        (
+            "status records filled_list filled_name filled_phone_number "
+            "filled_priority filled_attempts filled_last_attempt_at"
+        ),
         (("new", 2, 2, 2, 2, 2, 2, 0), ("queued", 1, 1, 1, 1, 1, 1, 0)),
         0,
     ),
@@ -115,7 +132,11 @@ CASES = [
         "lead",
         "lead_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("new", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("queued", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -145,7 +166,10 @@ CASES = [
         "lead_attempt",
         "lead_attempt_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_lead unlinked_lead targets_lead linked_agent unlinked_agent targets_agent",
+        (
+            "status records refs_declared linked_lead unlinked_lead targets_lead "
+            "linked_agent unlinked_agent targets_agent"
+        ),
         (("recorded", 2, 2, 2, 0, 2, 2, 0, 2), ("verified", 1, 2, 1, 0, 1, 1, 0, 1)),
         0,
     ),
@@ -153,7 +177,11 @@ CASES = [
         "lead_attempt",
         "lead_attempt_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "recorded",
@@ -195,7 +223,10 @@ CASES = [
         "script",
         "script_field_coverage_assurance",
         {},
-        "status records filled_name filled_queue filled_version filled_body_summary filled_approved_by",
+        (
+            "status records filled_name filled_queue filled_version "
+            "filled_body_summary filled_approved_by"
+        ),
         (("approved", 1, 1, 0, 1, 1, 0), ("draft", 2, 2, 0, 2, 2, 0)),
         0,
     ),
@@ -211,7 +242,11 @@ CASES = [
         "script",
         "script_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "approved",
@@ -243,7 +278,10 @@ CASES = [
         "knowledge_article",
         "knowledge_article_field_coverage_assurance",
         {},
-        "status records filled_title filled_category filled_author filled_body_summary filled_review_due_on",
+        (
+            "status records filled_title filled_category filled_author "
+            "filled_body_summary filled_review_due_on"
+        ),
         (("draft", 2, 2, 2, 2, 2, 2), ("published", 1, 1, 1, 1, 1, 1)),
         0,
     ),
@@ -259,7 +297,11 @@ CASES = [
         "knowledge_article",
         "knowledge_article_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("draft", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             (

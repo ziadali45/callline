@@ -23,7 +23,10 @@ CASES = [
         "site",
         "site_field_coverage_assurance",
         {},
-        "status records filled_name filled_city filled_country filled_capacity_seats filled_opened_on",
+        (
+            "status records filled_name filled_city filled_country "
+            "filled_capacity_seats filled_opened_on"
+        ),
         (("active", 1, 1, 1, 1, 1, 1), ("planned", 2, 2, 2, 2, 2, 2)),
         0,
     ),
@@ -39,7 +42,11 @@ CASES = [
         "site",
         "site_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("planned", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -69,7 +76,10 @@ CASES = [
         "workstation",
         "workstation_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_site unlinked_site targets_site linked_agent unlinked_agent targets_agent",
+        (
+            "status records refs_declared linked_site unlinked_site targets_site "
+            "linked_agent unlinked_agent targets_agent"
+        ),
         (("assigned", 1, 2, 1, 0, 1, 0, 1, 0), ("available", 2, 2, 2, 0, 2, 0, 2, 0)),
         0,
     ),
@@ -77,7 +87,11 @@ CASES = [
         "workstation",
         "workstation_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "assigned",
@@ -135,7 +149,11 @@ CASES = [
         "headset_asset",
         "headset_asset_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "in_stock",
@@ -167,7 +185,10 @@ CASES = [
         "software_license",
         "software_license_field_coverage_assurance",
         {},
-        "status records filled_product filled_vendor filled_seats filled_annual_cost filled_expires_on",
+        (
+            "status records filled_product filled_vendor filled_seats "
+            "filled_annual_cost filled_expires_on"
+        ),
         (("active", 2, 2, 0, 2, 2, 2), ("expiring", 1, 1, 0, 1, 1, 1)),
         0,
     ),
@@ -183,7 +204,11 @@ CASES = [
         "software_license",
         "software_license_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             (
@@ -231,7 +256,11 @@ CASES = [
         "vendor",
         "vendor_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             (
@@ -263,7 +292,10 @@ CASES = [
         "purchase_order",
         "purchase_order_field_coverage_assurance",
         {},
-        "status records filled_vendor filled_description filled_amount filled_ordered_on filled_expected_on",
+        (
+            "status records filled_vendor filled_description filled_amount "
+            "filled_ordered_on filled_expected_on"
+        ),
         (("approved", 1, 1, 1, 1, 1, 1), ("draft", 2, 2, 2, 2, 2, 2)),
         0,
     ),
@@ -279,7 +311,11 @@ CASES = [
         "purchase_order",
         "purchase_order_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "approved",

@@ -39,7 +39,11 @@ CASES = [
         "compliance_check",
         "compliance_check_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "in_progress",
@@ -81,7 +85,10 @@ CASES = [
         "audit_finding",
         "audit_finding_field_coverage_assurance",
         {},
-        "status records filled_compliance_check filled_title filled_severity filled_found_on filled_due_on",
+        (
+            "status records filled_compliance_check filled_title filled_severity "
+            "filled_found_on filled_due_on"
+        ),
         (("in_progress", 1, 1, 1, 1, 1, 1), ("open", 2, 2, 2, 2, 2, 2)),
         0,
     ),
@@ -89,7 +96,10 @@ CASES = [
         "audit_finding",
         "audit_finding_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_compliance_check unlinked_compliance_check targets_compliance_check",
+        (
+            "status records refs_declared linked_compliance_check "
+            "unlinked_compliance_check targets_compliance_check"
+        ),
         (("in_progress", 1, 1, 1, 0, 1), ("open", 2, 1, 2, 0, 2)),
         0,
     ),
@@ -97,7 +107,11 @@ CASES = [
         "audit_finding",
         "audit_finding_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "in_progress",
@@ -145,7 +159,11 @@ CASES = [
         "data_request",
         "data_request_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "in_progress",
@@ -187,7 +205,10 @@ CASES = [
         "breach_incident",
         "breach_incident_field_coverage_assurance",
         {},
-        "status records filled_title filled_severity filled_discovered_at filled_records_affected filled_notified",
+        (
+            "status records filled_title filled_severity filled_discovered_at "
+            "filled_records_affected filled_notified"
+        ),
         (("contained", 1, 1, 1, 1, 1, 1), ("reported", 2, 2, 2, 2, 2, 2)),
         0,
     ),
@@ -203,7 +224,11 @@ CASES = [
         "breach_incident",
         "breach_incident_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "contained",
@@ -245,7 +270,10 @@ CASES = [
         "consent_record",
         "consent_record_field_coverage_assurance",
         {},
-        "status records filled_customer_ref filled_purpose filled_granted filled_captured_at filled_source",
+        (
+            "status records filled_customer_ref filled_purpose filled_granted "
+            "filled_captured_at filled_source"
+        ),
         (("active", 2, 2, 2, 2, 2, 2), ("withdrawn", 1, 1, 1, 1, 1, 1)),
         0,
     ),
@@ -261,7 +289,11 @@ CASES = [
         "consent_record",
         "consent_record_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             (
@@ -293,7 +325,10 @@ CASES = [
         "complaint",
         "complaint_field_coverage_assurance",
         {},
-        "status records filled_client filled_customer_ref filled_category filled_received_at filled_severity",
+        (
+            "status records filled_client filled_customer_ref filled_category "
+            "filled_received_at filled_severity"
+        ),
         (("investigating", 1, 0, 1, 1, 1, 1), ("received", 2, 0, 2, 2, 2, 2)),
         0,
     ),
@@ -309,7 +344,11 @@ CASES = [
         "complaint",
         "complaint_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "investigating",

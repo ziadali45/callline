@@ -23,7 +23,11 @@ CASES = [
         "client",
         "client_field_coverage_assurance",
         {},
-        "status records filled_name filled_industry filled_contact_name filled_contact_email filled_country filled_credit_limit filled_account_manager",
+        (
+            "status records filled_name filled_industry filled_contact_name "
+            "filled_contact_email filled_country filled_credit_limit "
+            "filled_account_manager"
+        ),
         (("active", 1, 1, 1, 0, 0, 1, 1, 0), ("prospect", 2, 2, 2, 0, 0, 2, 2, 0)),
         0,
     ),
@@ -39,7 +43,11 @@ CASES = [
         "client",
         "client_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             (
@@ -71,7 +79,11 @@ CASES = [
         "contract",
         "contract_field_coverage_assurance",
         {},
-        "status records filled_client filled_name filled_starts_on filled_ends_on filled_monthly_fee filled_seat_commitment filled_service_hours",
+        (
+            "status records filled_client filled_name filled_starts_on "
+            "filled_ends_on filled_monthly_fee filled_seat_commitment "
+            "filled_service_hours"
+        ),
         (("active", 1, 1, 1, 1, 1, 1, 1, 1), ("draft", 2, 2, 2, 2, 2, 2, 2, 2)),
         0,
     ),
@@ -87,7 +99,11 @@ CASES = [
         "contract",
         "contract_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("draft", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -109,7 +125,10 @@ CASES = [
         "rate_card",
         "rate_card_field_coverage_assurance",
         {},
-        "status records filled_contract filled_name filled_per_minute filled_per_ticket filled_after_hours_uplift filled_effective_from",
+        (
+            "status records filled_contract filled_name filled_per_minute "
+            "filled_per_ticket filled_after_hours_uplift filled_effective_from"
+        ),
         (("active", 1, 1, 1, 1, 1, 1, 1), ("draft", 2, 2, 2, 2, 2, 2, 2)),
         0,
     ),
@@ -125,7 +144,11 @@ CASES = [
         "rate_card",
         "rate_card_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("draft", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -147,7 +170,10 @@ CASES = [
         "client_invoice",
         "client_invoice_field_coverage_assurance",
         {},
-        "status records filled_contract filled_period_start filled_period_end filled_subtotal filled_tax filled_total filled_due_on",
+        (
+            "status records filled_contract filled_period_start filled_period_end "
+            "filled_subtotal filled_tax filled_total filled_due_on"
+        ),
         (("draft", 2, 2, 2, 2, 2, 2, 2, 2), ("issued", 1, 1, 1, 1, 1, 1, 1, 1)),
         0,
     ),
@@ -163,7 +189,11 @@ CASES = [
         "client_invoice",
         "client_invoice_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("draft", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("issued", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -185,7 +215,10 @@ CASES = [
         "invoice_line",
         "invoice_line_field_coverage_assurance",
         {},
-        "status records filled_invoice filled_description filled_quantity filled_unit_price filled_amount",
+        (
+            "status records filled_invoice filled_description filled_quantity "
+            "filled_unit_price filled_amount"
+        ),
         (("open", 2, 2, 2, 2, 2, 2), ("void", 1, 1, 1, 1, 1, 1)),
         0,
     ),
@@ -201,7 +234,11 @@ CASES = [
         "invoice_line",
         "invoice_line_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("open", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("void", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -239,7 +276,11 @@ CASES = [
         "credit_note",
         "credit_note_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("draft", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("issued", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),

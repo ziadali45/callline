@@ -23,7 +23,10 @@ CASES = [
         "budget",
         "budget_field_coverage_assurance",
         {},
-        "status records filled_name filled_period_start filled_period_end filled_amount filled_owner",
+        (
+            "status records filled_name filled_period_start filled_period_end "
+            "filled_amount filled_owner"
+        ),
         (("approved", 1, 1, 1, 1, 1, 1), ("draft", 2, 2, 2, 2, 2, 2)),
         0,
     ),
@@ -39,7 +42,11 @@ CASES = [
         "budget",
         "budget_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "approved",
@@ -71,7 +78,10 @@ CASES = [
         "expense_claim",
         "expense_claim_field_coverage_assurance",
         {},
-        "status records filled_agent filled_category filled_amount filled_incurred_on filled_description",
+        (
+            "status records filled_agent filled_category filled_amount "
+            "filled_incurred_on filled_description"
+        ),
         (("approved", 1, 1, 1, 1, 1, 1), ("submitted", 2, 2, 2, 2, 2, 2)),
         0,
     ),
@@ -87,7 +97,11 @@ CASES = [
         "expense_claim",
         "expense_claim_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "approved",
@@ -145,7 +159,11 @@ CASES = [
         "payroll_run",
         "payroll_run_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "calculated",
@@ -177,7 +195,10 @@ CASES = [
         "timesheet",
         "timesheet_field_coverage_assurance",
         {},
-        "status records filled_agent filled_period_start filled_period_end filled_regular_hours filled_overtime_hours",
+        (
+            "status records filled_agent filled_period_start filled_period_end "
+            "filled_regular_hours filled_overtime_hours"
+        ),
         (("open", 2, 2, 2, 2, 2, 2), ("submitted", 1, 1, 1, 1, 1, 1)),
         0,
     ),
@@ -193,7 +214,11 @@ CASES = [
         "timesheet",
         "timesheet_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("open", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             (
@@ -241,7 +266,11 @@ CASES = [
         "bonus_award",
         "bonus_award_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "approved",
@@ -299,7 +328,11 @@ CASES = [
         "referral",
         "referral_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "screening",

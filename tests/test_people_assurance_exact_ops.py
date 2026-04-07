@@ -23,7 +23,10 @@ CASES = [
         "agent",
         "agent_field_coverage_assurance",
         {},
-        "status records filled_name filled_email filled_employee_no filled_hired_on filled_site filled_languages filled_employment",
+        (
+            "status records filled_name filled_email filled_employee_no "
+            "filled_hired_on filled_site filled_languages filled_employment"
+        ),
         (("applicant", 2, 2, 2, 2, 2, 0, 2, 2), ("training", 1, 1, 1, 1, 1, 0, 1, 1)),
         0,
     ),
@@ -39,7 +42,11 @@ CASES = [
         "agent",
         "agent_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "applicant",
@@ -97,7 +104,11 @@ CASES = [
         "team",
         "team_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("forming", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -127,7 +138,10 @@ CASES = [
         "team_member",
         "team_member_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_team unlinked_team targets_team linked_agent unlinked_agent targets_agent",
+        (
+            "status records refs_declared linked_team unlinked_team targets_team "
+            "linked_agent unlinked_agent targets_agent"
+        ),
         (("active", 2, 2, 2, 0, 2, 2, 0, 2), ("left", 1, 2, 1, 0, 1, 1, 0, 1)),
         0,
     ),
@@ -135,7 +149,11 @@ CASES = [
         "team_member",
         "team_member_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("left", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -157,7 +175,10 @@ CASES = [
         "agent_skill",
         "agent_skill_field_coverage_assurance",
         {},
-        "status records filled_agent filled_skill filled_level filled_certified_on filled_expires_on",
+        (
+            "status records filled_agent filled_skill filled_level "
+            "filled_certified_on filled_expires_on"
+        ),
         (("active", 2, 2, 2, 2, 0, 0), ("expired", 1, 1, 1, 1, 0, 0)),
         0,
     ),
@@ -165,7 +186,10 @@ CASES = [
         "agent_skill",
         "agent_skill_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_agent unlinked_agent targets_agent linked_skill unlinked_skill targets_skill",
+        (
+            "status records refs_declared linked_agent unlinked_agent targets_agent "
+            "linked_skill unlinked_skill targets_skill"
+        ),
         (("active", 2, 2, 2, 0, 2, 2, 0, 2), ("expired", 1, 2, 1, 0, 1, 1, 0, 1)),
         0,
     ),
@@ -173,7 +197,11 @@ CASES = [
         "agent_skill",
         "agent_skill_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("expired", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -195,7 +223,10 @@ CASES = [
         "shift_pattern",
         "shift_pattern_field_coverage_assurance",
         {},
-        "status records filled_name filled_start_time filled_end_time filled_break_minutes filled_days",
+        (
+            "status records filled_name filled_start_time filled_end_time "
+            "filled_break_minutes filled_days"
+        ),
         (("active", 1, 1, 1, 1, 1, 1), ("draft", 2, 2, 2, 2, 2, 2)),
         0,
     ),
@@ -211,7 +242,11 @@ CASES = [
         "shift_pattern",
         "shift_pattern_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("draft", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -241,7 +276,11 @@ CASES = [
         "roster_entry",
         "roster_entry_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_agent unlinked_agent targets_agent linked_pattern unlinked_pattern targets_pattern linked_queue unlinked_queue targets_queue",
+        (
+            "status records refs_declared linked_agent unlinked_agent targets_agent "
+            "linked_pattern unlinked_pattern targets_pattern linked_queue "
+            "unlinked_queue targets_queue"
+        ),
         (
             ("planned", 2, 3, 2, 0, 2, 2, 0, 2, 0, 2, 0),
             ("published", 1, 3, 1, 0, 1, 1, 0, 1, 0, 1, 0),
@@ -252,7 +291,11 @@ CASES = [
         "roster_entry",
         "roster_entry_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("planned", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             (

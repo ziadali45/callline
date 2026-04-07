@@ -23,7 +23,10 @@ CASES = [
         "shift",
         "shift_field_coverage_assurance",
         {},
-        "status records filled_agent filled_queue filled_starts_at filled_ends_at filled_planned_break_minutes",
+        (
+            "status records filled_agent filled_queue filled_starts_at "
+            "filled_ends_at filled_planned_break_minutes"
+        ),
         (("in_progress", 1, 1, 1, 1, 1, 1), ("scheduled", 2, 2, 2, 2, 2, 2)),
         0,
     ),
@@ -31,7 +34,10 @@ CASES = [
         "shift",
         "shift_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_agent unlinked_agent targets_agent linked_queue unlinked_queue targets_queue",
+        (
+            "status records refs_declared linked_agent unlinked_agent targets_agent "
+            "linked_queue unlinked_queue targets_queue"
+        ),
         (("in_progress", 1, 2, 1, 0, 1, 1, 0, 1), ("scheduled", 2, 2, 2, 0, 2, 2, 0, 2)),
         0,
     ),
@@ -39,7 +45,11 @@ CASES = [
         "shift",
         "shift_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "in_progress",
@@ -89,7 +99,11 @@ CASES = [
         "shift_swap",
         "shift_swap_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_shift unlinked_shift targets_shift linked_requester unlinked_requester targets_requester linked_cover unlinked_cover targets_cover",
+        (
+            "status records refs_declared linked_shift unlinked_shift targets_shift "
+            "linked_requester unlinked_requester targets_requester linked_cover "
+            "unlinked_cover targets_cover"
+        ),
         (
             ("approved", 1, 3, 1, 0, 1, 1, 0, 1, 1, 0, 1),
             ("requested", 2, 3, 2, 0, 2, 2, 0, 2, 2, 0, 2),
@@ -100,7 +114,11 @@ CASES = [
         "shift_swap",
         "shift_swap_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "approved",
@@ -158,7 +176,11 @@ CASES = [
         "absence",
         "absence_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "reported",
@@ -216,7 +238,11 @@ CASES = [
         "leave_request",
         "leave_request_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "approved",
@@ -258,7 +284,10 @@ CASES = [
         "overtime_request",
         "overtime_request_field_coverage_assurance",
         {},
-        "status records filled_agent filled_work_date filled_hours filled_rate_multiplier_pct filled_reason",
+        (
+            "status records filled_agent filled_work_date filled_hours "
+            "filled_rate_multiplier_pct filled_reason"
+        ),
         (("approved", 1, 1, 1, 1, 1, 1), ("requested", 2, 2, 2, 2, 2, 2)),
         0,
     ),
@@ -274,7 +303,11 @@ CASES = [
         "overtime_request",
         "overtime_request_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "approved",
@@ -332,7 +365,11 @@ CASES = [
         "holiday",
         "holiday_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "declared",

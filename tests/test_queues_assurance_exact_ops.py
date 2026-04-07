@@ -23,7 +23,10 @@ CASES = [
         "queue",
         "queue_field_coverage_assurance",
         {},
-        "status records filled_name filled_client filled_channel filled_priority filled_target_answer_seconds filled_overflow_queue",
+        (
+            "status records filled_name filled_client filled_channel "
+            "filled_priority filled_target_answer_seconds filled_overflow_queue"
+        ),
         (("active", 1, 1, 1, 1, 1, 1, 0), ("planned", 2, 2, 2, 2, 2, 2, 0)),
         0,
     ),
@@ -31,7 +34,11 @@ CASES = [
         "queue",
         "queue_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_client unlinked_client targets_client linked_overflow_queue unlinked_overflow_queue targets_overflow_queue",
+        (
+            "status records refs_declared linked_client unlinked_client "
+            "targets_client linked_overflow_queue unlinked_overflow_queue "
+            "targets_overflow_queue"
+        ),
         (("active", 1, 2, 1, 0, 1, 0, 1, 0), ("planned", 2, 2, 2, 0, 2, 0, 2, 0)),
         0,
     ),
@@ -39,7 +46,11 @@ CASES = [
         "queue",
         "queue_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("planned", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -61,7 +72,10 @@ CASES = [
         "skill",
         "skill_field_coverage_assurance",
         {},
-        "status records filled_name filled_category filled_description filled_certification_required",
+        (
+            "status records filled_name filled_category filled_description "
+            "filled_certification_required"
+        ),
         (("active", 1, 1, 1, 0, 1), ("draft", 2, 2, 2, 0, 2)),
         0,
     ),
@@ -77,7 +91,11 @@ CASES = [
         "skill",
         "skill_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("draft", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -107,7 +125,10 @@ CASES = [
         "queue_skill",
         "queue_skill_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_queue unlinked_queue targets_queue linked_skill unlinked_skill targets_skill",
+        (
+            "status records refs_declared linked_queue unlinked_queue targets_queue "
+            "linked_skill unlinked_skill targets_skill"
+        ),
         (("active", 2, 2, 2, 0, 2, 2, 0, 2), ("retired", 1, 2, 1, 0, 1, 1, 0, 1)),
         0,
     ),
@@ -115,7 +136,11 @@ CASES = [
         "queue_skill",
         "queue_skill_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("retired", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -137,7 +162,10 @@ CASES = [
         "sla_policy",
         "sla_policy_field_coverage_assurance",
         {},
-        "status records filled_queue filled_name filled_answer_within_seconds filled_answer_pct filled_resolution_hours filled_penalty_per_point",
+        (
+            "status records filled_queue filled_name filled_answer_within_seconds "
+            "filled_answer_pct filled_resolution_hours filled_penalty_per_point"
+        ),
         (("active", 1, 1, 1, 1, 1, 1, 1), ("draft", 2, 2, 2, 2, 2, 2, 2)),
         0,
     ),
@@ -153,7 +181,11 @@ CASES = [
         "sla_policy",
         "sla_policy_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("draft", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -191,7 +223,11 @@ CASES = [
         "disposition",
         "disposition_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("retired", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -229,7 +265,11 @@ CASES = [
         "wrapup_code",
         "wrapup_code_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("active", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("retired", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),

@@ -23,7 +23,11 @@ CASES = [
         "call",
         "call_field_coverage_assurance",
         {},
-        "status records filled_queue filled_agent filled_caller_number filled_started_at filled_wait_seconds filled_talk_seconds filled_wrapup_seconds filled_disposition",
+        (
+            "status records filled_queue filled_agent filled_caller_number "
+            "filled_started_at filled_wait_seconds filled_talk_seconds "
+            "filled_wrapup_seconds filled_disposition"
+        ),
         (("queued", 2, 2, 0, 2, 2, 2, 2, 2, 0), ("ringing", 1, 1, 0, 1, 1, 1, 1, 1, 0)),
         0,
     ),
@@ -31,7 +35,11 @@ CASES = [
         "call",
         "call_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_queue unlinked_queue targets_queue linked_agent unlinked_agent targets_agent linked_disposition unlinked_disposition targets_disposition",
+        (
+            "status records refs_declared linked_queue unlinked_queue targets_queue "
+            "linked_agent unlinked_agent targets_agent linked_disposition "
+            "unlinked_disposition targets_disposition"
+        ),
         (("queued", 2, 3, 2, 0, 2, 0, 2, 0, 0, 2, 0), ("ringing", 1, 3, 1, 0, 1, 0, 1, 0, 0, 1, 0)),
         0,
     ),
@@ -39,7 +47,11 @@ CASES = [
         "call",
         "call_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("queued", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("ringing", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -61,7 +73,11 @@ CASES = [
         "interaction",
         "interaction_field_coverage_assurance",
         {},
-        "status records filled_queue filled_agent filled_channel filled_customer_ref filled_started_at filled_first_response_seconds filled_resolved",
+        (
+            "status records filled_queue filled_agent filled_channel "
+            "filled_customer_ref filled_started_at filled_first_response_seconds "
+            "filled_resolved"
+        ),
         (("open", 2, 2, 0, 2, 2, 2, 0, 2), ("pending", 1, 1, 0, 1, 1, 1, 0, 1)),
         0,
     ),
@@ -69,7 +85,10 @@ CASES = [
         "interaction",
         "interaction_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_queue unlinked_queue targets_queue linked_agent unlinked_agent targets_agent",
+        (
+            "status records refs_declared linked_queue unlinked_queue targets_queue "
+            "linked_agent unlinked_agent targets_agent"
+        ),
         (("open", 2, 2, 2, 0, 2, 0, 2, 0), ("pending", 1, 2, 1, 0, 1, 0, 1, 0)),
         0,
     ),
@@ -77,7 +96,11 @@ CASES = [
         "interaction",
         "interaction_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("open", 2, 0, 0, 2, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             ("pending", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
@@ -99,7 +122,10 @@ CASES = [
         "callback",
         "callback_field_coverage_assurance",
         {},
-        "status records filled_queue filled_agent filled_phone_number filled_due_at filled_attempts filled_reason",
+        (
+            "status records filled_queue filled_agent filled_phone_number "
+            "filled_due_at filled_attempts filled_reason"
+        ),
         (("due", 1, 1, 0, 1, 1, 1, 1), ("scheduled", 2, 2, 0, 2, 2, 2, 2)),
         0,
     ),
@@ -107,7 +133,10 @@ CASES = [
         "callback",
         "callback_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_queue unlinked_queue targets_queue linked_agent unlinked_agent targets_agent",
+        (
+            "status records refs_declared linked_queue unlinked_queue targets_queue "
+            "linked_agent unlinked_agent targets_agent"
+        ),
         (("due", 1, 2, 1, 0, 1, 0, 1, 0), ("scheduled", 2, 2, 2, 0, 2, 0, 2, 0)),
         0,
     ),
@@ -115,7 +144,11 @@ CASES = [
         "callback",
         "callback_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             ("due", 1, 0, 0, 1, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
             (
@@ -147,7 +180,10 @@ CASES = [
         "ticket",
         "ticket_field_coverage_assurance",
         {},
-        "status records filled_queue filled_agent filled_subject filled_priority filled_opened_at filled_due_at filled_customer_ref",
+        (
+            "status records filled_queue filled_agent filled_subject "
+            "filled_priority filled_opened_at filled_due_at filled_customer_ref"
+        ),
         (("assigned", 1, 1, 0, 1, 1, 1, 1, 1), ("open", 2, 2, 0, 2, 2, 2, 2, 2)),
         0,
     ),
@@ -155,7 +191,10 @@ CASES = [
         "ticket",
         "ticket_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_queue unlinked_queue targets_queue linked_agent unlinked_agent targets_agent",
+        (
+            "status records refs_declared linked_queue unlinked_queue targets_queue "
+            "linked_agent unlinked_agent targets_agent"
+        ),
         (("assigned", 1, 2, 1, 0, 1, 0, 1, 0), ("open", 2, 2, 2, 0, 2, 0, 2, 0)),
         0,
     ),
@@ -163,7 +202,11 @@ CASES = [
         "ticket",
         "ticket_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "assigned",
@@ -203,7 +246,10 @@ CASES = [
         "escalation",
         "escalation_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_ticket unlinked_ticket targets_ticket linked_raised_by unlinked_raised_by targets_raised_by",
+        (
+            "status records refs_declared linked_ticket unlinked_ticket "
+            "targets_ticket linked_raised_by unlinked_raised_by targets_raised_by"
+        ),
         (("acknowledged", 1, 2, 1, 0, 1, 1, 0, 1), ("raised", 2, 2, 2, 0, 2, 2, 0, 2)),
         0,
     ),
@@ -211,7 +257,11 @@ CASES = [
         "escalation",
         "escalation_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "acknowledged",
@@ -251,7 +301,10 @@ CASES = [
         "survey_response",
         "survey_response_ref_integrity_assurance",
         {},
-        "status records refs_declared linked_call unlinked_call targets_call linked_agent unlinked_agent targets_agent",
+        (
+            "status records refs_declared linked_call unlinked_call targets_call "
+            "linked_agent unlinked_agent targets_agent"
+        ),
         (("received", 2, 2, 0, 2, 0, 2, 0, 2), ("reviewed", 1, 2, 0, 1, 0, 1, 0, 1)),
         0,
     ),
@@ -259,7 +312,11 @@ CASES = [
         "survey_response",
         "survey_response_timestamp_integrity_assurance",
         {"as_of": "2026-01-15"},
-        "status records created_after_as_of updated_before_created same_day_updates dwell_hours_total dwell_hours_max first_created last_updated",
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max first_created "
+            "last_updated"
+        ),
         (
             (
                 "received",
