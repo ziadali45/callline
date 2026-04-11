@@ -20,7 +20,10 @@ CASES = [
         "shift",
         "shift_numeric_span_control",
         {},
-        "status records total_planned_break_minutes span_planned_break_minutes zero_planned_break_minutes missing_planned_break_minutes",
+        (
+            "status records total_planned_break_minutes span_planned_break_minutes "
+            "zero_planned_break_minutes missing_planned_break_minutes"
+        ),
         (("in_progress", 1, 1, 0, 0, 0), ("scheduled", 2, 2, 0, 0, 0)),
         0,
     ),
@@ -221,7 +224,11 @@ CASES = [
         "overtime_request",
         "overtime_request_numeric_span_control",
         {},
-        "status records total_hours span_hours zero_hours missing_hours total_rate_multiplier_pct span_rate_multiplier_pct zero_rate_multiplier_pct missing_rate_multiplier_pct",
+        (
+            "status records total_hours span_hours zero_hours missing_hours "
+            "total_rate_multiplier_pct span_rate_multiplier_pct "
+            "zero_rate_multiplier_pct missing_rate_multiplier_pct"
+        ),
         (("approved", 1, 2, 0, 0, 0, 1, 0, 0, 0), ("requested", 2, 4, 0, 0, 0, 2, 0, 0, 0)),
         0,
     ),

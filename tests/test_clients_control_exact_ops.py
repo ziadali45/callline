@@ -20,7 +20,10 @@ CASES = [
         "client",
         "client_numeric_span_control",
         {},
-        "status records total_credit_limit span_credit_limit zero_credit_limit missing_credit_limit",
+        (
+            "status records total_credit_limit span_credit_limit zero_credit_limit "
+            "missing_credit_limit"
+        ),
         (("active", 1, 10000, 0, 0, 0), ("prospect", 2, 20000, 0, 0, 0)),
         0,
     ),
@@ -68,7 +71,12 @@ CASES = [
         "contract",
         "contract_numeric_span_control",
         {},
-        "status records total_monthly_fee span_monthly_fee zero_monthly_fee missing_monthly_fee total_seat_commitment span_seat_commitment zero_seat_commitment missing_seat_commitment total_service_hours span_service_hours zero_service_hours missing_service_hours",
+        (
+            "status records total_monthly_fee span_monthly_fee zero_monthly_fee "
+            "missing_monthly_fee total_seat_commitment span_seat_commitment "
+            "zero_seat_commitment missing_seat_commitment total_service_hours "
+            "span_service_hours zero_service_hours missing_service_hours"
+        ),
         (
             ("active", 1, 10000, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0),
             ("draft", 2, 20000, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0),
@@ -122,7 +130,12 @@ CASES = [
         "rate_card",
         "rate_card_numeric_span_control",
         {},
-        "status records total_per_minute span_per_minute zero_per_minute missing_per_minute total_per_ticket span_per_ticket zero_per_ticket missing_per_ticket total_after_hours_uplift span_after_hours_uplift zero_after_hours_uplift missing_after_hours_uplift",
+        (
+            "status records total_per_minute span_per_minute zero_per_minute "
+            "missing_per_minute total_per_ticket span_per_ticket zero_per_ticket "
+            "missing_per_ticket total_after_hours_uplift span_after_hours_uplift "
+            "zero_after_hours_uplift missing_after_hours_uplift"
+        ),
         (
             ("active", 1, 10000, 0, 0, 0, 10000, 0, 0, 0, 1, 0, 0, 0),
             ("draft", 2, 20000, 0, 0, 0, 20000, 0, 0, 0, 2, 0, 0, 0),
@@ -176,7 +189,11 @@ CASES = [
         "client_invoice",
         "client_invoice_numeric_span_control",
         {},
-        "status records total_subtotal span_subtotal zero_subtotal missing_subtotal total_tax span_tax zero_tax missing_tax total_total span_total zero_total missing_total",
+        (
+            "status records total_subtotal span_subtotal zero_subtotal "
+            "missing_subtotal total_tax span_tax zero_tax missing_tax total_total "
+            "span_total zero_total missing_total"
+        ),
         (
             ("draft", 2, 20000, 0, 0, 0, 4000, 0, 0, 0, 24000, 0, 0, 0),
             ("issued", 1, 10000, 0, 0, 0, 2000, 0, 0, 0, 12000, 0, 0, 0),
@@ -230,7 +247,11 @@ CASES = [
         "invoice_line",
         "invoice_line_numeric_span_control",
         {},
-        "status records total_quantity span_quantity zero_quantity missing_quantity total_unit_price span_unit_price zero_unit_price missing_unit_price total_amount span_amount zero_amount missing_amount",
+        (
+            "status records total_quantity span_quantity zero_quantity "
+            "missing_quantity total_unit_price span_unit_price zero_unit_price "
+            "missing_unit_price total_amount span_amount zero_amount missing_amount"
+        ),
         (
             ("open", 2, 4, 0, 0, 0, 10000, 0, 0, 0, 20000, 0, 0, 0),
             ("void", 1, 2, 0, 0, 0, 5000, 0, 0, 0, 10000, 0, 0, 0),

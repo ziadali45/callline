@@ -173,7 +173,10 @@ CASES = [
         "breach_incident",
         "breach_incident_numeric_span_control",
         {},
-        "status records total_records_affected span_records_affected zero_records_affected missing_records_affected",
+        (
+            "status records total_records_affected span_records_affected "
+            "zero_records_affected missing_records_affected"
+        ),
         (("contained", 1, 1, 0, 0, 0), ("reported", 2, 2, 0, 0, 0)),
         0,
     ),

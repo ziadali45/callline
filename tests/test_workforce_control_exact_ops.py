@@ -20,7 +20,12 @@ CASES = [
         "forecast",
         "forecast_numeric_span_control",
         {},
-        "status records total_expected_contacts span_expected_contacts zero_expected_contacts missing_expected_contacts total_expected_aht_seconds span_expected_aht_seconds zero_expected_aht_seconds missing_expected_aht_seconds",
+        (
+            "status records total_expected_contacts span_expected_contacts "
+            "zero_expected_contacts missing_expected_contacts "
+            "total_expected_aht_seconds span_expected_aht_seconds "
+            "zero_expected_aht_seconds missing_expected_aht_seconds"
+        ),
         (("draft", 2, 2, 0, 0, 0, 2, 0, 0, 0), ("published", 1, 1, 0, 0, 0, 1, 0, 0, 0)),
         0,
     ),
@@ -71,7 +76,13 @@ CASES = [
         "staffing_plan",
         "staffing_plan_numeric_span_control",
         {},
-        "status records total_required_agents span_required_agents zero_required_agents missing_required_agents total_planned_agents span_planned_agents zero_planned_agents missing_planned_agents total_shrinkage_pct span_shrinkage_pct zero_shrinkage_pct missing_shrinkage_pct",
+        (
+            "status records total_required_agents span_required_agents "
+            "zero_required_agents missing_required_agents total_planned_agents "
+            "span_planned_agents zero_planned_agents missing_planned_agents "
+            "total_shrinkage_pct span_shrinkage_pct zero_shrinkage_pct "
+            "missing_shrinkage_pct"
+        ),
         (
             ("approved", 1, 5, 0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0),
             ("draft", 2, 10, 0, 0, 0, 20, 0, 0, 0, 20, 0, 0, 0),
@@ -275,7 +286,13 @@ CASES = [
         "service_snapshot",
         "service_snapshot_numeric_span_control",
         {},
-        "status records total_offered span_offered zero_offered missing_offered total_answered span_answered zero_answered missing_answered total_abandoned span_abandoned zero_abandoned missing_abandoned total_avg_wait_seconds span_avg_wait_seconds zero_avg_wait_seconds missing_avg_wait_seconds",
+        (
+            "status records total_offered span_offered zero_offered missing_offered "
+            "total_answered span_answered zero_answered missing_answered "
+            "total_abandoned span_abandoned zero_abandoned missing_abandoned "
+            "total_avg_wait_seconds span_avg_wait_seconds zero_avg_wait_seconds "
+            "missing_avg_wait_seconds"
+        ),
         (
             ("captured", 2, 200, 0, 0, 0, 180, 0, 0, 0, 20, 0, 0, 0, 2, 0, 0, 0),
             ("reviewed", 1, 100, 0, 0, 0, 90, 0, 0, 0, 10, 0, 0, 0, 1, 0, 0, 0),

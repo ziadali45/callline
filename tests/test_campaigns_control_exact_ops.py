@@ -20,7 +20,11 @@ CASES = [
         "campaign",
         "campaign_numeric_span_control",
         {},
-        "status records total_budget span_budget zero_budget missing_budget total_target_conversions span_target_conversions zero_target_conversions missing_target_conversions",
+        (
+            "status records total_budget span_budget zero_budget missing_budget "
+            "total_target_conversions span_target_conversions "
+            "zero_target_conversions missing_target_conversions"
+        ),
         (("active", 1, 10000, 0, 0, 0, 1, 0, 0, 0), ("draft", 2, 20000, 0, 0, 0, 2, 0, 0, 0)),
         0,
     ),
@@ -71,7 +75,10 @@ CASES = [
         "campaign_list",
         "campaign_list_numeric_span_control",
         {},
-        "status records total_record_count span_record_count zero_record_count missing_record_count",
+        (
+            "status records total_record_count span_record_count zero_record_count "
+            "missing_record_count"
+        ),
         (("loading", 2, 2, 0, 0, 0), ("ready", 1, 1, 0, 0, 0)),
         0,
     ),
@@ -122,7 +129,11 @@ CASES = [
         "lead",
         "lead_numeric_span_control",
         {},
-        "status records total_priority span_priority zero_priority missing_priority total_attempts span_attempts zero_attempts missing_attempts",
+        (
+            "status records total_priority span_priority zero_priority "
+            "missing_priority total_attempts span_attempts zero_attempts "
+            "missing_attempts"
+        ),
         (("new", 2, 4, 0, 0, 0, 0, 0, 2, 0), ("queued", 1, 2, 0, 0, 0, 0, 0, 1, 0)),
         0,
     ),

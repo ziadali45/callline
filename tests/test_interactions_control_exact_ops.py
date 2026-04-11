@@ -20,7 +20,12 @@ CASES = [
         "call",
         "call_numeric_span_control",
         {},
-        "status records total_wait_seconds span_wait_seconds zero_wait_seconds missing_wait_seconds total_talk_seconds span_talk_seconds zero_talk_seconds missing_talk_seconds total_wrapup_seconds span_wrapup_seconds zero_wrapup_seconds missing_wrapup_seconds",
+        (
+            "status records total_wait_seconds span_wait_seconds zero_wait_seconds "
+            "missing_wait_seconds total_talk_seconds span_talk_seconds "
+            "zero_talk_seconds missing_talk_seconds total_wrapup_seconds "
+            "span_wrapup_seconds zero_wrapup_seconds missing_wrapup_seconds"
+        ),
         (
             ("queued", 2, 40, 0, 0, 0, 360, 0, 0, 0, 60, 0, 0, 0),
             ("ringing", 1, 20, 0, 0, 0, 180, 0, 0, 0, 30, 0, 0, 0),
@@ -74,7 +79,11 @@ CASES = [
         "interaction",
         "interaction_numeric_span_control",
         {},
-        "status records total_first_response_seconds span_first_response_seconds zero_first_response_seconds missing_first_response_seconds",
+        (
+            "status records total_first_response_seconds "
+            "span_first_response_seconds zero_first_response_seconds "
+            "missing_first_response_seconds"
+        ),
         (("open", 2, 0, 0, 0, 2), ("pending", 1, 0, 0, 0, 1)),
         0,
     ),

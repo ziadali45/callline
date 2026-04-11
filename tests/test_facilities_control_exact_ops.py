@@ -20,7 +20,10 @@ CASES = [
         "site",
         "site_numeric_span_control",
         {},
-        "status records total_capacity_seats span_capacity_seats zero_capacity_seats missing_capacity_seats",
+        (
+            "status records total_capacity_seats span_capacity_seats "
+            "zero_capacity_seats missing_capacity_seats"
+        ),
         (("active", 1, 1, 0, 0, 0), ("planned", 2, 2, 0, 0, 0)),
         0,
     ),
@@ -170,7 +173,11 @@ CASES = [
         "software_license",
         "software_license_numeric_span_control",
         {},
-        "status records total_seats span_seats zero_seats missing_seats total_annual_cost span_annual_cost zero_annual_cost missing_annual_cost",
+        (
+            "status records total_seats span_seats zero_seats missing_seats "
+            "total_annual_cost span_annual_cost zero_annual_cost "
+            "missing_annual_cost"
+        ),
         (("active", 2, 2, 0, 0, 0, 20000, 0, 0, 0), ("expiring", 1, 1, 0, 0, 0, 10000, 0, 0, 0)),
         0,
     ),
@@ -221,7 +228,10 @@ CASES = [
         "vendor",
         "vendor_numeric_span_control",
         {},
-        "status records total_payment_terms_days span_payment_terms_days zero_payment_terms_days missing_payment_terms_days",
+        (
+            "status records total_payment_terms_days span_payment_terms_days "
+            "zero_payment_terms_days missing_payment_terms_days"
+        ),
         (("active", 1, 1, 0, 0, 0), ("prospect", 2, 2, 0, 0, 0)),
         0,
     ),

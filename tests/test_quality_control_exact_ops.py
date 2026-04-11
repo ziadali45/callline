@@ -170,7 +170,11 @@ CASES = [
         "training_course",
         "training_course_numeric_span_control",
         {},
-        "status records total_duration_hours span_duration_hours zero_duration_hours missing_duration_hours total_capacity span_capacity zero_capacity missing_capacity",
+        (
+            "status records total_duration_hours span_duration_hours "
+            "zero_duration_hours missing_duration_hours total_capacity "
+            "span_capacity zero_capacity missing_capacity"
+        ),
         (("draft", 2, 2, 0, 0, 0, 20, 0, 0, 0), ("open", 1, 1, 0, 0, 0, 10, 0, 0, 0)),
         0,
     ),

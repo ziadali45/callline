@@ -122,7 +122,11 @@ CASES = [
         "payroll_run",
         "payroll_run_numeric_span_control",
         {},
-        "status records total_gross_total span_gross_total zero_gross_total missing_gross_total total_headcount span_headcount zero_headcount missing_headcount",
+        (
+            "status records total_gross_total span_gross_total zero_gross_total "
+            "missing_gross_total total_headcount span_headcount zero_headcount "
+            "missing_headcount"
+        ),
         (("calculated", 1, 10000, 0, 0, 0, 1, 0, 0, 0), ("draft", 2, 20000, 0, 0, 0, 2, 0, 0, 0)),
         0,
     ),
@@ -173,7 +177,11 @@ CASES = [
         "timesheet",
         "timesheet_numeric_span_control",
         {},
-        "status records total_regular_hours span_regular_hours zero_regular_hours missing_regular_hours total_overtime_hours span_overtime_hours zero_overtime_hours missing_overtime_hours",
+        (
+            "status records total_regular_hours span_regular_hours "
+            "zero_regular_hours missing_regular_hours total_overtime_hours "
+            "span_overtime_hours zero_overtime_hours missing_overtime_hours"
+        ),
         (("open", 2, 2, 0, 0, 0, 2, 0, 0, 0), ("submitted", 1, 1, 0, 0, 0, 1, 0, 0, 0)),
         0,
     ),

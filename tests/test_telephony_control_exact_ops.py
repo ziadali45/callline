@@ -20,7 +20,11 @@ CASES = [
         "trunk",
         "trunk_numeric_span_control",
         {},
-        "status records total_channels span_channels zero_channels missing_channels total_monthly_cost span_monthly_cost zero_monthly_cost missing_monthly_cost",
+        (
+            "status records total_channels span_channels zero_channels "
+            "missing_channels total_monthly_cost span_monthly_cost "
+            "zero_monthly_cost missing_monthly_cost"
+        ),
         (
             ("active", 1, 1, 0, 0, 0, 10000, 0, 0, 0),
             ("provisioning", 2, 2, 0, 0, 0, 20000, 0, 0, 0),
@@ -215,7 +219,10 @@ CASES = [
         "recording",
         "recording_numeric_span_control",
         {},
-        "status records total_duration_seconds span_duration_seconds zero_duration_seconds missing_duration_seconds",
+        (
+            "status records total_duration_seconds span_duration_seconds "
+            "zero_duration_seconds missing_duration_seconds"
+        ),
         (("reviewed", 1, 1, 0, 0, 0), ("stored", 2, 2, 0, 0, 0)),
         0,
     ),

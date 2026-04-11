@@ -221,7 +221,10 @@ CASES = [
         "shift_pattern",
         "shift_pattern_numeric_span_control",
         {},
-        "status records total_break_minutes span_break_minutes zero_break_minutes missing_break_minutes",
+        (
+            "status records total_break_minutes span_break_minutes "
+            "zero_break_minutes missing_break_minutes"
+        ),
         (("active", 1, 1, 0, 0, 0), ("draft", 2, 2, 0, 0, 0)),
         0,
     ),

@@ -20,7 +20,12 @@ CASES = [
         "queue",
         "queue_numeric_span_control",
         {},
-        "status records total_priority span_priority zero_priority missing_priority total_target_answer_seconds span_target_answer_seconds zero_target_answer_seconds missing_target_answer_seconds",
+        (
+            "status records total_priority span_priority zero_priority "
+            "missing_priority total_target_answer_seconds "
+            "span_target_answer_seconds zero_target_answer_seconds "
+            "missing_target_answer_seconds"
+        ),
         (("active", 1, 2, 0, 0, 0, 1, 0, 0, 0), ("planned", 2, 4, 0, 0, 0, 2, 0, 0, 0)),
         0,
     ),
@@ -109,7 +114,11 @@ CASES = [
         "queue_skill",
         "queue_skill_numeric_span_control",
         {},
-        "status records total_minimum_level span_minimum_level zero_minimum_level missing_minimum_level total_weight span_weight zero_weight missing_weight",
+        (
+            "status records total_minimum_level span_minimum_level "
+            "zero_minimum_level missing_minimum_level total_weight span_weight "
+            "zero_weight missing_weight"
+        ),
         (("active", 2, 4, 0, 0, 0, 2, 0, 0, 0), ("retired", 1, 2, 0, 0, 0, 1, 0, 0, 0)),
         0,
     ),
@@ -157,7 +166,15 @@ CASES = [
         "sla_policy",
         "sla_policy_numeric_span_control",
         {},
-        "status records total_answer_within_seconds span_answer_within_seconds zero_answer_within_seconds missing_answer_within_seconds total_answer_pct span_answer_pct zero_answer_pct missing_answer_pct total_resolution_hours span_resolution_hours zero_resolution_hours missing_resolution_hours total_penalty_per_point span_penalty_per_point zero_penalty_per_point missing_penalty_per_point",
+        (
+            "status records total_answer_within_seconds span_answer_within_seconds "
+            "zero_answer_within_seconds missing_answer_within_seconds "
+            "total_answer_pct span_answer_pct zero_answer_pct missing_answer_pct "
+            "total_resolution_hours span_resolution_hours zero_resolution_hours "
+            "missing_resolution_hours total_penalty_per_point "
+            "span_penalty_per_point zero_penalty_per_point "
+            "missing_penalty_per_point"
+        ),
         (
             ("active", 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 10000, 0, 0, 0),
             ("draft", 2, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 20000, 0, 0, 0),
