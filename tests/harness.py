@@ -867,3 +867,37 @@ def assert_control_note_clear(store: Store, seeder: Seeder, entity: str) -> None
         f"{entity}_control_note_clear",
         **{entity: record["code"], "reason": "clearing after review"},
     )
+
+
+def seed_literal_scenario(store: Store, seeder: Seeder, entity: str, variant: bool) -> None:
+    """Seed the exact (3 records) or variant (5 records) literal scenario."""
+    notes = (
+        ("one", "two notes", "three notes here", "", "five")
+        if variant
+        else ("alpha note", "beta", "")
+    )
+    records = [seeder.seed(entity, notes=note) for note in notes]
+    targets = list(ENTITIES[entity].transitions.get(records[0]["status"], ()))
+    if targets:
+        for record in records[3:] if variant else records[2:]:
+            move_record(store, entity, record, targets[0])
+
+
+def assert_literal_case(
+    store: Store,
+    seeder: Seeder,
+    monkeypatch: Any,
+    variant: bool,
+    entity: str,
+    name: str,
+    params: Any,
+    columns: str,
+    rows: Any,
+    alerts: int,
+) -> None:
+    """Run one literal exact/variant case against its seeded scenario."""
+    pin_clock(monkeypatch, PINNED)
+    seed_literal_scenario(store, seeder, entity, variant)
+    result = report_result(store, name, **params)
+    expect_rows(result, columns, *rows)
+    assert result["alerts"] == alerts
