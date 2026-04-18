@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from callline.registry import ENTITIES
-from harness import PINNED, expect_rows, move_record, pin_clock, report_result
+from harness import assert_literal_case
 
 CASES = [
     (
@@ -329,22 +328,10 @@ CASES = [
 ]
 
 
-def seed_control_exact(store, seeder, entity):
-    notes = ("alpha note", "beta", "")
-    records = [seeder.seed(entity, notes=note) for note in notes]
-    targets = list(ENTITIES[entity].transitions.get(records[0]["status"], ()))
-    if targets:
-        move_record(store, entity, records[2], targets[0])
-        pass
-    return records
-
-
 @pytest.mark.parametrize("entity,name,params,columns,rows,alerts", CASES)
 def test_control_exact_literal(
     store, seeder, monkeypatch, entity, name, params, columns, rows, alerts
 ):
-    pin_clock(monkeypatch, PINNED)
-    seed_control_exact(store, seeder, entity)
-    result = report_result(store, name, **params)
-    expect_rows(result, columns, *rows)
-    assert result["alerts"] == alerts
+    assert_literal_case(
+        store, seeder, monkeypatch, False, entity, name, params, columns, rows, alerts
+    )
