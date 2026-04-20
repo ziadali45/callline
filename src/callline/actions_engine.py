@@ -202,7 +202,7 @@ class ActionContext:
         return result
 
 
-def _register(
+def register_action(
     spec: ActionSpec,
 ) -> Callable[
     [Callable[[ActionContext], dict[str, Any]]], Callable[[ActionContext], dict[str, Any]]
@@ -229,7 +229,7 @@ def action(
     The handler function below the decorator is the implementation;
     its registered name is the action name, derived not restated.
     """
-    return _register(ActionSpec(name, group, title, params))
+    return register_action(ActionSpec(name, group, title, params))
 
 
 def action_or_fail(name: str) -> ActionSpec:
@@ -254,7 +254,7 @@ def run_action(store: Store, name: str, params: dict[str, Any], actor: str) -> d
             )
         if value is None:
             continue
-        if field.kind in ("int", "money", "pct"):
+        if field.kind in ("int", "money"):
             if isinstance(value, bool) or not isinstance(value, int):
                 raise validation(
                     "bad_param", f"action {name} parameter {field.name} must be an integer"

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from callline.actions_engine import ActionContext, _register
+from callline.actions_engine import ActionContext, register_action
 from callline.registry import ENTITIES
 from callline.specs import ActionSpec, ref, text
 
@@ -36,4 +36,4 @@ def declare_assurance_actions(*entities: str) -> None:
             done = ctx.update(entity, record["id"], {"notes": reason})
             return ctx.result_of(done, entity, "status", notes_chars=len(reason))
 
-        _register(action_spec)(handler)
+        register_action(action_spec)(handler)
