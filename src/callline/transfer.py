@@ -268,10 +268,14 @@ def restore(store: Store, source: Path) -> dict[str, Any]:
         # cannot replay over the restored file, replace beside it,
         # then reopen so the store object stays usable.
         store.conn.close()
-        for suffix in ("-wal", "-shm"):
-            Path(f"{store.path}{suffix}").unlink(missing_ok=True)
-        os.replace(staged, store.path)
-        store.conn = Store.open(store.path).conn
+        try:
+            for suffix in ("-wal", "-shm"):
+                Path(f"{store.path}{suffix}").unlink(missing_ok=True)
+            os.replace(staged, store.path)
+        finally:
+            # Reopen whatever file is live now — restored or original —
+            # so a failed replace never leaves a dead handle behind.
+            store.conn = Store.open(store.path).conn
     except (sqlite3.Error, OSError) as exc:
         staged.unlink(missing_ok=True)
         raise environment("restore_unwritable", f"cannot restore {source}: {exc}") from exc

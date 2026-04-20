@@ -63,6 +63,21 @@ def test_backup_restore_reopens(store, seeder, tmp_path):
     assert rows[0]["code"] == client["code"]
 
 
+def test_restore_replace_failure_keeps_store_usable(store, seeder, tmp_path, monkeypatch):
+    client = seeder.seed("client")
+    backup = tmp_path / "backup.db"
+    transfer.backup(store, backup)
+
+    def fail_replace(src, dst):
+        raise OSError("replace blocked")
+
+    monkeypatch.setattr(transfer.os, "replace", fail_replace)
+    with pytest.raises(CalllineError) as caught:
+        transfer.restore(store, backup)
+    assert caught.value.code == "restore_unwritable"
+    assert records.get_record(store, "client", client["code"])["code"] == client["code"]
+
+
 def test_restore_corrupt_refused(store, tmp_path):
     path = tmp_path / "corrupt.db"
     path.write_bytes(b"not a database")
