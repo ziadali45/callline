@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from callline.actions_engine import ActionContext, _register
+from callline.actions_engine import ActionContext, register_action
 from callline.specs import ActionSpec, ref, text
 
 
@@ -27,7 +27,7 @@ def move_action(
             result[name] = record[name]
         return result
 
-    _register(spec)(handler)
+    register_action(spec)(handler)
 
 
 def simple_move(
@@ -89,4 +89,4 @@ def guarded_action(
             tally_queries=tally_queries,
         )
 
-    _register(spec)(handler)
+    register_action(spec)(handler)

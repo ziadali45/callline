@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from harness import act, refused, report_result
+from harness import (
+    assert_dependents_empty,
+    assert_dependents_seeded,
+    assert_ledger_exact,
+    assert_second_edge,
+)
 
 REPORTS = [
     "qa_evaluation_parent_context_audit",
@@ -33,79 +38,18 @@ ACTIONS = [
 
 
 def test_dependents_reports_empty_quiet(store):
-    for name in REPORTS:
-        result = report_result(store, name)
-        assert result["rows"] == [] and result["alerts"] == 0, name
+    assert_dependents_empty(store, REPORTS)
 
 
 def test_dependents_reports_seeded(store, seeder):
-    for entity in ENTITIES:
-        seeder.seed(entity)
-    for name in REPORTS:
-        result = report_result(store, name)
-        assert result["row_count"] >= 1, name
-        assert all("records" in row for row in result["rows"]), name
-        assert sum(row["records"] for row in result["rows"]) >= 1, name
+    assert_dependents_seeded(store, seeder, ENTITIES, REPORTS)
 
 
 @pytest.mark.parametrize("name,entity,allowed,target", ACTIONS)
 def test_second_edge_guarded_move(store, seeder, name, entity, allowed, target):
-    record = seeder.seed(entity)
-    assert record["status"] == allowed
-    result = act(store, name, **{entity: record["code"], "reason": "dependent review done"})
-    assert result["status"] == target and result[entity] == record["code"]
-    refused(
-        f"{entity}_not_{allowed}",
-        act,
-        store,
-        name,
-        **{entity: record["code"], "reason": "dependent review done"},
-    )
+    assert_second_edge(store, seeder, name, entity, allowed, target)
 
 
-def test_qa_criterion_dependents_exact(store, seeder):
-    record = seeder.seed("qa_criterion")
-    ledger = report_result(store, "qa_criterion_status_ledger_audit")
-    row = next(r for r in ledger["rows"] if r["status"] == record["status"])
-    assert row["records"] >= 1 and row["codes"] == row["records"]
-    assert row["first_created"] <= row["last_created"]
-
-
-def test_qa_evaluation_dependents_exact(store, seeder):
-    record = seeder.seed("qa_evaluation")
-    ledger = report_result(store, "qa_evaluation_status_ledger_audit")
-    row = next(r for r in ledger["rows"] if r["status"] == record["status"])
-    assert row["records"] >= 1 and row["codes"] == row["records"]
-    assert row["first_created"] <= row["last_created"]
-
-
-def test_coaching_session_dependents_exact(store, seeder):
-    record = seeder.seed("coaching_session")
-    ledger = report_result(store, "coaching_session_status_ledger_audit")
-    row = next(r for r in ledger["rows"] if r["status"] == record["status"])
-    assert row["records"] >= 1 and row["codes"] == row["records"]
-    assert row["first_created"] <= row["last_created"]
-
-
-def test_training_course_dependents_exact(store, seeder):
-    record = seeder.seed("training_course")
-    ledger = report_result(store, "training_course_status_ledger_audit")
-    row = next(r for r in ledger["rows"] if r["status"] == record["status"])
-    assert row["records"] >= 1 and row["codes"] == row["records"]
-    assert row["first_created"] <= row["last_created"]
-
-
-def test_training_enrollment_dependents_exact(store, seeder):
-    record = seeder.seed("training_enrollment")
-    ledger = report_result(store, "training_enrollment_status_ledger_audit")
-    row = next(r for r in ledger["rows"] if r["status"] == record["status"])
-    assert row["records"] >= 1 and row["codes"] == row["records"]
-    assert row["first_created"] <= row["last_created"]
-
-
-def test_performance_review_dependents_exact(store, seeder):
-    record = seeder.seed("performance_review")
-    ledger = report_result(store, "performance_review_status_ledger_audit")
-    row = next(r for r in ledger["rows"] if r["status"] == record["status"])
-    assert row["records"] >= 1 and row["codes"] == row["records"]
-    assert row["first_created"] <= row["last_created"]
+@pytest.mark.parametrize("entity", ENTITIES)
+def test_dependents_ledger_exact(store, seeder, entity):
+    assert_ledger_exact(store, seeder, entity)

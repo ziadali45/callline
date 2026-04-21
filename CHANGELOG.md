@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0
+
+- Assurance reports across all twelve groups: code integrity, field
+  coverage, reference integrity, and timestamp integrity declared from
+  entity specs, with attestation actions and literal exact scenario
+  tables for every group.
+- Control reports across all twelve groups: choice mix, numeric span,
+  date window, label duplicates, reference status mix, and dwell bands,
+  with note-clearing actions and literal exact scenario tables.
+- Audit, ageing, trend, and dependent test shapes derive from shared
+  harness helpers instead of per-group copies.
+- Catalogue now declares 2689 reports and 496 actions (3627 leaves).
+
 ## 0.7.0
 
 - Cross-entity review reports across all twelve groups: exposure,

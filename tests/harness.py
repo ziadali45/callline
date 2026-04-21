@@ -584,3 +584,320 @@ def assert_export_import_profile(
         assert len(again["failures"]) == summary["created"]
     finally:
         other.close()
+
+
+def assert_audit_empty(store: Store, report_names: Any) -> None:
+    """Every audit report is empty and quiet on a fresh database."""
+    for name in report_names:
+        params = {"as_of": "2026-01-15"} if "horizon" in name else {}
+        result = report_result(store, name, **params)
+        assert result["rows"] == [] and result["alerts"] == 0, name
+
+
+def assert_audit_ledgers(store: Store, seeder: Seeder, entities: Any) -> None:
+    """Seeded status ledgers carry exact codes and near-full shares."""
+    for entity in entities:
+        record = seeder.seed(entity)
+        result = report_result(store, f"{entity}_status_ledger_audit")
+        rows = [row for row in result["rows"] if row["status"] == record["status"]]
+        assert rows and rows[0]["records"] >= 1, entity
+        assert sum(row["share_bp"] for row in result["rows"]) >= 9990, entity
+        assert rows[0]["codes"] == rows[0]["records"], entity
+
+
+def assert_audit_seeded(store: Store, seeder: Seeder, entities: Any, report_names: Any) -> None:
+    """With every entity seeded, each audit report returns record rows."""
+    for entity in entities:
+        seeder.seed(entity)
+    for name in report_names:
+        params = {"as_of": "2026-01-15"} if "horizon" in name else {}
+        result = report_result(store, name, **params)
+        assert result["row_count"] >= 1, name
+        assert all("records" in row for row in result["rows"]), name
+
+
+def assert_guarded_move(
+    store: Store, seeder: Seeder, name: str, entity: str, path: Any, target: str
+) -> None:
+    """Walk the declared path, then the guarded move lands on target."""
+    record = seeder.seed(entity)
+    for step in path:
+        record = move_record(store, entity, record, step)
+    result = act(store, name, **{entity: record["code"], "reason": "audit review complete"})
+    assert result["status"] == target
+    assert result[entity] == record["code"]
+
+
+def assert_guarded_refusal(store: Store, seeder: Seeder, name: str, entity: str) -> None:
+    """A short reason refuses with the entity's stable reason code."""
+    record = seeder.seed(entity)
+    refused(
+        f"{entity}_reason_short", act, store, name, **{entity: record["code"], "reason": "short"}
+    )
+
+
+def assert_ageing_empty(store: Store, entities: Any) -> None:
+    for entity in entities:
+        result = report_result(store, f"{entity}_ageing_audit", as_of="2026-01-15")
+        assert result["rows"] == [] and result["alerts"] == 0, entity
+
+
+def assert_ageing_bands(store: Store, seeder: Seeder, entities: Any) -> None:
+    for entity in entities:
+        record = seeder.seed(entity)
+        result = report_result(store, f"{entity}_ageing_audit", as_of="2026-01-15")
+        row = next(r for r in result["rows"] if r["status"] == record["status"])
+        bands = row["within_week"] + row["within_month"] + row["within_quarter"] + row["older"]
+        assert bands == row["records"] >= 1, entity
+        assert row["dwell_hours_total"] >= 0 and row["dwell_hours_max"] >= 0, entity
+
+
+def assert_ageing_future(store: Store, seeder: Seeder, entities: Any) -> None:
+    for entity in entities:
+        seeder.seed(entity)
+        result = report_result(store, f"{entity}_ageing_audit", as_of="2027-06-01")
+        assert sum(r["older"] for r in result["rows"]) >= 1, entity
+        assert result["alerts"] >= 1, entity
+
+
+def assert_trend_exact(store: Store, seeder: Seeder, entity: str) -> None:
+    record = seeder.seed(entity)
+    result = report_result(store, f"{entity}_monthly_trend_audit")
+    assert sum(r["records"] for r in result["rows"]) >= 1
+    assert all(len(r["month"]) == 7 for r in result["rows"])
+    row = next(r for r in result["rows"] if r["status"] == record["status"])
+    assert row["share_bp"] > 0
+    assert row["first_created"] <= row["last_created"]
+
+
+def assert_dependents_empty(store: Store, report_names: Any) -> None:
+    for name in report_names:
+        result = report_result(store, name)
+        assert result["rows"] == [] and result["alerts"] == 0, name
+
+
+def assert_dependents_seeded(
+    store: Store, seeder: Seeder, entities: Any, report_names: Any
+) -> None:
+    for entity in entities:
+        seeder.seed(entity)
+    for name in report_names:
+        result = report_result(store, name)
+        assert result["row_count"] >= 1, name
+        assert all("records" in row for row in result["rows"]), name
+        assert sum(row["records"] for row in result["rows"]) >= 1, name
+
+
+def assert_second_edge(
+    store: Store, seeder: Seeder, name: str, entity: str, allowed: str, target: str
+) -> None:
+    record = seeder.seed(entity)
+    assert record["status"] == allowed
+    result = act(store, name, **{entity: record["code"], "reason": "dependent review done"})
+    assert result["status"] == target and result[entity] == record["code"]
+    refused(
+        f"{entity}_not_{allowed}",
+        act,
+        store,
+        name,
+        **{entity: record["code"], "reason": "dependent review done"},
+    )
+
+
+def assert_ledger_exact(store: Store, seeder: Seeder, entity: str) -> None:
+    record = seeder.seed(entity)
+    ledger = report_result(store, f"{entity}_status_ledger_audit")
+    row = next(r for r in ledger["rows"] if r["status"] == record["status"])
+    assert row["records"] >= 1 and row["codes"] == row["records"]
+    assert row["first_created"] <= row["last_created"]
+
+
+def assurance_reports(group: str) -> list[str]:
+    """Assurance report names for one group, derived not restated."""
+    from callline.reports import REPORTS
+
+    return sorted(
+        name
+        for name, spec in REPORTS.items()
+        if spec.group == group and name.endswith("_assurance")
+    )
+
+
+def assert_assurance_scenario(store: Store, seeder: Seeder, monkeypatch: Any, entity: str) -> None:
+    """Seed two records and assert every assurance shape exactly."""
+    pin_clock(monkeypatch, PINNED)
+    first = seeder.seed(entity, notes="assurance check note")
+    second = seeder.seed(entity)
+    assert first["status"] == second["status"]
+    code = report_result(store, f"{entity}_code_integrity_assurance")
+    expect_rows(
+        code,
+        "status records distinct_codes duplicate_codes first_code last_code empty_notes noted",
+        (first["status"], 2, 2, 0, first["code"], second["code"], 1, 1),
+    )
+    assert code["alerts"] == 0
+    coverage = report_result(store, f"{entity}_field_coverage_assurance")
+    assert len(coverage["rows"]) == 1
+    row = coverage["rows"][0]
+    assert row["status"] == first["status"] and row["records"] == 2
+    for field in ENTITIES[entity].fields:
+        filled = sum(1 for record in (first, second) if record[field.name] not in (None, ""))
+        assert row[f"filled_{field.name}"] == filled, field.name
+    refs = report_result(store, f"{entity}_ref_integrity_assurance")
+    assert len(refs["rows"]) == 1
+    ref_row = refs["rows"][0]
+    assert ref_row["refs_declared"] == len(ENTITIES[entity].ref_fields())
+    for field in ENTITIES[entity].ref_fields():
+        linked = sum(1 for record in (first, second) if record[field.name] is not None)
+        assert ref_row[f"linked_{field.name}"] == linked, field.name
+        assert ref_row[f"unlinked_{field.name}"] == 2 - linked, field.name
+        targets = {record[field.name] for record in (first, second) if record[field.name]}
+        assert ref_row[f"targets_{field.name}"] == len(targets), field.name
+    stamps = report_result(store, f"{entity}_timestamp_integrity_assurance", as_of="2026-01-15")
+    expect_rows(
+        stamps,
+        "status records created_after_as_of updated_before_created same_day_updates "
+        "dwell_hours_total dwell_hours_max first_created last_updated",
+        (first["status"], 2, 0, 0, 2, 0, 0, PINNED, PINNED),
+    )
+    assert stamps["alerts"] == 0
+
+
+def assert_assurance_note(store: Store, seeder: Seeder, entity: str) -> None:
+    """Attest a plain record exactly; short and repeat notes refuse."""
+    record = seeder.seed(entity)
+    refused(
+        f"{entity}_reason_short",
+        act,
+        store,
+        f"{entity}_assurance_note",
+        **{entity: record["code"], "reason": "short"},
+    )
+    result = act(
+        store, f"{entity}_assurance_note", **{entity: record["code"], "reason": "checked and sound"}
+    )
+    assert result == {entity: record["code"], "status": record["status"], "notes_chars": 17}
+    refused(
+        f"{entity}_already_noted",
+        act,
+        store,
+        f"{entity}_assurance_note",
+        **{entity: record["code"], "reason": "checked again here"},
+    )
+
+
+def control_reports(group: str) -> list[str]:
+    """Control report names for one group, derived not restated."""
+    from callline.reports import REPORTS
+
+    return sorted(
+        name for name, spec in REPORTS.items() if spec.group == group and name.endswith("_control")
+    )
+
+
+def assert_control_scenario(store: Store, seeder: Seeder, monkeypatch: Any, entity: str) -> None:
+    """Seed two records and assert every control shape's totals."""
+    pin_clock(monkeypatch, PINNED)
+    first = seeder.seed(entity, notes="control check note")
+    second = seeder.seed(entity)
+    spec = ENTITIES[entity]
+    choice = report_result(store, f"{entity}_choice_mix_control")
+    assert sum(row["records"] for row in choice["rows"]) == 2
+    if any(field.kind == "choice" for field in spec.fields):
+        assert sum(row["share_bp"] for row in choice["rows"]) >= 9990
+    numeric = report_result(store, f"{entity}_numeric_span_control")
+    assert len(numeric["rows"]) == 1 and numeric["rows"][0]["records"] == 2
+    for field in spec.fields:
+        if field.kind in ("int", "money"):
+            values = [record[field.name] or 0 for record in (first, second)]
+            row = numeric["rows"][0]
+            assert row[f"total_{field.name}"] == sum(values), field.name
+            present = [
+                record[field.name] for record in (first, second) if record[field.name] is not None
+            ]
+            assert row[f"span_{field.name}"] == (max(present) - min(present) if present else 0)
+            assert row[f"zero_{field.name}"] == sum(
+                1 for record in (first, second) if record[field.name] == 0
+            )
+            assert row[f"missing_{field.name}"] == sum(
+                1 for record in (first, second) if record[field.name] is None
+            )
+    dated = any(field.kind in ("date", "stamp") for field in spec.fields)
+    window = report_result(
+        store, f"{entity}_date_window_control", **({"as_of": "2026-01-15"} if dated else {})
+    )
+    assert sum(row["records"] for row in window["rows"]) == 2
+    labels = report_result(store, f"{entity}_label_duplicates_control")
+    assert len(labels["rows"]) == 1
+    label_row = labels["rows"][0]
+    distinct = len({r[spec.label_field] for r in (first, second) if r[spec.label_field]})
+    assert label_row["distinct_labels"] == distinct
+    labelled = sum(1 for r in (first, second) if r[spec.label_field])
+    assert label_row["duplicate_labels"] == labelled - distinct
+    mix = report_result(store, f"{entity}_ref_status_mix_control")
+    assert sum(row["records"] for row in mix["rows"]) == 2
+    dwell = report_result(store, f"{entity}_dwell_bands_control")
+    expect_rows(
+        dwell,
+        "status records same_hour within_day within_week over_week dwell_hours_max",
+        (first["status"], 2, 2, 0, 0, 0, 0),
+    )
+
+
+def assert_control_note_clear(store: Store, seeder: Seeder, entity: str) -> None:
+    """Clear a noted record exactly; blank and short reasons refuse."""
+    record = seeder.seed(entity, notes="note to clear here")
+    refused(
+        f"{entity}_reason_short",
+        act,
+        store,
+        f"{entity}_control_note_clear",
+        **{entity: record["code"], "reason": "short"},
+    )
+    result = act(
+        store,
+        f"{entity}_control_note_clear",
+        **{entity: record["code"], "reason": "clearing after review"},
+    )
+    assert result == {entity: record["code"], "status": record["status"], "cleared_chars": 18}
+    refused(
+        f"{entity}_no_note",
+        act,
+        store,
+        f"{entity}_control_note_clear",
+        **{entity: record["code"], "reason": "clearing after review"},
+    )
+
+
+def seed_literal_scenario(store: Store, seeder: Seeder, entity: str, variant: bool) -> None:
+    """Seed the exact (3 records) or variant (5 records) literal scenario."""
+    notes = (
+        ("one", "two notes", "three notes here", "", "five")
+        if variant
+        else ("alpha note", "beta", "")
+    )
+    records = [seeder.seed(entity, notes=note) for note in notes]
+    targets = list(ENTITIES[entity].transitions.get(records[0]["status"], ()))
+    if targets:
+        for record in records[3:] if variant else records[2:]:
+            move_record(store, entity, record, targets[0])
+
+
+def assert_literal_case(
+    store: Store,
+    seeder: Seeder,
+    monkeypatch: Any,
+    variant: bool,
+    entity: str,
+    name: str,
+    params: Any,
+    columns: str,
+    rows: Any,
+    alerts: int,
+) -> None:
+    """Run one literal exact/variant case against its seeded scenario."""
+    pin_clock(monkeypatch, PINNED)
+    seed_literal_scenario(store, seeder, entity, variant)
+    result = report_result(store, name, **params)
+    expect_rows(result, columns, *rows)
+    assert result["alerts"] == alerts
