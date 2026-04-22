@@ -869,17 +869,20 @@ def assert_control_note_clear(store: Store, seeder: Seeder, entity: str) -> None
     )
 
 
-def seed_literal_scenario(store: Store, seeder: Seeder, entity: str, variant: bool) -> None:
-    """Seed the exact (3 records) or variant (5 records) literal scenario."""
-    notes = (
-        ("one", "two notes", "three notes here", "", "five")
-        if variant
-        else ("alpha note", "beta", "")
-    )
-    records = [seeder.seed(entity, notes=note) for note in notes]
+LITERAL_NOTES = (
+    ("alpha note", "beta", ""),
+    ("one", "two notes", "three notes here", "", "five"),
+    ("one", "two notes", "three notes here", "", "five", "six notes", ""),
+)
+
+
+def seed_literal_scenario(store: Store, seeder: Seeder, entity: str, variant: bool | int) -> None:
+    """Seed a literal scenario: exact (3), variant (5), or variant2 (7)."""
+    level = int(variant)
+    records = [seeder.seed(entity, notes=note) for note in LITERAL_NOTES[level]]
     targets = list(ENTITIES[entity].transitions.get(records[0]["status"], ()))
     if targets:
-        for record in records[3:] if variant else records[2:]:
+        for record in records[len(records) - level - 1 :]:
             move_record(store, entity, record, targets[0])
 
 
@@ -887,7 +890,7 @@ def assert_literal_case(
     store: Store,
     seeder: Seeder,
     monkeypatch: Any,
-    variant: bool,
+    variant: bool | int,
     entity: str,
     name: str,
     params: Any,
@@ -901,3 +904,25 @@ def assert_literal_case(
     result = report_result(store, name, **params)
     expect_rows(result, columns, *rows)
     assert result["alerts"] == alerts
+
+
+def run_literal_case(
+    store: Store, seeder: Seeder, monkeypatch: Any, variant: bool | int, case: Any
+) -> None:
+    """Run a compact literal case, filling omitted params/alerts defaults.
+
+    Compact shapes: (entity, name, columns, rows) when params are empty
+    and alerts zero, (entity, name, params, columns, rows) when only
+    alerts are zero, otherwise the full six-field shape.
+    """
+    if len(case) == 4:
+        entity, name, columns, rows = case
+        params, alerts = {}, 0
+    elif len(case) == 5:
+        entity, name, params, columns, rows = case
+        alerts = 0
+    else:
+        entity, name, params, columns, rows, alerts = case
+    assert_literal_case(
+        store, seeder, monkeypatch, variant, entity, name, params, columns, rows, alerts
+    )
