@@ -165,14 +165,7 @@ def test_clients_profile2_cli_leaves(db_path, capsys):
     cli_empty_reports(db_path, capsys, profile2_cli_cases(ENTITIES))
 
 
-SCENARIO = [
-    "client",
-    "contract",
-    "rate_card",
-    "client_invoice",
-    "invoice_line",
-    "credit_note",
-]
+SCENARIO = group_entities("clients")
 
 
 @pytest.mark.parametrize("entity", SCENARIO)
