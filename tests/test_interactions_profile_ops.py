@@ -306,14 +306,7 @@ def test_interactions_profile_cli_leaves(db_path, capsys):
     cli_empty_reports(db_path, capsys, profile_cli_cases(ENTITIES))
 
 
-SCENARIO = [
-    "call",
-    "interaction",
-    "callback",
-    "ticket",
-    "escalation",
-    "survey_response",
-]
+SCENARIO = group_entities("interactions")
 
 
 @pytest.mark.parametrize("entity", SCENARIO)
