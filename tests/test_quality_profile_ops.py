@@ -283,14 +283,7 @@ def test_quality_profile_cli_leaves(db_path, capsys):
     cli_empty_reports(db_path, capsys, profile_cli_cases(ENTITIES))
 
 
-SCENARIO = [
-    "qa_criterion",
-    "qa_evaluation",
-    "coaching_session",
-    "training_course",
-    "training_enrollment",
-    "performance_review",
-]
+SCENARIO = group_entities("quality")
 
 
 @pytest.mark.parametrize("entity", SCENARIO)
