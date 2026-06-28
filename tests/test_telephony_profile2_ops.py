@@ -165,14 +165,7 @@ def test_telephony_profile2_cli_leaves(db_path, capsys):
     cli_empty_reports(db_path, capsys, profile2_cli_cases(ENTITIES))
 
 
-SCENARIO = [
-    "trunk",
-    "extension",
-    "ivr_flow",
-    "ivr_node",
-    "recording",
-    "retention_policy",
-]
+SCENARIO = group_entities("telephony")
 
 
 @pytest.mark.parametrize("entity", SCENARIO)
