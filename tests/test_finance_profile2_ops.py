@@ -165,14 +165,7 @@ def test_finance_profile2_cli_leaves(db_path, capsys):
     cli_empty_reports(db_path, capsys, profile2_cli_cases(ENTITIES))
 
 
-SCENARIO = [
-    "budget",
-    "expense_claim",
-    "payroll_run",
-    "timesheet",
-    "bonus_award",
-    "referral",
-]
+SCENARIO = group_entities("finance")
 
 
 @pytest.mark.parametrize("entity", SCENARIO)
