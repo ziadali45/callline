@@ -56,11 +56,19 @@ def log_error(code: str, message: str) -> None:
         sentry_sdk.capture_message(f"{code}: {message}", level="warning")
 
 
-def health(store: Store) -> dict[str, Any]:
-    counts = {}
+def _entity_counts(store: Store) -> dict[str, int]:
+    """Record counts for every entity in one UNION ALL query."""
+    parts = []
+    names: list[str] = []
     for name, spec in ENTITIES.items():
-        row = store.conn.execute(f"SELECT COUNT(*) AS n FROM {spec.table}").fetchone()
-        counts[name] = int(row["n"])
+        parts.append(f"SELECT ? AS entity, COUNT(*) AS n FROM {spec.table}")
+        names.append(name)
+    rows = store.conn.execute(" UNION ALL ".join(parts), names).fetchall()
+    return {str(row["entity"]): int(row["n"]) for row in rows}
+
+
+def health(store: Store) -> dict[str, Any]:
+    counts = _entity_counts(store)
     return {
         "status": "ok" if store.integrity_ok() else "degraded",
         "schema_version": store.schema_version(),
@@ -73,9 +81,8 @@ def health(store: Store) -> dict[str, Any]:
 def metrics_text(store: Store) -> str:
     registry = CollectorRegistry()
     records = Gauge("callline_records", "Records per entity", ["entity"], registry=registry)
-    for name, spec in ENTITIES.items():
-        row = store.conn.execute(f"SELECT COUNT(*) AS n FROM {spec.table}").fetchone()
-        records.labels(entity=name).set(int(row["n"]))
+    for name, count in _entity_counts(store).items():
+        records.labels(entity=name).set(count)
     audit = Gauge("callline_audit_events", "Audit log events", registry=registry)
     row = store.conn.execute("SELECT COUNT(*) AS n FROM audit_log").fetchone()
     audit.set(int(row["n"]))

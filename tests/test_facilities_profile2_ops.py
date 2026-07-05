@@ -165,14 +165,7 @@ def test_facilities_profile2_cli_leaves(db_path, capsys):
     cli_empty_reports(db_path, capsys, profile2_cli_cases(ENTITIES))
 
 
-SCENARIO = [
-    "site",
-    "workstation",
-    "headset_asset",
-    "software_license",
-    "vendor",
-    "purchase_order",
-]
+SCENARIO = group_entities("facilities")
 
 
 @pytest.mark.parametrize("entity", SCENARIO)

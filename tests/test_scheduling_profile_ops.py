@@ -246,14 +246,7 @@ def test_scheduling_profile_cli_leaves(db_path, capsys):
     cli_empty_reports(db_path, capsys, profile_cli_cases(ENTITIES))
 
 
-SCENARIO = [
-    "shift",
-    "shift_swap",
-    "absence",
-    "leave_request",
-    "overtime_request",
-    "holiday",
-]
+SCENARIO = group_entities("scheduling")
 
 
 @pytest.mark.parametrize("entity", SCENARIO)

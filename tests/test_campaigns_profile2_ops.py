@@ -165,14 +165,7 @@ def test_campaigns_profile2_cli_leaves(db_path, capsys):
     cli_empty_reports(db_path, capsys, profile2_cli_cases(ENTITIES))
 
 
-SCENARIO = [
-    "campaign",
-    "campaign_list",
-    "lead",
-    "lead_attempt",
-    "script",
-    "knowledge_article",
-]
+SCENARIO = group_entities("campaigns")
 
 
 @pytest.mark.parametrize("entity", SCENARIO)

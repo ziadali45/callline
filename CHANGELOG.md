@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0
+
+- Literal scenario tables use a compact case shape with omitted
+  defaults, and a third seeded scenario level covers assurance and
+  control reports on larger datasets across the groups.
+- Assurance variant tables now cover all twelve groups, control
+  variant tables cover all twelve groups, and variant2 tables cover
+  assurance for all groups and control for six groups.
+- Profile scenario entity lists derive from the registry instead of
+  restating group membership in every test module.
+- Catalogue still declares 2689 reports and 496 actions (3627 leaves).
+
 ## 0.8.0
 
 - Assurance reports across all twelve groups: code integrity, field

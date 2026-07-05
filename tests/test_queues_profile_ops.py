@@ -242,14 +242,7 @@ def test_queues_profile_cli_leaves(db_path, capsys):
     cli_empty_reports(db_path, capsys, profile_cli_cases(ENTITIES))
 
 
-SCENARIO = [
-    "queue",
-    "skill",
-    "queue_skill",
-    "sla_policy",
-    "disposition",
-    "wrapup_code",
-]
+SCENARIO = group_entities("queues")
 
 
 @pytest.mark.parametrize("entity", SCENARIO)

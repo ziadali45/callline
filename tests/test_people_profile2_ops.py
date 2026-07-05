@@ -165,14 +165,7 @@ def test_people_profile2_cli_leaves(db_path, capsys):
     cli_empty_reports(db_path, capsys, profile2_cli_cases(ENTITIES))
 
 
-SCENARIO = [
-    "agent",
-    "team",
-    "team_member",
-    "agent_skill",
-    "shift_pattern",
-    "roster_entry",
-]
+SCENARIO = group_entities("people")
 
 
 @pytest.mark.parametrize("entity", SCENARIO)

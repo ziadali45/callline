@@ -165,14 +165,7 @@ def test_workforce_profile2_cli_leaves(db_path, capsys):
     cli_empty_reports(db_path, capsys, profile2_cli_cases(ENTITIES))
 
 
-SCENARIO = [
-    "forecast",
-    "staffing_plan",
-    "adherence_event",
-    "aux_code",
-    "break_entry",
-    "service_snapshot",
-]
+SCENARIO = group_entities("workforce")
 
 
 @pytest.mark.parametrize("entity", SCENARIO)

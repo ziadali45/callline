@@ -230,14 +230,7 @@ def test_compliance_profile_cli_leaves(db_path, capsys):
     cli_empty_reports(db_path, capsys, profile_cli_cases(ENTITIES))
 
 
-SCENARIO = [
-    "compliance_check",
-    "audit_finding",
-    "data_request",
-    "breach_incident",
-    "consent_record",
-    "complaint",
-]
+SCENARIO = group_entities("compliance")
 
 
 @pytest.mark.parametrize("entity", SCENARIO)
