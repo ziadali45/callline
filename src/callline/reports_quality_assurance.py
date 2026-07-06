@@ -1,12 +1,5 @@
 """quality assurance reports, declared from entity specs."""
 
-from callline.reports_assurance import declare_assurance_reports
+from callline.reports_assurance import declare_group_assurance
 
-declare_assurance_reports(
-    "qa_criterion",
-    "qa_evaluation",
-    "coaching_session",
-    "training_course",
-    "training_enrollment",
-    "performance_review",
-)
+declare_group_assurance("quality")

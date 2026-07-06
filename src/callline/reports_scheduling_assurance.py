@@ -1,12 +1,5 @@
 """scheduling assurance reports, declared from entity specs."""
 
-from callline.reports_assurance import declare_assurance_reports
+from callline.reports_assurance import declare_group_assurance
 
-declare_assurance_reports(
-    "shift",
-    "shift_swap",
-    "absence",
-    "leave_request",
-    "overtime_request",
-    "holiday",
-)
+declare_group_assurance("scheduling")

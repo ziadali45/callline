@@ -1,12 +1,5 @@
 """queues assurance reports, declared from entity specs."""
 
-from callline.reports_assurance import declare_assurance_reports
+from callline.reports_assurance import declare_group_assurance
 
-declare_assurance_reports(
-    "queue",
-    "skill",
-    "queue_skill",
-    "sla_policy",
-    "disposition",
-    "wrapup_code",
-)
+declare_group_assurance("queues")
