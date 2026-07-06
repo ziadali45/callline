@@ -1,12 +1,5 @@
 """facilities assurance reports, declared from entity specs."""
 
-from callline.reports_assurance import declare_assurance_reports
+from callline.reports_assurance import declare_group_assurance
 
-declare_assurance_reports(
-    "site",
-    "workstation",
-    "headset_asset",
-    "software_license",
-    "vendor",
-    "purchase_order",
-)
+declare_group_assurance("facilities")
