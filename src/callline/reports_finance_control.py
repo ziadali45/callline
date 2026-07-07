@@ -1,12 +1,5 @@
 """finance control reports, declared from entity specs."""
 
-from callline.reports_control import declare_control_reports
+from callline.reports_control import declare_group_control
 
-declare_control_reports(
-    "budget",
-    "expense_claim",
-    "payroll_run",
-    "timesheet",
-    "bonus_award",
-    "referral",
-)
+declare_group_control("finance")

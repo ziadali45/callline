@@ -9,7 +9,7 @@ it in its group module instead of copying SQL.
 
 from __future__ import annotations
 
-from callline.registry import ENTITIES
+from callline.registry import ENTITIES, group_entities
 from callline.reports_engine import report
 from callline.specs import EntitySpec
 
@@ -168,3 +168,8 @@ def declare_control_reports(*entities: str) -> None:
         _label_duplicates(spec)
         _ref_status_mix(spec)
         _dwell_bands(spec)
+
+
+def declare_group_control(group: str) -> None:
+    """Declare the six control shapes for every entity in one group."""
+    declare_control_reports(*group_entities(group))
