@@ -1,12 +1,5 @@
 """queues control reports, declared from entity specs."""
 
-from callline.reports_control import declare_control_reports
+from callline.reports_control import declare_group_control
 
-declare_control_reports(
-    "queue",
-    "skill",
-    "queue_skill",
-    "sla_policy",
-    "disposition",
-    "wrapup_code",
-)
+declare_group_control("queues")
