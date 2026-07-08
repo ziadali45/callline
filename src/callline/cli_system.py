@@ -53,6 +53,8 @@ def system_command(store: Store, args: argparse.Namespace, emit: Emit) -> int:
         text = f"{len(ENTITIES)} entities, {len(REPORTS)} reports, {len(ACTIONS)} actions"
         return emit(args, payload, text)
     if command == "audit":
+        if not 1 <= args.limit <= 1000:
+            raise validation("bad_limit", "audit --limit must be between 1 and 1000")
         rows = store.conn.execute(
             "SELECT id, actor, action, entity, record_id, detail, at "
             "FROM audit_log ORDER BY id DESC LIMIT ?",
