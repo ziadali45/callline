@@ -8,7 +8,7 @@ their first reference target. Open means not in a terminal status.
 
 from __future__ import annotations
 
-from callline.registry import ENTITIES
+from callline.registry import ENTITIES, group_entities
 from callline.reports_audit import _numeric_totals
 from callline.reports_engine import report
 from callline.specs import EntitySpec
@@ -82,3 +82,18 @@ def declare_parent_context(*entities: str) -> None:
     """Declare parent-context ledgers for each named entity."""
     for name in entities:
         _parent_context(ENTITIES[name])
+
+
+def declare_group_dependents(group: str) -> None:
+    """Declare dependents and parent-context ledgers for one group.
+
+    Dependents ledgers cover entities other records point at;
+    parent-context ledgers cover entities with reference fields.
+    Both sets derive from the declared reference graph.
+    """
+    targets = {f.ref for spec in ENTITIES.values() for f in spec.ref_fields()}
+    entities = group_entities(group)
+    declare_dependents(*(name for name in entities if name in targets))
+    declare_parent_context(
+        *(name for name in entities if ENTITIES[name].ref_fields())
+    )
