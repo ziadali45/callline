@@ -873,11 +873,12 @@ LITERAL_NOTES = (
     ("alpha note", "beta", ""),
     ("one", "two notes", "three notes here", "", "five"),
     ("one", "two notes", "three notes here", "", "five", "six notes", ""),
+    ("one", "two notes", "three notes here", "", "five", "six notes", "", "eight", ""),
 )
 
 
 def seed_literal_scenario(store: Store, seeder: Seeder, entity: str, variant: bool | int) -> None:
-    """Seed a literal scenario: exact (3), variant (5), or variant2 (7)."""
+    """Seed a literal scenario: exact (3), variant (5), variant2 (7), variant3 (9)."""
     level = int(variant)
     records = [seeder.seed(entity, notes=note) for note in LITERAL_NOTES[level]]
     targets = list(ENTITIES[entity].transitions.get(records[0]["status"], ()))
