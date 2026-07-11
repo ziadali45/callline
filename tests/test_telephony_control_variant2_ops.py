@@ -131,6 +131,130 @@ CASES = [
         ("status records same_hour within_day within_week over_week dwell_hours_max"),
         (("draft", 4, 4, 0, 0, 0, 0), ("testing", 3, 3, 0, 0, 0, 0)),
     ),
+    (
+        "ivr_node",
+        "ivr_node_choice_mix_control",
+        "kind status records share_bp",
+        (("menu", "active", 4, 5714), ("menu", "retired", 3, 4285)),
+    ),
+    (
+        "ivr_node",
+        "ivr_node_numeric_span_control",
+        "status records",
+        (("active", 4), ("retired", 3)),
+    ),
+    (
+        "ivr_node",
+        "ivr_node_date_window_control",
+        "status records dated_fields",
+        (("active", 4, 0), ("retired", 3, 0)),
+    ),
+    (
+        "ivr_node",
+        "ivr_node_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("active", 4, 4, 0, 6, 7, 0), ("retired", 3, 3, 0, 7, 7, 0)),
+    ),
+    (
+        "ivr_node",
+        "ivr_node_ref_status_mix_control",
+        "status flow_status records targets",
+        (("active", "draft", 4, 4), ("retired", "draft", 3, 3)),
+    ),
+    (
+        "ivr_node",
+        "ivr_node_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("active", 4, 4, 0, 0, 0, 0), ("retired", 3, 3, 0, 0, 0, 0)),
+    ),
+    (
+        "recording",
+        "recording_choice_mix_control",
+        "status records choices_declared",
+        (("reviewed", 3, 0), ("stored", 4, 0)),
+    ),
+    (
+        "recording",
+        "recording_numeric_span_control",
+        (
+            "status records total_duration_seconds span_duration_seconds "
+            "zero_duration_seconds missing_duration_seconds"
+        ),
+        (("reviewed", 3, 3, 0, 0, 0), ("stored", 4, 4, 0, 0, 0)),
+    ),
+    (
+        "recording",
+        "recording_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("reviewed", 3, 0, 3, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("stored", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "recording",
+        "recording_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("reviewed", 3, 3, 0, 1, 1, 0), ("stored", 4, 4, 0, 1, 1, 0)),
+    ),
+    (
+        "recording",
+        "recording_ref_status_mix_control",
+        "status call_status records targets",
+        (("reviewed", "queued", 3, 3), ("stored", "queued", 4, 4)),
+    ),
+    (
+        "recording",
+        "recording_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("reviewed", 3, 3, 0, 0, 0, 0), ("stored", 4, 4, 0, 0, 0, 0)),
+    ),
+    (
+        "retention_policy",
+        "retention_policy_choice_mix_control",
+        "status records choices_declared",
+        (("active", 3, 0), ("draft", 4, 0)),
+    ),
+    (
+        "retention_policy",
+        "retention_policy_numeric_span_control",
+        ("status records total_retain_days span_retain_days zero_retain_days missing_retain_days"),
+        (("active", 3, 3, 0, 0, 0), ("draft", 4, 4, 0, 0, 0)),
+    ),
+    (
+        "retention_policy",
+        "retention_policy_date_window_control",
+        "status records dated_fields",
+        (("active", 3, 0), ("draft", 4, 0)),
+    ),
+    (
+        "retention_policy",
+        "retention_policy_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("active", 3, 3, 0, 6, 6, 0), ("draft", 4, 4, 0, 6, 6, 0)),
+    ),
+    (
+        "retention_policy",
+        "retention_policy_ref_status_mix_control",
+        "status records refs_declared",
+        (("active", 3, 0), ("draft", 4, 0)),
+    ),
+    (
+        "retention_policy",
+        "retention_policy_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("active", 3, 3, 0, 0, 0, 0), ("draft", 4, 4, 0, 0, 0, 0)),
+    ),
 ]
 
 
