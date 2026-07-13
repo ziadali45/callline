@@ -150,6 +150,140 @@ CASES = [
         ("status records same_hour within_day within_week over_week dwell_hours_max"),
         (("excused", 3, 3, 0, 0, 0, 0), ("recorded", 4, 4, 0, 0, 0, 0)),
     ),
+    (
+        "aux_code",
+        "aux_code_choice_mix_control",
+        "status records choices_declared",
+        (("active", 4, 0), ("retired", 3, 0)),
+    ),
+    (
+        "aux_code",
+        "aux_code_numeric_span_control",
+        ("status records total_max_minutes span_max_minutes zero_max_minutes missing_max_minutes"),
+        (("active", 4, 4, 0, 0, 0), ("retired", 3, 3, 0, 0, 0)),
+    ),
+    (
+        "aux_code",
+        "aux_code_date_window_control",
+        "status records dated_fields",
+        (("active", 4, 0), ("retired", 3, 0)),
+    ),
+    (
+        "aux_code",
+        "aux_code_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("active", 4, 4, 0, 6, 6, 0), ("retired", 3, 3, 0, 6, 6, 0)),
+    ),
+    (
+        "aux_code",
+        "aux_code_ref_status_mix_control",
+        "status records refs_declared",
+        (("active", 4, 0), ("retired", 3, 0)),
+    ),
+    (
+        "aux_code",
+        "aux_code_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("active", 4, 4, 0, 0, 0, 0), ("retired", 3, 3, 0, 0, 0, 0)),
+    ),
+    (
+        "break_entry",
+        "break_entry_choice_mix_control",
+        "status records choices_declared",
+        (("closed", 3, 0), ("open", 4, 0)),
+    ),
+    (
+        "break_entry",
+        "break_entry_numeric_span_control",
+        "status records total_minutes span_minutes zero_minutes missing_minutes",
+        (("closed", 3, 3, 0, 0, 0), ("open", 4, 4, 0, 0, 0)),
+    ),
+    (
+        "break_entry",
+        "break_entry_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("closed", 3, 0, 3, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("open", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "break_entry",
+        "break_entry_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("closed", 3, 3, 0, 1, 1, 0), ("open", 4, 4, 0, 1, 1, 0)),
+    ),
+    (
+        "break_entry",
+        "break_entry_ref_status_mix_control",
+        "status agent_status records targets",
+        (("closed", "applicant", 3, 3), ("open", "applicant", 4, 4)),
+    ),
+    (
+        "break_entry",
+        "break_entry_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("closed", 3, 3, 0, 0, 0, 0), ("open", 4, 4, 0, 0, 0, 0)),
+    ),
+    (
+        "service_snapshot",
+        "service_snapshot_choice_mix_control",
+        "status records choices_declared",
+        (("captured", 4, 0), ("reviewed", 3, 0)),
+    ),
+    (
+        "service_snapshot",
+        "service_snapshot_numeric_span_control",
+        (
+            "status records total_offered span_offered zero_offered "
+            "missing_offered total_answered span_answered zero_answered "
+            "missing_answered total_abandoned span_abandoned zero_abandoned "
+            "missing_abandoned total_avg_wait_seconds span_avg_wait_seconds "
+            "zero_avg_wait_seconds missing_avg_wait_seconds"
+        ),
+        (
+            ("captured", 4, 400, 0, 0, 0, 360, 0, 0, 0, 40, 0, 0, 0, 4, 0, 0, 0),
+            ("reviewed", 3, 300, 0, 0, 0, 270, 0, 0, 0, 30, 0, 0, 0, 3, 0, 0, 0),
+        ),
+    ),
+    (
+        "service_snapshot",
+        "service_snapshot_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("captured", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("reviewed", 3, 0, 3, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "service_snapshot",
+        "service_snapshot_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("captured", 4, 4, 0, 1, 1, 0), ("reviewed", 3, 3, 0, 1, 1, 0)),
+    ),
+    (
+        "service_snapshot",
+        "service_snapshot_ref_status_mix_control",
+        "status queue_status records targets",
+        (("captured", "planned", 4, 4), ("reviewed", "planned", 3, 3)),
+    ),
+    (
+        "service_snapshot",
+        "service_snapshot_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("captured", 4, 4, 0, 0, 0, 0), ("reviewed", 3, 3, 0, 0, 0, 0)),
+    ),
 ]
 
 
