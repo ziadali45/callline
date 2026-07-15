@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.0.1] - 2024-06-19
+## [1.0.1] - 2026-04-11
 
 - Runbook examples execute in the docs test suite, including the
   initialisation step the import example needs.
@@ -8,7 +8,7 @@
   bottom-of-file re-exports in the action engine are gone.
 - The CLI entity sweep asserts exact code, initial status, and label.
 
-## [1.0.0] - 2024-06-07
+## [1.0.0] - 2026-03-14
 
 - Group audit, assurance, control, and dependent declarations derive
   from the registry and the declared reference graph instead of
@@ -21,7 +21,7 @@
 - Export/import profile scenario tables cover all twelve groups.
 - Catalogue declares 2689 reports and 496 actions (3627 leaves).
 
-## [0.9.0] - 2024-03-31
+## [0.9.0] - 2025-12-27
 
 - Literal scenario tables use a compact case shape with omitted
   defaults, and a third seeded scenario level covers assurance and
@@ -33,7 +33,7 @@
   restating group membership in every test module.
 - Catalogue still declares 2689 reports and 496 actions (3627 leaves).
 
-## [0.8.0] - 2024-02-08
+## [0.8.0] - 2025-10-29
 
 - Assurance reports across all twelve groups: code integrity, field
   coverage, reference integrity, and timestamp integrity declared from
@@ -46,7 +46,7 @@
   harness helpers instead of per-group copies.
 - Catalogue now declares 2689 reports and 496 actions (3627 leaves).
 
-## [0.7.0] - 2024-11-25
+## [0.7.0] - 2025-09-06
 
 - Cross-entity review reports across all twelve groups: exposure,
   reconciliation, coverage, backlog, funnel, retention, and earnings
@@ -61,7 +61,7 @@
   derive from shared harness helpers instead of per-group copies.
 - Catalogue now declares 1969 reports and 352 actions (2763 leaves).
 
-## [0.6.0] - 2024-07-30
+## [0.6.0] - 2025-06-14
 
 - Derived profile reports across all twelve groups: completeness,
   freshness, weekday, code-span, notes, and reference coverage, plus
@@ -74,12 +74,12 @@
   imports instead of restated per-group lists.
 - Catalogue now declares 1801 reports and 328 actions (2571 leaves).
 
-## [0.5.1] - 2024-05-01
+## [0.5.1] - 2025-04-19
 
 - Dependent rollups use correlated subqueries per child instead of
   multi-child joins, so totals cannot fan out.
 
-## [0.5.0] - 2024-04-19
+## [0.5.0] - 2025-04-05
 
 - Audit depth across all twelve groups: status ledgers, dimension
   breakdowns, numeric profiles, date horizons, reference targets,
@@ -90,7 +90,7 @@
   table rather than inferred from parameter names.
 - Catalogue now declares 997 reports and 328 actions (1767 leaves).
 
-## [0.4.0] - 2024-12-31
+## [0.4.0] - 2025-01-14
 
 - Insight and depth reports and guarded actions across all twelve
   groups; duplicate thin reports and unguarded duplicate actions

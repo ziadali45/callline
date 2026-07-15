@@ -13,19 +13,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: pip install mypy pytest ruff
-      - run: pip install ruff pytest mypy coverage pip-audit pytest-cov black isort bandit
-      - run: pip install -e ".[dev]"
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Install locked dependencies
+        run: uv sync --locked --group dev
       - name: Tag matches package version
         run: |
-          version=$(python -c "import callline; print(callline.__version__)")
+          version=$(uv run python -c "import callline; print(callline.__version__)")
           test "v$version" = "$GITHUB_REF_NAME"
-      - run: ruff check src tests tools
-      - run: mypy
-      - run: pytest
+      - name: Lint
+        run: uv run ruff check src tests tools
+      - name: Type check
+        run: uv run mypy
+      - name: Test
+        run: uv run pytest
+      - name: Build image
+        run: docker build -t callline:ci .
+      - name: Smoke test
+        run: |
+          mkdir -p data && chmod 777 data
+          docker run --rm -v "$PWD/data:/data" callline:ci --db /data/callline.db init
 
-      - run: docker build -t callline .
-      - run: docker run --rm callline --db /data/callline.db init
   publish:
     needs: verify
     runs-on: ubuntu-latest

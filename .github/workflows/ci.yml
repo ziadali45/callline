@@ -4,61 +4,60 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
 
 jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
         with:
-          enable-cache: true
-      - run: pip install mypy pytest ruff
-      - run: pip install ruff pytest mypy coverage pip-audit pytest-cov black isort bandit
-      - run: pip install -e ".[dev]"
-      - run: ruff check src tests tools
-      - run: ruff format --check src tests tools
-      - run: mypy
-      - run: python tools/duplication.py . --check
+          python-version: "3.12"
+      - name: Install locked dependencies
+        run: uv sync --locked --group dev
+      - name: Lint
+        run: uv run ruff check src tests tools
+      - name: Format check
+        run: uv run ruff format --check src tests tools
+      - name: Type check
+        run: uv run mypy
+      - name: Duplication gate
+        run: uv run python tools/duplication.py . --check
       - name: Dependency audit
         run: |
-          python -m venv /tmp/audit-venv
-          /tmp/audit-venv/bin/pip install --upgrade pip setuptools
-          /tmp/audit-venv/bin/pip install pip-audit
-          /tmp/audit-venv/bin/pip install prometheus-client sentry-sdk structlog
-          /tmp/audit-venv/bin/pip-audit
+          uv export --locked --no-dev --no-emit-project --format requirements-txt > /tmp/requirements.txt
+          uvx pip-audit --requirement /tmp/requirements.txt
 
   test:
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest]
+        os: [ubuntu-latest, windows-latest]
         python: ["3.10", "3.11", "3.12"]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
         with:
           python-version: ${{ matrix.python }}
-          enable-cache: true
-      - run: pip install ruff pytest mypy coverage pip-audit pytest-cov black isort bandit
-      - run: pip install -e ".[dev]"
-      - run: pytest --cov --cov-report=term-missing --cov-report=xml --cov-fail-under=92
-      - uses: actions/upload-artifact@v4
-        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
-        with:
-          name: coverage-xml
-          path: coverage.xml
+      - name: Install locked dependencies
+        run: uv sync --locked --group dev
+      - name: Test with coverage floor
+        run: uv run pytest --cov=callline --cov-report=term-missing --cov-fail-under=92
 
   container:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t callline .
-      - run: |
-          docker volume create callline-data
-          docker run --rm -v callline-data:/data callline --db /data/callline.db init
-          docker run --rm -v callline-data:/data callline --db /data/callline.db health
+      - name: Build image
+        run: docker build -t callline:ci .
+      - name: Smoke test
+        run: |
+          docker run --rm callline:ci --version
+          mkdir -p data && chmod 777 data
+          docker run --rm -v "$PWD/data:/data" callline:ci --db /data/callline.db init
+          docker run --rm -v "$PWD/data:/data" callline:ci --db /data/callline.db health
