@@ -27,7 +27,8 @@ def test_open_creates_all_tables(store):
 def test_database_file_is_0600(tmp_path):
     path = tmp_path / "centre.db"
     Store.open(path).close()
-    assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+    if os.name == "posix":
+        assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
 
 
 def test_missing_database_refused_without_create(tmp_path):

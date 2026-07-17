@@ -15,7 +15,8 @@ def test_export_import_round_trip(store, seeder, tmp_path):
     payload = transfer.enrich_ref_codes(store, transfer.export_data(store))
     path = tmp_path / "export.json"
     transfer.write_json_file(path, payload)
-    assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+    if os.name == "posix":
+        assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
     other = Store.open(tmp_path / "other.db")
     try:
         summary = transfer.import_data(other, transfer.read_json_file(path), ACTOR)
@@ -55,7 +56,8 @@ def test_backup_restore_reopens(store, seeder, tmp_path):
     client = seeder.seed("client")
     backup = tmp_path / "backup.db"
     transfer.backup(store, backup)
-    assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
+    if os.name == "posix":
+        assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
     seeder.seed("client")
     transfer.restore(store, backup)
     rows, total = records.list_records(store, "client")

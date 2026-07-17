@@ -1,5 +1,6 @@
 import pathlib
 import re
+import shutil
 import subprocess
 
 import callline.actions
@@ -22,8 +23,13 @@ FORBIDDEN_TRACKED = (
 
 
 def tracked_files():
+    git = shutil.which("git") or "git"
     out = subprocess.run(
-        ["/usr/bin/git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
+        [git, "ls-files"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
     )
     return out.stdout.splitlines()
 
