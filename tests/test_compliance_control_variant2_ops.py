@@ -136,6 +136,138 @@ CASES = [
         ("status records same_hour within_day within_week over_week dwell_hours_max"),
         (("in_progress", 3, 3, 0, 0, 0, 0), ("received", 4, 4, 0, 0, 0, 0)),
     ),
+    (
+        "breach_incident",
+        "breach_incident_choice_mix_control",
+        "severity status records share_bp",
+        (("low", "contained", 3, 4285), ("low", "reported", 4, 5714)),
+    ),
+    (
+        "breach_incident",
+        "breach_incident_numeric_span_control",
+        (
+            "status records total_records_affected span_records_affected "
+            "zero_records_affected missing_records_affected"
+        ),
+        (("contained", 3, 3, 0, 0, 0), ("reported", 4, 4, 0, 0, 0)),
+    ),
+    (
+        "breach_incident",
+        "breach_incident_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("contained", 3, 0, 3, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("reported", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "breach_incident",
+        "breach_incident_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("contained", 3, 3, 0, 7, 7, 0), ("reported", 4, 4, 0, 7, 7, 0)),
+    ),
+    (
+        "breach_incident",
+        "breach_incident_ref_status_mix_control",
+        "status records refs_declared",
+        (("contained", 3, 0), ("reported", 4, 0)),
+    ),
+    (
+        "breach_incident",
+        "breach_incident_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("contained", 3, 3, 0, 0, 0, 0), ("reported", 4, 4, 0, 0, 0, 0)),
+    ),
+    (
+        "consent_record",
+        "consent_record_choice_mix_control",
+        "status records choices_declared",
+        (("active", 4, 0), ("withdrawn", 3, 0)),
+    ),
+    (
+        "consent_record",
+        "consent_record_numeric_span_control",
+        "status records",
+        (("active", 4), ("withdrawn", 3)),
+    ),
+    (
+        "consent_record",
+        "consent_record_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("active", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("withdrawn", 3, 0, 3, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "consent_record",
+        "consent_record_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("active", 4, 4, 0, 14, 14, 0), ("withdrawn", 3, 3, 0, 14, 14, 0)),
+    ),
+    (
+        "consent_record",
+        "consent_record_ref_status_mix_control",
+        "status records refs_declared",
+        (("active", 4, 0), ("withdrawn", 3, 0)),
+    ),
+    (
+        "consent_record",
+        "consent_record_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("active", 4, 4, 0, 0, 0, 0), ("withdrawn", 3, 3, 0, 0, 0, 0)),
+    ),
+    (
+        "complaint",
+        "complaint_choice_mix_control",
+        "severity status records share_bp",
+        (("low", "investigating", 3, 4285), ("low", "received", 4, 5714)),
+    ),
+    (
+        "complaint",
+        "complaint_numeric_span_control",
+        "status records",
+        (("investigating", 3), ("received", 4)),
+    ),
+    (
+        "complaint",
+        "complaint_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("investigating", 3, 0, 3, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("received", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "complaint",
+        "complaint_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("investigating", 3, 0, 0, 0, 0, 3), ("received", 4, 0, 0, 0, 0, 4)),
+    ),
+    (
+        "complaint",
+        "complaint_ref_status_mix_control",
+        "status client_status records targets",
+        (("investigating", None, 3, 0), ("received", None, 4, 0)),
+    ),
+    (
+        "complaint",
+        "complaint_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("investigating", 3, 3, 0, 0, 0, 0), ("received", 4, 4, 0, 0, 0, 0)),
+    ),
 ]
 
 
