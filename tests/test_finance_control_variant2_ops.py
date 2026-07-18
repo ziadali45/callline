@@ -1,0 +1,150 @@
+"""Control variant2 literal scenario tables for the finance group."""
+
+from __future__ import annotations
+
+import pytest
+
+from harness import run_literal_case
+
+CASES = [
+    (
+        "budget",
+        "budget_choice_mix_control",
+        "status records choices_declared",
+        (("approved", 3, 0), ("draft", 4, 0)),
+    ),
+    (
+        "budget",
+        "budget_numeric_span_control",
+        "status records total_amount span_amount zero_amount missing_amount",
+        (("approved", 3, 30000, 0, 0, 0), ("draft", 4, 40000, 0, 0, 0)),
+    ),
+    (
+        "budget",
+        "budget_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("approved", 3, 0, 3, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("draft", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "budget",
+        "budget_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("approved", 3, 3, 0, 6, 6, 0), ("draft", 4, 4, 0, 6, 6, 0)),
+    ),
+    (
+        "budget",
+        "budget_ref_status_mix_control",
+        "status records refs_declared",
+        (("approved", 3, 0), ("draft", 4, 0)),
+    ),
+    (
+        "budget",
+        "budget_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("approved", 3, 3, 0, 0, 0, 0), ("draft", 4, 4, 0, 0, 0, 0)),
+    ),
+    (
+        "expense_claim",
+        "expense_claim_choice_mix_control",
+        "status records choices_declared",
+        (("approved", 3, 0), ("submitted", 4, 0)),
+    ),
+    (
+        "expense_claim",
+        "expense_claim_numeric_span_control",
+        "status records total_amount span_amount zero_amount missing_amount",
+        (("approved", 3, 30000, 0, 0, 0), ("submitted", 4, 40000, 0, 0, 0)),
+    ),
+    (
+        "expense_claim",
+        "expense_claim_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("approved", 3, 0, 3, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("submitted", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "expense_claim",
+        "expense_claim_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("approved", 3, 3, 0, 1, 1, 0), ("submitted", 4, 4, 0, 1, 1, 0)),
+    ),
+    (
+        "expense_claim",
+        "expense_claim_ref_status_mix_control",
+        "status agent_status records targets",
+        (("approved", "applicant", 3, 3), ("submitted", "applicant", 4, 4)),
+    ),
+    (
+        "expense_claim",
+        "expense_claim_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("approved", 3, 3, 0, 0, 0, 0), ("submitted", 4, 4, 0, 0, 0, 0)),
+    ),
+    (
+        "payroll_run",
+        "payroll_run_choice_mix_control",
+        "status records choices_declared",
+        (("calculated", 3, 0), ("draft", 4, 0)),
+    ),
+    (
+        "payroll_run",
+        "payroll_run_numeric_span_control",
+        (
+            "status records total_gross_total span_gross_total "
+            "zero_gross_total missing_gross_total total_headcount "
+            "span_headcount zero_headcount missing_headcount"
+        ),
+        (("calculated", 3, 30000, 0, 0, 0, 3, 0, 0, 0), ("draft", 4, 40000, 0, 0, 0, 4, 0, 0, 0)),
+    ),
+    (
+        "payroll_run",
+        "payroll_run_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("calculated", 3, 0, 3, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("draft", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "payroll_run",
+        "payroll_run_label_duplicates_control",
+        {},
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("calculated", 3, 1, 2, 10, 10, 0), ("draft", 4, 1, 3, 10, 10, 0)),
+        2,
+    ),
+    (
+        "payroll_run",
+        "payroll_run_ref_status_mix_control",
+        "status records refs_declared",
+        (("calculated", 3, 0), ("draft", 4, 0)),
+    ),
+    (
+        "payroll_run",
+        "payroll_run_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("calculated", 3, 3, 0, 0, 0, 0), ("draft", 4, 4, 0, 0, 0, 0)),
+    ),
+]
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_control_variant2_literal(store, seeder, monkeypatch, case):
+    run_literal_case(store, seeder, monkeypatch, 2, case)
