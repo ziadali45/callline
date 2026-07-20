@@ -126,6 +126,118 @@ CASES = [
             ("retired", 4, 0, 0, 4, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
         ),
     ),
+    (
+        "sla_policy",
+        "sla_policy_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("active", 4, 4, 0, "SLA-0006", "SLA-0009", 2, 2),
+            ("draft", 5, 5, 0, "SLA-0001", "SLA-0005", 1, 4),
+        ),
+    ),
+    (
+        "sla_policy",
+        "sla_policy_field_coverage_assurance",
+        (
+            "status records filled_queue filled_name "
+            "filled_answer_within_seconds filled_answer_pct "
+            "filled_resolution_hours filled_penalty_per_point"
+        ),
+        (("active", 4, 4, 4, 4, 4, 4, 4), ("draft", 5, 5, 5, 5, 5, 5, 5)),
+    ),
+    (
+        "sla_policy",
+        "sla_policy_ref_integrity_assurance",
+        "status records refs_declared linked_queue unlinked_queue targets_queue",
+        (("active", 4, 1, 4, 0, 4), ("draft", 5, 1, 5, 0, 5)),
+    ),
+    (
+        "sla_policy",
+        "sla_policy_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            ("active", 4, 0, 0, 4, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+            ("draft", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+        ),
+    ),
+    (
+        "disposition",
+        "disposition_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("active", 5, 5, 0, "DSP-0001", "DSP-0005", 1, 4),
+            ("retired", 4, 4, 0, "DSP-0006", "DSP-0009", 2, 2),
+        ),
+    ),
+    (
+        "disposition",
+        "disposition_field_coverage_assurance",
+        (
+            "status records filled_name filled_category "
+            "filled_requires_callback filled_counts_as_sale"
+        ),
+        (("active", 5, 5, 5, 5, 5), ("retired", 4, 4, 4, 4, 4)),
+    ),
+    (
+        "disposition",
+        "disposition_ref_integrity_assurance",
+        "status records refs_declared",
+        (("active", 5, 0), ("retired", 4, 0)),
+    ),
+    (
+        "disposition",
+        "disposition_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            ("active", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+            ("retired", 4, 0, 0, 4, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+        ),
+    ),
+    (
+        "wrapup_code",
+        "wrapup_code_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("active", 5, 5, 0, "WRP-0001", "WRP-0005", 1, 4),
+            ("retired", 4, 4, 0, "WRP-0006", "WRP-0009", 2, 2),
+        ),
+    ),
+    (
+        "wrapup_code",
+        "wrapup_code_field_coverage_assurance",
+        "status records filled_name filled_category filled_max_seconds",
+        (("active", 5, 5, 5, 5), ("retired", 4, 4, 4, 4)),
+    ),
+    (
+        "wrapup_code",
+        "wrapup_code_ref_integrity_assurance",
+        "status records refs_declared",
+        (("active", 5, 0), ("retired", 4, 0)),
+    ),
+    (
+        "wrapup_code",
+        "wrapup_code_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            ("active", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+            ("retired", 4, 0, 0, 4, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+        ),
+    ),
 ]
 
 
