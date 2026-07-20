@@ -134,6 +134,118 @@ CASES = [
             ("draft", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
         ),
     ),
+    (
+        "client_invoice",
+        "client_invoice_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("draft", 5, 5, 0, "INV-0001", "INV-0005", 1, 4),
+            ("issued", 4, 4, 0, "INV-0006", "INV-0009", 2, 2),
+        ),
+    ),
+    (
+        "client_invoice",
+        "client_invoice_field_coverage_assurance",
+        (
+            "status records filled_contract filled_period_start "
+            "filled_period_end filled_subtotal filled_tax filled_total "
+            "filled_due_on"
+        ),
+        (("draft", 5, 5, 5, 5, 5, 5, 5, 5), ("issued", 4, 4, 4, 4, 4, 4, 4, 4)),
+    ),
+    (
+        "client_invoice",
+        "client_invoice_ref_integrity_assurance",
+        ("status records refs_declared linked_contract unlinked_contract targets_contract"),
+        (("draft", 5, 1, 5, 0, 5), ("issued", 4, 1, 4, 0, 4)),
+    ),
+    (
+        "client_invoice",
+        "client_invoice_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            ("draft", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+            ("issued", 4, 0, 0, 4, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+        ),
+    ),
+    (
+        "invoice_line",
+        "invoice_line_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("open", 5, 5, 0, "INL-0001", "INL-0005", 1, 4),
+            ("void", 4, 4, 0, "INL-0006", "INL-0009", 2, 2),
+        ),
+    ),
+    (
+        "invoice_line",
+        "invoice_line_field_coverage_assurance",
+        (
+            "status records filled_invoice filled_description "
+            "filled_quantity filled_unit_price filled_amount"
+        ),
+        (("open", 5, 5, 5, 5, 5, 5), ("void", 4, 4, 4, 4, 4, 4)),
+    ),
+    (
+        "invoice_line",
+        "invoice_line_ref_integrity_assurance",
+        ("status records refs_declared linked_invoice unlinked_invoice targets_invoice"),
+        (("open", 5, 1, 5, 0, 5), ("void", 4, 1, 4, 0, 4)),
+    ),
+    (
+        "invoice_line",
+        "invoice_line_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            ("open", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+            ("void", 4, 0, 0, 4, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+        ),
+    ),
+    (
+        "credit_note",
+        "credit_note_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("draft", 5, 5, 0, "CRN-0001", "CRN-0005", 1, 4),
+            ("issued", 4, 4, 0, "CRN-0006", "CRN-0009", 2, 2),
+        ),
+    ),
+    (
+        "credit_note",
+        "credit_note_field_coverage_assurance",
+        ("status records filled_invoice filled_reason filled_amount filled_issued_on"),
+        (("draft", 5, 5, 5, 5, 5), ("issued", 4, 4, 4, 4, 4)),
+    ),
+    (
+        "credit_note",
+        "credit_note_ref_integrity_assurance",
+        ("status records refs_declared linked_invoice unlinked_invoice targets_invoice"),
+        (("draft", 5, 1, 5, 0, 5), ("issued", 4, 1, 4, 0, 4)),
+    ),
+    (
+        "credit_note",
+        "credit_note_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            ("draft", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+            ("issued", 4, 0, 0, 4, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+        ),
+    ),
 ]
 
 
