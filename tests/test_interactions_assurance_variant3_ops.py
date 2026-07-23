@@ -143,6 +143,168 @@ CASES = [
             ),
         ),
     ),
+    (
+        "ticket",
+        "ticket_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("assigned", 4, 4, 0, "TCK-0006", "TCK-0009", 2, 2),
+            ("open", 5, 5, 0, "TCK-0001", "TCK-0005", 1, 4),
+        ),
+    ),
+    (
+        "ticket",
+        "ticket_field_coverage_assurance",
+        (
+            "status records filled_queue filled_agent filled_subject "
+            "filled_priority filled_opened_at filled_due_at "
+            "filled_customer_ref"
+        ),
+        (("assigned", 4, 4, 0, 4, 4, 4, 4, 4), ("open", 5, 5, 0, 5, 5, 5, 5, 5)),
+    ),
+    (
+        "ticket",
+        "ticket_ref_integrity_assurance",
+        (
+            "status records refs_declared linked_queue unlinked_queue "
+            "targets_queue linked_agent unlinked_agent targets_agent"
+        ),
+        (("assigned", 4, 2, 4, 0, 4, 0, 4, 0), ("open", 5, 2, 5, 0, 5, 0, 5, 0)),
+    ),
+    (
+        "ticket",
+        "ticket_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            (
+                "assigned",
+                4,
+                0,
+                0,
+                4,
+                0,
+                0,
+                "2026-01-15T10:00:00+00:00",
+                "2026-01-15T10:00:00+00:00",
+            ),
+            ("open", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+        ),
+    ),
+    (
+        "escalation",
+        "escalation_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("acknowledged", 4, 4, 0, "ESC-0006", "ESC-0009", 2, 2),
+            ("raised", 5, 5, 0, "ESC-0001", "ESC-0005", 1, 4),
+        ),
+    ),
+    (
+        "escalation",
+        "escalation_field_coverage_assurance",
+        (
+            "status records filled_ticket filled_raised_by filled_level "
+            "filled_reason filled_raised_at"
+        ),
+        (("acknowledged", 4, 4, 4, 4, 4, 4), ("raised", 5, 5, 5, 5, 5, 5)),
+    ),
+    (
+        "escalation",
+        "escalation_ref_integrity_assurance",
+        (
+            "status records refs_declared linked_ticket unlinked_ticket "
+            "targets_ticket linked_raised_by unlinked_raised_by "
+            "targets_raised_by"
+        ),
+        (("acknowledged", 4, 2, 4, 0, 4, 4, 0, 4), ("raised", 5, 2, 5, 0, 5, 5, 0, 5)),
+    ),
+    (
+        "escalation",
+        "escalation_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            (
+                "acknowledged",
+                4,
+                0,
+                0,
+                4,
+                0,
+                0,
+                "2026-01-15T10:00:00+00:00",
+                "2026-01-15T10:00:00+00:00",
+            ),
+            ("raised", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+        ),
+    ),
+    (
+        "survey_response",
+        "survey_response_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("received", 5, 5, 0, "SUR-0001", "SUR-0005", 1, 4),
+            ("reviewed", 4, 4, 0, "SUR-0006", "SUR-0009", 2, 2),
+        ),
+    ),
+    (
+        "survey_response",
+        "survey_response_field_coverage_assurance",
+        ("status records filled_call filled_agent filled_score filled_comment filled_received_at"),
+        (("received", 5, 0, 5, 5, 0, 5), ("reviewed", 4, 0, 4, 4, 0, 4)),
+    ),
+    (
+        "survey_response",
+        "survey_response_ref_integrity_assurance",
+        (
+            "status records refs_declared linked_call unlinked_call "
+            "targets_call linked_agent unlinked_agent targets_agent"
+        ),
+        (("received", 5, 2, 0, 5, 0, 5, 0, 5), ("reviewed", 4, 2, 0, 4, 0, 4, 0, 4)),
+    ),
+    (
+        "survey_response",
+        "survey_response_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            (
+                "received",
+                5,
+                0,
+                0,
+                5,
+                0,
+                0,
+                "2026-01-15T10:00:00+00:00",
+                "2026-01-15T10:00:00+00:00",
+            ),
+            (
+                "reviewed",
+                4,
+                0,
+                0,
+                4,
+                0,
+                0,
+                "2026-01-15T10:00:00+00:00",
+                "2026-01-15T10:00:00+00:00",
+            ),
+        ),
+    ),
 ]
 
 
