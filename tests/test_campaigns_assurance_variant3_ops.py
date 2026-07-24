@@ -121,6 +121,160 @@ CASES = [
             ("queued", 4, 0, 0, 4, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
         ),
     ),
+    (
+        "lead_attempt",
+        "lead_attempt_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("recorded", 5, 5, 0, "LAT-0001", "LAT-0005", 1, 4),
+            ("verified", 4, 4, 0, "LAT-0006", "LAT-0009", 2, 2),
+        ),
+    ),
+    (
+        "lead_attempt",
+        "lead_attempt_field_coverage_assurance",
+        ("status records filled_lead filled_agent filled_attempted_at filled_outcome"),
+        (("recorded", 5, 5, 5, 5, 5), ("verified", 4, 4, 4, 4, 4)),
+    ),
+    (
+        "lead_attempt",
+        "lead_attempt_ref_integrity_assurance",
+        (
+            "status records refs_declared linked_lead unlinked_lead "
+            "targets_lead linked_agent unlinked_agent targets_agent"
+        ),
+        (("recorded", 5, 2, 5, 0, 5, 5, 0, 5), ("verified", 4, 2, 4, 0, 4, 4, 0, 4)),
+    ),
+    (
+        "lead_attempt",
+        "lead_attempt_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            (
+                "recorded",
+                5,
+                0,
+                0,
+                5,
+                0,
+                0,
+                "2026-01-15T10:00:00+00:00",
+                "2026-01-15T10:00:00+00:00",
+            ),
+            (
+                "verified",
+                4,
+                0,
+                0,
+                4,
+                0,
+                0,
+                "2026-01-15T10:00:00+00:00",
+                "2026-01-15T10:00:00+00:00",
+            ),
+        ),
+    ),
+    (
+        "script",
+        "script_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("approved", 4, 4, 0, "SCR-0006", "SCR-0009", 2, 2),
+            ("draft", 5, 5, 0, "SCR-0001", "SCR-0005", 1, 4),
+        ),
+    ),
+    (
+        "script",
+        "script_field_coverage_assurance",
+        (
+            "status records filled_name filled_queue filled_version "
+            "filled_body_summary filled_approved_by"
+        ),
+        (("approved", 4, 4, 0, 4, 4, 0), ("draft", 5, 5, 0, 5, 5, 0)),
+    ),
+    (
+        "script",
+        "script_ref_integrity_assurance",
+        "status records refs_declared linked_queue unlinked_queue targets_queue",
+        (("approved", 4, 1, 0, 4, 0), ("draft", 5, 1, 0, 5, 0)),
+    ),
+    (
+        "script",
+        "script_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            (
+                "approved",
+                4,
+                0,
+                0,
+                4,
+                0,
+                0,
+                "2026-01-15T10:00:00+00:00",
+                "2026-01-15T10:00:00+00:00",
+            ),
+            ("draft", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+        ),
+    ),
+    (
+        "knowledge_article",
+        "knowledge_article_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("draft", 5, 5, 0, "KBA-0001", "KBA-0005", 1, 4),
+            ("published", 4, 4, 0, "KBA-0006", "KBA-0009", 2, 2),
+        ),
+    ),
+    (
+        "knowledge_article",
+        "knowledge_article_field_coverage_assurance",
+        (
+            "status records filled_title filled_category filled_author "
+            "filled_body_summary filled_review_due_on"
+        ),
+        (("draft", 5, 5, 5, 5, 5, 5), ("published", 4, 4, 4, 4, 4, 4)),
+    ),
+    (
+        "knowledge_article",
+        "knowledge_article_ref_integrity_assurance",
+        "status records refs_declared",
+        (("draft", 5, 0), ("published", 4, 0)),
+    ),
+    (
+        "knowledge_article",
+        "knowledge_article_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            ("draft", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+            (
+                "published",
+                4,
+                0,
+                0,
+                4,
+                0,
+                0,
+                "2026-01-15T10:00:00+00:00",
+                "2026-01-15T10:00:00+00:00",
+            ),
+        ),
+    ),
 ]
 
 
