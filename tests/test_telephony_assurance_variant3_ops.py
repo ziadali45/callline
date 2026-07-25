@@ -152,6 +152,125 @@ CASES = [
             ("testing", 4, 0, 0, 4, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
         ),
     ),
+    (
+        "ivr_node",
+        "ivr_node_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("active", 5, 5, 0, "IVN-0001", "IVN-0005", 1, 4),
+            ("retired", 4, 4, 0, "IVN-0006", "IVN-0009", 2, 2),
+        ),
+    ),
+    (
+        "ivr_node",
+        "ivr_node_field_coverage_assurance",
+        "status records filled_flow filled_name filled_kind filled_digit",
+        (("active", 5, 5, 5, 5, 0), ("retired", 4, 4, 4, 4, 0)),
+    ),
+    (
+        "ivr_node",
+        "ivr_node_ref_integrity_assurance",
+        "status records refs_declared linked_flow unlinked_flow targets_flow",
+        (("active", 5, 1, 5, 0, 5), ("retired", 4, 1, 4, 0, 4)),
+    ),
+    (
+        "ivr_node",
+        "ivr_node_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            ("active", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+            ("retired", 4, 0, 0, 4, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+        ),
+    ),
+    (
+        "recording",
+        "recording_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("reviewed", 4, 4, 0, "REC-0006", "REC-0009", 2, 2),
+            ("stored", 5, 5, 0, "REC-0001", "REC-0005", 1, 4),
+        ),
+    ),
+    (
+        "recording",
+        "recording_field_coverage_assurance",
+        (
+            "status records filled_call filled_storage_ref "
+            "filled_duration_seconds filled_recorded_at "
+            "filled_retention_until filled_consent"
+        ),
+        (("reviewed", 4, 4, 4, 4, 4, 4, 4), ("stored", 5, 5, 5, 5, 5, 5, 5)),
+    ),
+    (
+        "recording",
+        "recording_ref_integrity_assurance",
+        "status records refs_declared linked_call unlinked_call targets_call",
+        (("reviewed", 4, 1, 4, 0, 4), ("stored", 5, 1, 5, 0, 5)),
+    ),
+    (
+        "recording",
+        "recording_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            (
+                "reviewed",
+                4,
+                0,
+                0,
+                4,
+                0,
+                0,
+                "2026-01-15T10:00:00+00:00",
+                "2026-01-15T10:00:00+00:00",
+            ),
+            ("stored", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+        ),
+    ),
+    (
+        "retention_policy",
+        "retention_policy_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("active", 4, 4, 0, "RTP-0006", "RTP-0009", 2, 2),
+            ("draft", 5, 5, 0, "RTP-0001", "RTP-0005", 1, 4),
+        ),
+    ),
+    (
+        "retention_policy",
+        "retention_policy_field_coverage_assurance",
+        ("status records filled_name filled_category filled_retain_days filled_legal_basis"),
+        (("active", 4, 4, 4, 4, 4), ("draft", 5, 5, 5, 5, 5)),
+    ),
+    (
+        "retention_policy",
+        "retention_policy_ref_integrity_assurance",
+        "status records refs_declared",
+        (("active", 4, 0), ("draft", 5, 0)),
+    ),
+    (
+        "retention_policy",
+        "retention_policy_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            ("active", 4, 0, 0, 4, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+            ("draft", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+        ),
+    ),
 ]
 
 
