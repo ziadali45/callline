@@ -153,6 +153,141 @@ CASES = [
             ),
         ),
     ),
+    (
+        "aux_code",
+        "aux_code_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("active", 5, 5, 0, "AUX-0001", "AUX-0005", 1, 4),
+            ("retired", 4, 4, 0, "AUX-0006", "AUX-0009", 2, 2),
+        ),
+    ),
+    (
+        "aux_code",
+        "aux_code_field_coverage_assurance",
+        ("status records filled_name filled_category filled_paid filled_max_minutes"),
+        (("active", 5, 5, 5, 5, 5), ("retired", 4, 4, 4, 4, 4)),
+    ),
+    (
+        "aux_code",
+        "aux_code_ref_integrity_assurance",
+        "status records refs_declared",
+        (("active", 5, 0), ("retired", 4, 0)),
+    ),
+    (
+        "aux_code",
+        "aux_code_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            ("active", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+            ("retired", 4, 0, 0, 4, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+        ),
+    ),
+    (
+        "break_entry",
+        "break_entry_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("closed", 4, 4, 0, "BRK-0006", "BRK-0009", 2, 2),
+            ("open", 5, 5, 0, "BRK-0001", "BRK-0005", 1, 4),
+        ),
+    ),
+    (
+        "break_entry",
+        "break_entry_field_coverage_assurance",
+        (
+            "status records filled_agent filled_aux_code filled_started_at "
+            "filled_ended_at filled_minutes"
+        ),
+        (("closed", 4, 4, 4, 4, 0, 4), ("open", 5, 5, 5, 5, 0, 5)),
+    ),
+    (
+        "break_entry",
+        "break_entry_ref_integrity_assurance",
+        (
+            "status records refs_declared linked_agent unlinked_agent "
+            "targets_agent linked_aux_code unlinked_aux_code "
+            "targets_aux_code"
+        ),
+        (("closed", 4, 2, 4, 0, 4, 4, 0, 4), ("open", 5, 2, 5, 0, 5, 5, 0, 5)),
+    ),
+    (
+        "break_entry",
+        "break_entry_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            ("closed", 4, 0, 0, 4, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+            ("open", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+        ),
+    ),
+    (
+        "service_snapshot",
+        "service_snapshot_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("captured", 5, 5, 0, "SNP-0001", "SNP-0005", 1, 4),
+            ("reviewed", 4, 4, 0, "SNP-0006", "SNP-0009", 2, 2),
+        ),
+    ),
+    (
+        "service_snapshot",
+        "service_snapshot_field_coverage_assurance",
+        (
+            "status records filled_queue filled_captured_at filled_offered "
+            "filled_answered filled_abandoned filled_avg_wait_seconds"
+        ),
+        (("captured", 5, 5, 5, 5, 5, 5, 5), ("reviewed", 4, 4, 4, 4, 4, 4, 4)),
+    ),
+    (
+        "service_snapshot",
+        "service_snapshot_ref_integrity_assurance",
+        "status records refs_declared linked_queue unlinked_queue targets_queue",
+        (("captured", 5, 1, 5, 0, 5), ("reviewed", 4, 1, 4, 0, 4)),
+    ),
+    (
+        "service_snapshot",
+        "service_snapshot_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            (
+                "captured",
+                5,
+                0,
+                0,
+                5,
+                0,
+                0,
+                "2026-01-15T10:00:00+00:00",
+                "2026-01-15T10:00:00+00:00",
+            ),
+            (
+                "reviewed",
+                4,
+                0,
+                0,
+                4,
+                0,
+                0,
+                "2026-01-15T10:00:00+00:00",
+                "2026-01-15T10:00:00+00:00",
+            ),
+        ),
+    ),
 ]
 
 
