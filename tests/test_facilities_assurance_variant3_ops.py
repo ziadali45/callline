@@ -148,6 +148,150 @@ CASES = [
             ("issued", 4, 0, 0, 4, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
         ),
     ),
+    (
+        "software_license",
+        "software_license_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("active", 5, 5, 0, "LIC-0001", "LIC-0005", 1, 4),
+            ("expiring", 4, 4, 0, "LIC-0006", "LIC-0009", 2, 2),
+        ),
+    ),
+    (
+        "software_license",
+        "software_license_field_coverage_assurance",
+        (
+            "status records filled_product filled_vendor filled_seats "
+            "filled_annual_cost filled_expires_on"
+        ),
+        (("active", 5, 5, 0, 5, 5, 5), ("expiring", 4, 4, 0, 4, 4, 4)),
+    ),
+    (
+        "software_license",
+        "software_license_ref_integrity_assurance",
+        ("status records refs_declared linked_vendor unlinked_vendor targets_vendor"),
+        (("active", 5, 1, 0, 5, 0), ("expiring", 4, 1, 0, 4, 0)),
+    ),
+    (
+        "software_license",
+        "software_license_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            ("active", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+            (
+                "expiring",
+                4,
+                0,
+                0,
+                4,
+                0,
+                0,
+                "2026-01-15T10:00:00+00:00",
+                "2026-01-15T10:00:00+00:00",
+            ),
+        ),
+    ),
+    (
+        "vendor",
+        "vendor_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("active", 4, 4, 0, "VEN-0006", "VEN-0009", 2, 2),
+            ("prospect", 5, 5, 0, "VEN-0001", "VEN-0005", 1, 4),
+        ),
+    ),
+    (
+        "vendor",
+        "vendor_field_coverage_assurance",
+        (
+            "status records filled_name filled_category "
+            "filled_contact_email filled_payment_terms_days"
+        ),
+        (("active", 4, 4, 4, 0, 4), ("prospect", 5, 5, 5, 0, 5)),
+    ),
+    (
+        "vendor",
+        "vendor_ref_integrity_assurance",
+        "status records refs_declared",
+        (("active", 4, 0), ("prospect", 5, 0)),
+    ),
+    (
+        "vendor",
+        "vendor_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            ("active", 4, 0, 0, 4, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+            (
+                "prospect",
+                5,
+                0,
+                0,
+                5,
+                0,
+                0,
+                "2026-01-15T10:00:00+00:00",
+                "2026-01-15T10:00:00+00:00",
+            ),
+        ),
+    ),
+    (
+        "purchase_order",
+        "purchase_order_code_integrity_assurance",
+        ("status records distinct_codes duplicate_codes first_code last_code empty_notes noted"),
+        (
+            ("approved", 4, 4, 0, "PUR-0006", "PUR-0009", 2, 2),
+            ("draft", 5, 5, 0, "PUR-0001", "PUR-0005", 1, 4),
+        ),
+    ),
+    (
+        "purchase_order",
+        "purchase_order_field_coverage_assurance",
+        (
+            "status records filled_vendor filled_description filled_amount "
+            "filled_ordered_on filled_expected_on"
+        ),
+        (("approved", 4, 4, 4, 4, 4, 4), ("draft", 5, 5, 5, 5, 5, 5)),
+    ),
+    (
+        "purchase_order",
+        "purchase_order_ref_integrity_assurance",
+        ("status records refs_declared linked_vendor unlinked_vendor targets_vendor"),
+        (("approved", 4, 1, 4, 0, 4), ("draft", 5, 1, 5, 0, 5)),
+    ),
+    (
+        "purchase_order",
+        "purchase_order_timestamp_integrity_assurance",
+        {"as_of": "2026-01-15"},
+        (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        ),
+        (
+            (
+                "approved",
+                4,
+                0,
+                0,
+                4,
+                0,
+                0,
+                "2026-01-15T10:00:00+00:00",
+                "2026-01-15T10:00:00+00:00",
+            ),
+            ("draft", 5, 0, 0, 5, 0, 0, "2026-01-15T10:00:00+00:00", "2026-01-15T10:00:00+00:00"),
+        ),
+    ),
 ]
 
 
