@@ -128,6 +128,135 @@ CASES = [
         ("status records same_hour within_day within_week over_week dwell_hours_max"),
         (("active", 5, 5, 0, 0, 0, 0), ("retired", 4, 4, 0, 0, 0, 0)),
     ),
+    (
+        "sla_policy",
+        "sla_policy_choice_mix_control",
+        "status records choices_declared",
+        (("active", 4, 0), ("draft", 5, 0)),
+    ),
+    (
+        "sla_policy",
+        "sla_policy_numeric_span_control",
+        (
+            "status records total_answer_within_seconds "
+            "span_answer_within_seconds zero_answer_within_seconds "
+            "missing_answer_within_seconds total_answer_pct span_answer_pct "
+            "zero_answer_pct missing_answer_pct total_resolution_hours "
+            "span_resolution_hours zero_resolution_hours "
+            "missing_resolution_hours total_penalty_per_point "
+            "span_penalty_per_point zero_penalty_per_point "
+            "missing_penalty_per_point"
+        ),
+        (
+            ("active", 4, 4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0, 40000, 0, 0, 0),
+            ("draft", 5, 5, 0, 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 50000, 0, 0, 0),
+        ),
+    ),
+    (
+        "sla_policy",
+        "sla_policy_date_window_control",
+        "status records dated_fields",
+        (("active", 4, 0), ("draft", 5, 0)),
+    ),
+    (
+        "sla_policy",
+        "sla_policy_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("active", 4, 4, 0, 7, 7, 0), ("draft", 5, 5, 0, 6, 7, 0)),
+    ),
+    (
+        "sla_policy",
+        "sla_policy_ref_status_mix_control",
+        "status queue_status records targets",
+        (("active", "planned", 4, 4), ("draft", "planned", 5, 5)),
+    ),
+    (
+        "sla_policy",
+        "sla_policy_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("active", 4, 4, 0, 0, 0, 0), ("draft", 5, 5, 0, 0, 0, 0)),
+    ),
+    (
+        "disposition",
+        "disposition_choice_mix_control",
+        "status records choices_declared",
+        (("active", 5, 0), ("retired", 4, 0)),
+    ),
+    (
+        "disposition",
+        "disposition_numeric_span_control",
+        "status records",
+        (("active", 5), ("retired", 4)),
+    ),
+    (
+        "disposition",
+        "disposition_date_window_control",
+        "status records dated_fields",
+        (("active", 5, 0), ("retired", 4, 0)),
+    ),
+    (
+        "disposition",
+        "disposition_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("active", 5, 5, 0, 6, 6, 0), ("retired", 4, 4, 0, 6, 6, 0)),
+    ),
+    (
+        "disposition",
+        "disposition_ref_status_mix_control",
+        "status records refs_declared",
+        (("active", 5, 0), ("retired", 4, 0)),
+    ),
+    (
+        "disposition",
+        "disposition_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("active", 5, 5, 0, 0, 0, 0), ("retired", 4, 4, 0, 0, 0, 0)),
+    ),
+    (
+        "wrapup_code",
+        "wrapup_code_choice_mix_control",
+        "status records choices_declared",
+        (("active", 5, 0), ("retired", 4, 0)),
+    ),
+    (
+        "wrapup_code",
+        "wrapup_code_numeric_span_control",
+        ("status records total_max_seconds span_max_seconds zero_max_seconds missing_max_seconds"),
+        (("active", 5, 5, 0, 0, 0), ("retired", 4, 4, 0, 0, 0)),
+    ),
+    (
+        "wrapup_code",
+        "wrapup_code_date_window_control",
+        "status records dated_fields",
+        (("active", 5, 0), ("retired", 4, 0)),
+    ),
+    (
+        "wrapup_code",
+        "wrapup_code_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("active", 5, 5, 0, 6, 6, 0), ("retired", 4, 4, 0, 6, 6, 0)),
+    ),
+    (
+        "wrapup_code",
+        "wrapup_code_ref_status_mix_control",
+        "status records refs_declared",
+        (("active", 5, 0), ("retired", 4, 0)),
+    ),
+    (
+        "wrapup_code",
+        "wrapup_code_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("active", 5, 5, 0, 0, 0, 0), ("retired", 4, 4, 0, 0, 0, 0)),
+    ),
 ]
 
 
