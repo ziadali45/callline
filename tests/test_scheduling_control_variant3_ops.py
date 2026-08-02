@@ -136,6 +136,139 @@ CASES = [
         ("status records same_hour within_day within_week over_week dwell_hours_max"),
         (("reported", 5, 5, 0, 0, 0, 0), ("verified", 4, 4, 0, 0, 0, 0)),
     ),
+    (
+        "leave_request",
+        "leave_request_choice_mix_control",
+        "kind status records share_bp",
+        (("annual", "approved", 4, 4444), ("annual", "requested", 5, 5555)),
+    ),
+    (
+        "leave_request",
+        "leave_request_numeric_span_control",
+        "status records total_days span_days zero_days missing_days",
+        (("approved", 4, 20, 0, 0, 0), ("requested", 5, 25, 0, 0, 0)),
+    ),
+    (
+        "leave_request",
+        "leave_request_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("approved", 4, 0, 4, 0, 0, 0, "2026-02-01", "2026-02-01"),
+            ("requested", 5, 0, 5, 0, 0, 0, "2026-02-01", "2026-02-01"),
+        ),
+    ),
+    (
+        "leave_request",
+        "leave_request_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("approved", 4, 4, 0, 1, 1, 0), ("requested", 5, 5, 0, 1, 1, 0)),
+    ),
+    (
+        "leave_request",
+        "leave_request_ref_status_mix_control",
+        "status agent_status records targets",
+        (("approved", "applicant", 4, 4), ("requested", "applicant", 5, 5)),
+    ),
+    (
+        "leave_request",
+        "leave_request_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("approved", 4, 4, 0, 0, 0, 0), ("requested", 5, 5, 0, 0, 0, 0)),
+    ),
+    (
+        "overtime_request",
+        "overtime_request_choice_mix_control",
+        "status records choices_declared",
+        (("approved", 4, 0), ("requested", 5, 0)),
+    ),
+    (
+        "overtime_request",
+        "overtime_request_numeric_span_control",
+        (
+            "status records total_hours span_hours zero_hours missing_hours "
+            "total_rate_multiplier_pct span_rate_multiplier_pct "
+            "zero_rate_multiplier_pct missing_rate_multiplier_pct"
+        ),
+        (("approved", 4, 8, 0, 0, 0, 4, 0, 0, 0), ("requested", 5, 10, 0, 0, 0, 5, 0, 0, 0)),
+    ),
+    (
+        "overtime_request",
+        "overtime_request_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("approved", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("requested", 5, 0, 5, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "overtime_request",
+        "overtime_request_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("approved", 4, 4, 0, 1, 1, 0), ("requested", 5, 5, 0, 1, 1, 0)),
+    ),
+    (
+        "overtime_request",
+        "overtime_request_ref_status_mix_control",
+        "status agent_status records targets",
+        (("approved", "applicant", 4, 4), ("requested", "applicant", 5, 5)),
+    ),
+    (
+        "overtime_request",
+        "overtime_request_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("approved", 4, 4, 0, 0, 0, 0), ("requested", 5, 5, 0, 0, 0, 0)),
+    ),
+    (
+        "holiday",
+        "holiday_choice_mix_control",
+        "status records choices_declared",
+        (("declared", 5, 0), ("observed", 4, 0)),
+    ),
+    (
+        "holiday",
+        "holiday_numeric_span_control",
+        "status records",
+        (("declared", 5), ("observed", 4)),
+    ),
+    (
+        "holiday",
+        "holiday_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("declared", 5, 0, 5, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("observed", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "holiday",
+        "holiday_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("declared", 5, 5, 0, 6, 6, 0), ("observed", 4, 4, 0, 6, 6, 0)),
+    ),
+    (
+        "holiday",
+        "holiday_ref_status_mix_control",
+        "status site_status records targets",
+        (("declared", None, 5, 0), ("observed", None, 4, 0)),
+    ),
+    (
+        "holiday",
+        "holiday_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("declared", 5, 5, 0, 0, 0, 0), ("observed", 4, 4, 0, 0, 0, 0)),
+    ),
 ]
 
 
