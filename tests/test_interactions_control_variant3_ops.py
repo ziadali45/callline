@@ -149,6 +149,130 @@ CASES = [
         ("status records same_hour within_day within_week over_week dwell_hours_max"),
         (("due", 4, 4, 0, 0, 0, 0), ("scheduled", 5, 5, 0, 0, 0, 0)),
     ),
+    (
+        "ticket",
+        "ticket_choice_mix_control",
+        "priority status records share_bp",
+        (("low", "assigned", 4, 4444), ("low", "open", 5, 5555)),
+    ),
+    ("ticket", "ticket_numeric_span_control", "status records", (("assigned", 4), ("open", 5))),
+    (
+        "ticket",
+        "ticket_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("assigned", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("open", 5, 0, 5, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "ticket",
+        "ticket_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("assigned", 4, 4, 0, 1, 1, 0), ("open", 5, 5, 0, 1, 1, 0)),
+    ),
+    (
+        "ticket",
+        "ticket_ref_status_mix_control",
+        "status queue_status records targets",
+        (("assigned", "planned", 4, 4), ("open", "planned", 5, 5)),
+    ),
+    (
+        "ticket",
+        "ticket_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("assigned", 4, 4, 0, 0, 0, 0), ("open", 5, 5, 0, 0, 0, 0)),
+    ),
+    (
+        "escalation",
+        "escalation_choice_mix_control",
+        "status records choices_declared",
+        (("acknowledged", 4, 0), ("raised", 5, 0)),
+    ),
+    (
+        "escalation",
+        "escalation_numeric_span_control",
+        "status records total_level span_level zero_level missing_level",
+        (("acknowledged", 4, 8, 0, 0, 0), ("raised", 5, 10, 0, 0, 0)),
+    ),
+    (
+        "escalation",
+        "escalation_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("acknowledged", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("raised", 5, 0, 5, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "escalation",
+        "escalation_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("acknowledged", 4, 4, 0, 1, 1, 0), ("raised", 5, 5, 0, 1, 1, 0)),
+    ),
+    (
+        "escalation",
+        "escalation_ref_status_mix_control",
+        "status ticket_status records targets",
+        (("acknowledged", "open", 4, 4), ("raised", "open", 5, 5)),
+    ),
+    (
+        "escalation",
+        "escalation_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("acknowledged", 4, 4, 0, 0, 0, 0), ("raised", 5, 5, 0, 0, 0, 0)),
+    ),
+    (
+        "survey_response",
+        "survey_response_choice_mix_control",
+        "status records choices_declared",
+        (("received", 5, 0), ("reviewed", 4, 0)),
+    ),
+    (
+        "survey_response",
+        "survey_response_numeric_span_control",
+        "status records total_score span_score zero_score missing_score",
+        (("received", 5, 10, 0, 0, 0), ("reviewed", 4, 8, 0, 0, 0)),
+    ),
+    (
+        "survey_response",
+        "survey_response_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("received", 5, 0, 5, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("reviewed", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "survey_response",
+        "survey_response_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("received", 5, 0, 0, 0, 0, 5), ("reviewed", 4, 0, 0, 0, 0, 4)),
+    ),
+    (
+        "survey_response",
+        "survey_response_ref_status_mix_control",
+        "status call_status records targets",
+        (("received", None, 5, 0), ("reviewed", None, 4, 0)),
+    ),
+    (
+        "survey_response",
+        "survey_response_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("received", 5, 5, 0, 0, 0, 0), ("reviewed", 4, 4, 0, 0, 0, 0)),
+    ),
 ]
 
 
