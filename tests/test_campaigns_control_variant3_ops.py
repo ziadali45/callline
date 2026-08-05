@@ -148,6 +148,131 @@ CASES = [
         ("status records same_hour within_day within_week over_week dwell_hours_max"),
         (("new", 5, 5, 0, 0, 0, 0), ("queued", 4, 4, 0, 0, 0, 0)),
     ),
+    (
+        "lead_attempt",
+        "lead_attempt_choice_mix_control",
+        "outcome status records share_bp",
+        (("no_answer", "recorded", 5, 5555), ("no_answer", "verified", 4, 4444)),
+    ),
+    (
+        "lead_attempt",
+        "lead_attempt_numeric_span_control",
+        "status records",
+        (("recorded", 5), ("verified", 4)),
+    ),
+    (
+        "lead_attempt",
+        "lead_attempt_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("recorded", 5, 0, 5, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("verified", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "lead_attempt",
+        "lead_attempt_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("recorded", 5, 5, 0, 1, 1, 0), ("verified", 4, 4, 0, 1, 1, 0)),
+    ),
+    (
+        "lead_attempt",
+        "lead_attempt_ref_status_mix_control",
+        "status lead_status records targets",
+        (("recorded", "new", 5, 5), ("verified", "new", 4, 4)),
+    ),
+    (
+        "lead_attempt",
+        "lead_attempt_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("recorded", 5, 5, 0, 0, 0, 0), ("verified", 4, 4, 0, 0, 0, 0)),
+    ),
+    (
+        "script",
+        "script_choice_mix_control",
+        "status records choices_declared",
+        (("approved", 4, 0), ("draft", 5, 0)),
+    ),
+    (
+        "script",
+        "script_numeric_span_control",
+        "status records total_version span_version zero_version missing_version",
+        (("approved", 4, 4, 0, 0, 0), ("draft", 5, 5, 0, 0, 0)),
+    ),
+    (
+        "script",
+        "script_date_window_control",
+        "status records dated_fields",
+        (("approved", 4, 0), ("draft", 5, 0)),
+    ),
+    (
+        "script",
+        "script_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("approved", 4, 4, 0, 6, 6, 0), ("draft", 5, 5, 0, 6, 6, 0)),
+    ),
+    (
+        "script",
+        "script_ref_status_mix_control",
+        "status queue_status records targets",
+        (("approved", None, 4, 0), ("draft", None, 5, 0)),
+    ),
+    (
+        "script",
+        "script_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("approved", 4, 4, 0, 0, 0, 0), ("draft", 5, 5, 0, 0, 0, 0)),
+    ),
+    (
+        "knowledge_article",
+        "knowledge_article_choice_mix_control",
+        "status records choices_declared",
+        (("draft", 5, 0), ("published", 4, 0)),
+    ),
+    (
+        "knowledge_article",
+        "knowledge_article_numeric_span_control",
+        "status records",
+        (("draft", 5), ("published", 4)),
+    ),
+    (
+        "knowledge_article",
+        "knowledge_article_date_window_control",
+        {"as_of": "2026-01-15"},
+        ("status records before_as_of within_30d within_90d later missing earliest latest"),
+        (
+            ("draft", 5, 0, 5, 0, 0, 0, "2026-01-15", "2026-01-15"),
+            ("published", 4, 0, 4, 0, 0, 0, "2026-01-15", "2026-01-15"),
+        ),
+    ),
+    (
+        "knowledge_article",
+        "knowledge_article_label_duplicates_control",
+        (
+            "status records distinct_labels duplicate_labels shortest_label "
+            "longest_label blank_labels"
+        ),
+        (("draft", 5, 5, 0, 7, 7, 0), ("published", 4, 4, 0, 7, 7, 0)),
+    ),
+    (
+        "knowledge_article",
+        "knowledge_article_ref_status_mix_control",
+        "status records refs_declared",
+        (("draft", 5, 0), ("published", 4, 0)),
+    ),
+    (
+        "knowledge_article",
+        "knowledge_article_dwell_bands_control",
+        ("status records same_hour within_day within_week over_week dwell_hours_max"),
+        (("draft", 5, 5, 0, 0, 0, 0), ("published", 4, 4, 0, 0, 0, 0)),
+    ),
 ]
 
 
