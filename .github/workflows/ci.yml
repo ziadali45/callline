@@ -18,6 +18,7 @@ jobs:
         with:
           enable-cache: true
       - run: pip install mypy pytest ruff
+      - run: pip install ruff pytest mypy coverage pip-audit pytest-cov black isort bandit
       - run: pip install -e ".[dev]"
       - run: ruff check src tests tools
       - run: ruff format --check src tests tools
@@ -43,6 +44,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           enable-cache: true
+      - run: pip install ruff pytest mypy coverage pip-audit pytest-cov black isort bandit
       - run: pip install -e ".[dev]"
       - run: pytest --cov --cov-report=term-missing --cov-report=xml --cov-fail-under=92
       - uses: actions/upload-artifact@v4
