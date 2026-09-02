@@ -908,6 +908,79 @@ def assert_literal_case(
     assert result["alerts"] == alerts
 
 
+def literal_columns(entity: str, suffix: str) -> str:
+    """Report columns for one assurance/control shape, derived from the spec.
+
+    The builders declare these columns from the same declared fields, so
+    literal tables name only the shape instead of restating every column;
+    row tuples still assert exact values in exact column order.
+    """
+    spec = ENTITIES[entity]
+    if suffix == "code_integrity_assurance":
+        return (
+            "status records distinct_codes duplicate_codes first_code last_code empty_notes noted"
+        )
+    if suffix == "field_coverage_assurance":
+        filled = " ".join(f"filled_{field.name}" for field in spec.fields)
+        return f"status records {filled}"
+    if suffix == "ref_integrity_assurance":
+        refs = " ".join(
+            f"linked_{field.name} unlinked_{field.name} targets_{field.name}"
+            for field in spec.ref_fields()
+        )
+        return f"status records refs_declared {refs}".rstrip()
+    if suffix == "timestamp_integrity_assurance":
+        return (
+            "status records created_after_as_of updated_before_created "
+            "same_day_updates dwell_hours_total dwell_hours_max "
+            "first_created last_updated"
+        )
+    if suffix == "choice_mix_control":
+        choice = next((field for field in spec.fields if field.kind == "choice"), None)
+        if choice is None:
+            return "status records choices_declared"
+        return f"{choice.name} status records share_bp"
+    if suffix == "numeric_span_control":
+        spans = " ".join(
+            f"total_{field.name} span_{field.name} zero_{field.name} missing_{field.name}"
+            for field in spec.fields
+            if field.kind in ("int", "money")
+        )
+        return f"status records {spans}".rstrip()
+    if suffix == "date_window_control":
+        dated = next((f for f in spec.fields if f.kind in ("date", "stamp")), None)
+        if dated is None:
+            return "status records dated_fields"
+        return "status records before_as_of within_30d within_90d later missing earliest latest"
+    if suffix == "label_duplicates_control":
+        return (
+            "status records distinct_labels duplicate_labels "
+            "shortest_label longest_label blank_labels"
+        )
+    if suffix == "ref_status_mix_control":
+        refs = spec.ref_fields()
+        if not refs:
+            return "status records refs_declared"
+        return f"status {refs[0].name}_status records targets"
+    if suffix == "dwell_bands_control":
+        return "status records same_hour within_day within_week over_week dwell_hours_max"
+    raise AssertionError(f"unknown literal shape {suffix}")
+
+
+LITERAL_SUFFIXES = {
+    "code_integrity_assurance",
+    "field_coverage_assurance",
+    "ref_integrity_assurance",
+    "timestamp_integrity_assurance",
+    "choice_mix_control",
+    "numeric_span_control",
+    "date_window_control",
+    "label_duplicates_control",
+    "ref_status_mix_control",
+    "dwell_bands_control",
+}
+
+
 def run_literal_case(
     store: Store, seeder: Seeder, monkeypatch: Any, variant: bool | int, case: Any
 ) -> None:
@@ -915,9 +988,22 @@ def run_literal_case(
 
     Compact shapes: (entity, name, columns, rows) when params are empty
     and alerts zero, (entity, name, params, columns, rows) when only
-    alerts are zero, otherwise the full six-field shape.
+    alerts are zero, otherwise the full six-field shape. Assurance and
+    control shapes may instead name only the suffix: (entity, suffix,
+    rows), (entity, suffix, params, rows), or with alerts appended;
+    the report name and columns derive from the entity spec.
     """
-    if len(case) == 4:
+    if case[1] in LITERAL_SUFFIXES:
+        entity, suffix = case[0], case[1]
+        name = f"{entity}_{suffix}"
+        columns = literal_columns(entity, suffix)
+        if len(case) == 3:
+            params, rows, alerts = {}, case[2], 0
+        elif len(case) == 4:
+            params, rows, alerts = case[2], case[3], 0
+        else:
+            params, rows, alerts = case[2], case[3], case[4]
+    elif len(case) == 4:
         entity, name, columns, rows = case
         params, alerts = {}, 0
     elif len(case) == 5:
