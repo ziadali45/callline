@@ -12,4 +12,3 @@ report(
         ":on_date ORDER BY amount_cents DESC "
     ),
 )
-

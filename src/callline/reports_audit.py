@@ -192,4 +192,3 @@ def declare_trend(*entities: str) -> None:
     """Declare monthly-trend reports for each named entity."""
     for name in entities:
         _trend(ENTITIES[name])
-

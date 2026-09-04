@@ -94,6 +94,4 @@ def declare_group_dependents(group: str) -> None:
     targets = {f.ref for spec in ENTITIES.values() for f in spec.ref_fields()}
     entities = group_entities(group)
     declare_dependents(*(name for name in entities if name in targets))
-    declare_parent_context(
-        *(name for name in entities if ENTITIES[name].ref_fields())
-    )
+    declare_parent_context(*(name for name in entities if ENTITIES[name].ref_fields()))

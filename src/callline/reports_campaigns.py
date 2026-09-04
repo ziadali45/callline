@@ -22,4 +22,3 @@ report(
         "review_due_on "
     ),
 )
-
