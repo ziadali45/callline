@@ -35,4 +35,3 @@ report(
     ),
     alert=("days", 20),
 )
-

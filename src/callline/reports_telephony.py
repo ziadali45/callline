@@ -25,4 +25,3 @@ report(
         "t.name, t.channels ORDER BY headroom_channels DESC "
     ),
 )
-
