@@ -258,9 +258,11 @@ def test_queues_reports_exact(seeder):
         for r in outcomes["rows"]
     ] == [("PQ sales", 2, 2, 4), ("PQ service", 2, 1, 2)]
     span = run_report(seeder.store, "wrapup_code_span_by_category", {})
-    assert [
-        (r["category"], r["active_codes"], r["max_max_seconds"]) for r in span["rows"]
-    ] == [("PQ billing", 2, 999), ("PQ legacy", 0, 30), ("PQ tech", 1, 45)]
+    assert [(r["category"], r["active_codes"], r["max_max_seconds"]) for r in span["rows"]] == [
+        ("PQ billing", 2, 999),
+        ("PQ legacy", 0, 30),
+        ("PQ tech", 1, 45),
+    ]
 
 
 def test_queue_skill_coverage_and_certification_exact(seeder):
@@ -769,9 +771,7 @@ def test_cli_team_capacity_certify_move_and_expiring(db_path, capsys):
     run("agent transition AGT-0001 training")
     run("action activate_agent --agent AGT-0001")
     depth = run("report agent_skill_depth_by_agent --as-of 2026-02-03")["rows"]
-    assert [(r["agent"], r["skills"], r["max_level"]) for r in depth] == [
-        ("PQ CLI Member", 1, 4)
-    ]
+    assert [(r["agent"], r["skills"], r["max_level"]) for r in depth] == [("PQ CLI Member", 1, 4)]
     held = run(
         "agent_skill add --agent AGT-0002 --skill SKL-0001 --level 3 "
         "--certified-on 2026-01-01 --expires-on 2026-04-15"
