@@ -14,4 +14,3 @@ report(
     ),
     alert=("snapshots", 3),
 )
-

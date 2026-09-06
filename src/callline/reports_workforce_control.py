@@ -1,12 +1,5 @@
 """workforce control reports, declared from entity specs."""
 
-from callline.reports_control import declare_control_reports
+from callline.reports_control import declare_group_control
 
-declare_control_reports(
-    "forecast",
-    "staffing_plan",
-    "adherence_event",
-    "aux_code",
-    "break_entry",
-    "service_snapshot",
-)
+declare_group_control("workforce")

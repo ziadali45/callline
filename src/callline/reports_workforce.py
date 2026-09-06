@@ -24,4 +24,3 @@ report(
         "f.forecast_date = :on_date GROUP BY q.name ORDER BY forecast_contacts DESC "
     ),
 )
-

@@ -65,6 +65,11 @@ for _spec in ENTITIES.values():
                 raise ValueError(f"{_spec.name} unique column {_column} is not declared")
 
 
+def group_entities(group: str) -> tuple[str, ...]:
+    """Entity names declared for one group, in registry order."""
+    return tuple(spec.name for spec in ENTITIES.values() if spec.group == group)
+
+
 def spec_or_fail(name: str) -> EntitySpec:
     spec = ENTITIES.get(name)
     if spec is None:

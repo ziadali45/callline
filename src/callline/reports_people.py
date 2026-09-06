@@ -13,4 +13,3 @@ report(
         ":until ORDER BY a.expires_on "
     ),
 )
-

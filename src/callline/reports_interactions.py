@@ -23,4 +23,3 @@ report(
     ),
     alert=("attempts", 3),
 )
-

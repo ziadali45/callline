@@ -475,9 +475,7 @@ def test_shift_adjacency_and_leave_overtime_callback_caps(store, seeder):
     where = queue(seeder, "Attempts Q")
     assert callback(seeder, where, "+447777", "04-20 09", 5)["attempts"] == 5
     for attempts in (6, 9):
-        refused(
-            "callback_attempts", callback, seeder, where, "+447777", "04-20 09", attempts
-        )
+        refused("callback_attempts", callback, seeder, where, "+447777", "04-20 09", attempts)
 
 
 def test_call_timing_ticket_due_and_swap_parties(store, seeder):

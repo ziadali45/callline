@@ -1,12 +1,5 @@
 """people assurance reports, declared from entity specs."""
 
-from callline.reports_assurance import declare_assurance_reports
+from callline.reports_assurance import declare_group_assurance
 
-declare_assurance_reports(
-    "agent",
-    "team",
-    "team_member",
-    "agent_skill",
-    "shift_pattern",
-    "roster_entry",
-)
+declare_group_assurance("people")

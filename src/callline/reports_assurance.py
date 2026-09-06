@@ -8,7 +8,7 @@ entity gains its assurance reports by naming it in its group module.
 
 from __future__ import annotations
 
-from callline.registry import ENTITIES
+from callline.registry import ENTITIES, group_entities
 from callline.reports_engine import report
 from callline.specs import EntitySpec
 
@@ -93,3 +93,8 @@ def declare_assurance_reports(*entities: str) -> None:
         _field_coverage(spec)
         _ref_integrity(spec)
         _timestamp_integrity(spec)
+
+
+def declare_group_assurance(group: str) -> None:
+    """Declare the four assurance shapes for every entity in one group."""
+    declare_assurance_reports(*group_entities(group))

@@ -442,10 +442,30 @@ def test_contract_pipeline_and_draft_book_exact(store, seeder):
         drafts,
         "client client_status manager draft_contracts seats service_hours next_start "
         "latest_end draft_seat_share_bp readiness",
-        ("Zeta Logistics", "active", "unassigned", 1, 30, 150, "2026-06-15",
-         "2027-06-14", 6122, "expansion"),
-        ("Delta Energy", "prospect", "unassigned", 1, 8, 40, "2026-07-01",
-         "2026-09-30", 1632, "onboarding"),
+        (
+            "Zeta Logistics",
+            "active",
+            "unassigned",
+            1,
+            30,
+            150,
+            "2026-06-15",
+            "2027-06-14",
+            6122,
+            "expansion",
+        ),
+        (
+            "Delta Energy",
+            "prospect",
+            "unassigned",
+            1,
+            8,
+            40,
+            "2026-07-01",
+            "2026-09-30",
+            1632,
+            "onboarding",
+        ),
         ("Eta Foods", "prospect", "Maya", 1, 6, 24, "2026-08-01", "2026-10-31", 1224, "onboarding"),
         ("Theta Bank", "active", "Omar", 1, 5, 10, "2026-05-01", "2026-07-31", 1020, "expansion"),
     )
@@ -463,8 +483,20 @@ def test_rate_card_coverage_and_uplift_ownership_exact(store, seeder):
         ("Alpha flex", "Alpha Retail", "expiring", 10, 30, 0, 1, 0, None, 0, 1, "draft_pending"),
         ("Alpha core", "Alpha Retail", "active", 40, 180, 2, 0, 2, "2026-03-01", 60, 0, "covered"),
         ("Theta core", "Theta Bank", "active", 35, 140, 1, 0, 1, "2025-10-01", 25, 0, "covered"),
-        ("Zeta freight", "Zeta Logistics", "active", 25, 150, 1, 0, 1,
-         "2026-03-01", 30, 0, "covered"),
+        (
+            "Zeta freight",
+            "Zeta Logistics",
+            "active",
+            25,
+            150,
+            1,
+            0,
+            1,
+            "2026-03-01",
+            30,
+            0,
+            "covered",
+        ),
         ("Beta main", "Beta Travel", "active", 20, 100, 1, 1, 0, "2026-01-01", 20, 0, "covered"),
     )
     uplift = report_result(store, "rate_card_uplift_by_manager")
@@ -598,8 +630,17 @@ def test_activate_prospect_with_contract_and_refusals(store, seeder):
     assert status_of(store, "client", delta["code"]) == "active"
     assert status_of(store, "contract", pilot["code"]) == "active"
     refuse_action(store, "client_not_prospect", ACTIVATE, client=alpha["code"])
-    bare = put(store, seeder, "client", "prospect", name="Iota Solo", industry="retail",
-               country="EG", account_manager=None, credit_limit=100000)
+    bare = put(
+        store,
+        seeder,
+        "client",
+        "prospect",
+        name="Iota Solo",
+        industry="retail",
+        country="EG",
+        account_manager=None,
+        credit_limit=100000,
+    )
     refuse_action(store, "client_no_draft_contract", ACTIVATE, client=bare["code"])
     assert status_of(store, "client", bare["code"]) == "prospect"
     assert status_of(store, "client", alpha["code"]) == "active"
@@ -640,20 +681,67 @@ def test_end_contract_cleanly_and_refusals(store, seeder):
     ):
         refuse_action(store, code, END, contract=contract["code"], reason="exit")
     assert status_of(store, "contract", beta_main["code"]) == "active"
-    kappa = put(store, seeder, "client", "active", name="Kappa Works", industry="retail",
-                country="EG", account_manager="Maya", credit_limit=100000)
-    made = put(store, seeder, "contract", "active", client=kappa["id"], name="Kappa core",
-               starts_on="2026-01-01", ends_on="2026-12-31", monthly_fee=50000,
-               seat_commitment=12, service_hours=60)
-    card = put(store, seeder, "rate_card", "active", contract=made["id"], name="Kappa base",
-               per_minute=20, per_ticket=500, after_hours_uplift=30,
-               effective_from="2026-01-01")
-    draft_card = put(store, seeder, "rate_card", "draft", contract=made["id"],
-                     name="Kappa next", per_minute=22, per_ticket=550,
-                     after_hours_uplift=35, effective_from="2026-07-01")
-    draft_invoice = put(store, seeder, "client_invoice", "draft", contract=made["id"],
-                        period_start="2026-06-01", period_end="2026-06-30", subtotal=10000,
-                        tax=2000, total=12000, due_on="2026-07-15")
+    kappa = put(
+        store,
+        seeder,
+        "client",
+        "active",
+        name="Kappa Works",
+        industry="retail",
+        country="EG",
+        account_manager="Maya",
+        credit_limit=100000,
+    )
+    made = put(
+        store,
+        seeder,
+        "contract",
+        "active",
+        client=kappa["id"],
+        name="Kappa core",
+        starts_on="2026-01-01",
+        ends_on="2026-12-31",
+        monthly_fee=50000,
+        seat_commitment=12,
+        service_hours=60,
+    )
+    card = put(
+        store,
+        seeder,
+        "rate_card",
+        "active",
+        contract=made["id"],
+        name="Kappa base",
+        per_minute=20,
+        per_ticket=500,
+        after_hours_uplift=30,
+        effective_from="2026-01-01",
+    )
+    draft_card = put(
+        store,
+        seeder,
+        "rate_card",
+        "draft",
+        contract=made["id"],
+        name="Kappa next",
+        per_minute=22,
+        per_ticket=550,
+        after_hours_uplift=35,
+        effective_from="2026-07-01",
+    )
+    draft_invoice = put(
+        store,
+        seeder,
+        "client_invoice",
+        "draft",
+        contract=made["id"],
+        period_start="2026-06-01",
+        period_end="2026-06-30",
+        subtotal=10000,
+        tax=2000,
+        total=12000,
+        due_on="2026-07-15",
+    )
     result = act(store, END, contract=made["code"], reason="mutual exit")
     assert result == {
         "contract": made["code"],
@@ -691,23 +779,60 @@ def test_churn_client_cleanly_and_refusals(store, seeder):
     }
     assert status_of(store, "client", delta["code"]) == "churned"
     assert status_of(store, "contract", pilot["code"]) == "ended"
-    lambda_ = put(store, seeder, "client", "suspended", name="Lambda Labs",
-                  industry="media", country="EG", account_manager="Omar",
-                  credit_limit=100000)
-    made = put(store, seeder, "contract", "ended", client=lambda_["id"],
-               name="Lambda old", starts_on="2025-01-01", ends_on="2025-12-31",
-               monthly_fee=50000, seat_commitment=5, service_hours=20)
-    put(store, seeder, "client_invoice", "overdue", contract=made["id"],
-        period_start="2025-12-01", period_end="2025-12-31", subtotal=10000,
-        tax=2000, total=12000, due_on="2026-01-15")
+    lambda_ = put(
+        store,
+        seeder,
+        "client",
+        "suspended",
+        name="Lambda Labs",
+        industry="media",
+        country="EG",
+        account_manager="Omar",
+        credit_limit=100000,
+    )
+    made = put(
+        store,
+        seeder,
+        "contract",
+        "ended",
+        client=lambda_["id"],
+        name="Lambda old",
+        starts_on="2025-01-01",
+        ends_on="2025-12-31",
+        monthly_fee=50000,
+        seat_commitment=5,
+        service_hours=20,
+    )
+    put(
+        store,
+        seeder,
+        "client_invoice",
+        "overdue",
+        contract=made["id"],
+        period_start="2025-12-01",
+        period_end="2025-12-31",
+        subtotal=10000,
+        tax=2000,
+        total=12000,
+        due_on="2026-01-15",
+    )
     refuse_action(store, "client_has_overdue", CHURN, client=lambda_["code"], reason="exit")
     assert status_of(store, "client", lambda_["code"]) == "suspended"
 
 
 def test_churn_suspended_client_without_book(store, seeder):
     account_book(store, seeder)
-    mu = put(store, seeder, "client", "suspended", name="Mu Studio", industry="media",
-             country="AE", account_manager=None, credit_limit=100000)
+    mu = put(
+        store,
+        seeder,
+        "client",
+        "suspended",
+        name="Mu Studio",
+        industry="media",
+        country="AE",
+        account_manager=None,
+        credit_limit=100000,
+    )
     result = act(store, CHURN, client=mu["code"], reason="closed")
     assert result == {
         "client": mu["code"],

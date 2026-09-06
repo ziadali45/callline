@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0
+
+- Group audit, assurance, control, and dependent declarations derive
+  from the registry and the declared reference graph instead of
+  restating entity lists per shape and group.
+- Audit listing limit is bounded with a typed refusal; stale lint
+  ignores dropped where the code verifies clean without them.
+- Literal scenario tables extend to variant3 and variant4 levels for
+  assurance and control reports, with report names and columns
+  derived from entity specs in the shared harness.
+- Export/import profile scenario tables cover all twelve groups.
+- Catalogue declares 2689 reports and 496 actions (3627 leaves).
+
 ## 0.9.0
 
 - Literal scenario tables use a compact case shape with omitted

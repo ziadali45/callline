@@ -71,11 +71,13 @@ def test_profile2_families_cover_group(group):
     for entity in entities:
         spec = ENTITIES[entity]
         for suffix in PROFILE2_SUFFIXES:
-            if (suffix == "_date_span_profile2" and not any(
-                field.kind in ("date", "stamp") for field in spec.fields
-            )) or (suffix == "_numeric_bands_profile2" and not any(
-                field.kind in ("int", "money") for field in spec.fields
-            )):
+            if (
+                suffix == "_date_span_profile2"
+                and not any(field.kind in ("date", "stamp") for field in spec.fields)
+            ) or (
+                suffix == "_numeric_bands_profile2"
+                and not any(field.kind in ("int", "money") for field in spec.fields)
+            ):
                 assert f"{entity}{suffix}" not in names
             else:
                 assert f"{entity}{suffix}" in names

@@ -1,12 +1,5 @@
 """interactions control reports, declared from entity specs."""
 
-from callline.reports_control import declare_control_reports
+from callline.reports_control import declare_group_control
 
-declare_control_reports(
-    "call",
-    "interaction",
-    "callback",
-    "ticket",
-    "escalation",
-    "survey_response",
-)
+declare_group_control("interactions")

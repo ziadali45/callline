@@ -68,7 +68,10 @@ PATHS = {
 # Each row ends with the status to walk the record to; agents and
 # queues are named, shifts are referenced by their table index.
 TABLES = [
-    ("shift", "agent queue day start end", [
+    (
+        "shift",
+        "agent queue day start end",
+        [
             ("Ada", "Alpha", "2026-03-10", "08", "16", "completed"),
             ("Ada", "Alpha", "2026-03-11", "08", "16", "completed"),
             ("Ben", "Beta", "2026-03-10", "08", "16", "completed"),
@@ -85,7 +88,10 @@ TABLES = [
             ("Dee", "Beta", "2026-03-18", "08", "16", "scheduled"),
         ],
     ),
-    ("shift_swap", "shift requester cover", [
+    (
+        "shift_swap",
+        "shift requester cover",
+        [
             (0, "Ada", "Ben", "completed"),
             (1, "Ada", "Ben", "completed"),
             (2, "Ben", "Ada", "completed"),
@@ -98,7 +104,10 @@ TABLES = [
             (9, "Ben", "Dee", "requested"),
         ],
     ),
-    ("absence", "agent absence_date kind notified", [
+    (
+        "absence",
+        "agent absence_date kind notified",
+        [
             ("Ada", "2026-02-02", "sick", "2026-02-01", "verified"),
             ("Ada", "2026-02-16", "sick", "2026-02-16", "closed"),
             ("Ada", "2026-03-02", "unauthorised", None, "reported"),
@@ -109,7 +118,10 @@ TABLES = [
             ("Dee", "2026-02-16", "unauthorised", "2026-02-17", "verified"),
         ],
     ),
-    ("leave_request", "agent kind starts_on ends_on days", [
+    (
+        "leave_request",
+        "agent kind starts_on ends_on days",
+        [
             ("Ada", "annual", "2026-01-26", "2026-01-30", 5, "taken"),
             ("Ada", "annual", "2026-03-23", "2026-03-27", 5, "approved"),
             ("Ben", "sick", "2026-02-23", "2026-02-25", 3, "approved"),
@@ -124,7 +136,10 @@ TABLES = [
             ("Dee", "annual", "2026-05-04", "2026-05-08", 5, "approved"),
         ],
     ),
-    ("overtime_request", "agent work_date hours rate_multiplier_pct", [
+    (
+        "overtime_request",
+        "agent work_date hours rate_multiplier_pct",
+        [
             ("Ada", "2026-03-05", 4, 50, "approved"),
             ("Ada", "2026-03-20", 6, 50, "requested"),
             ("Ada", "2026-03-01", 2, 0, "worked"),
@@ -137,7 +152,10 @@ TABLES = [
             ("Ben", "2026-02-10", 4, 50, "worked"),
         ],
     ),
-    ("holiday", "name holiday_date site paid", [
+    (
+        "holiday",
+        "name holiday_date site paid",
+        [
             ("Spring Day", "2026-03-17", "North Site", True, "declared"),
             ("Founders Day", "2026-03-18", "North Site", True, "declared"),
             ("Quiet Day", "2026-04-01", None, False, "declared"),
@@ -210,23 +228,39 @@ def test_scheduling_desk_registration_and_empty_quiet(store):
     banded = {
         "open_swap_lead_time_bands": (
             "band open_swaps requesters covers queues share_bp past_due",
-            [("past", 0, 0, 0, 0, 0, 0), ("0-1", 0, 0, 0, 0, 0, 0),
-             ("2-7", 0, 0, 0, 0, 0, 0), ("8+", 0, 0, 0, 0, 0, 0)],
+            [
+                ("past", 0, 0, 0, 0, 0, 0),
+                ("0-1", 0, 0, 0, 0, 0, 0),
+                ("2-7", 0, 0, 0, 0, 0, 0),
+                ("8+", 0, 0, 0, 0, 0, 0),
+            ],
         ),
         "absence_unverified_ageing_bands": (
             "band reported agents unauthorised share_bp overdue_unverified",
-            [("0-7", 0, 0, 0, 0, 0), ("8-14", 0, 0, 0, 0, 0),
-             ("15-30", 0, 0, 0, 0, 0), ("31+", 0, 0, 0, 0, 0)],
+            [
+                ("0-7", 0, 0, 0, 0, 0),
+                ("8-14", 0, 0, 0, 0, 0),
+                ("15-30", 0, 0, 0, 0, 0),
+                ("31+", 0, 0, 0, 0, 0),
+            ],
         ),
         "leave_start_lead_bands": (
             "band requests days agents approved pending share_bp",
-            [("past", 0, 0, 0, 0, 0, 0), ("0-7", 0, 0, 0, 0, 0, 0),
-             ("8-30", 0, 0, 0, 0, 0, 0), ("31+", 0, 0, 0, 0, 0, 0)],
+            [
+                ("past", 0, 0, 0, 0, 0, 0),
+                ("0-7", 0, 0, 0, 0, 0, 0),
+                ("8-30", 0, 0, 0, 0, 0, 0),
+                ("31+", 0, 0, 0, 0, 0, 0),
+            ],
         ),
         "overtime_rate_band_mix": (
             "band requests hours approved_worked_hours pending_hours premium_points share_bp",
-            [("0", 0, 0, 0, 0, 0, 0), ("1-25", 0, 0, 0, 0, 0, 0),
-             ("26-50", 0, 0, 0, 0, 0, 0), ("51+", 0, 0, 0, 0, 0, 0)],
+            [
+                ("0", 0, 0, 0, 0, 0, 0),
+                ("1-25", 0, 0, 0, 0, 0, 0),
+                ("26-50", 0, 0, 0, 0, 0, 0),
+                ("51+", 0, 0, 0, 0, 0, 0),
+            ],
         ),
     }
     assert_reports_empty_quiet(store, REPORT_NAMES, AS_OF, banded)
@@ -490,8 +524,9 @@ def test_approve_swap_with_fairness_and_refusals(store, seeder):
     queue = seeder.seed("queue", name="Fair Q")
     ada, ben, cy, dee, fay = (agent(seeder, store, n) for n in ("Ada", "Ben", "Cy", "Dee", "Fay"))
     eve = agent(seeder, store, "Eve", stage="applicant")
-    done_a = swap_on(seeder, store, shift_on(seeder, store, ada, queue, "2026-06-01"), ada, ben,
-                     "completed")
+    done_a = swap_on(
+        seeder, store, shift_on(seeder, store, ada, queue, "2026-06-01"), ada, ben, "completed"
+    )
     swap_on(seeder, store, shift_on(seeder, store, cy, queue, "2026-06-02"), cy, ben, "completed")
     target_shift = shift_on(seeder, store, dee, queue, "2026-06-10")
     target = swap_on(seeder, store, target_shift, dee, ben)
@@ -520,19 +555,29 @@ def test_approve_swap_with_fairness_and_refusals(store, seeder):
     ]
     for code, swap, cap, reason in cases:
         refuse_action(
-            store, code, "approve_swap_with_fairness",
-            swap=swap["code"], max_net_covers=cap, reason=reason,
+            store,
+            code,
+            "approve_swap_with_fairness",
+            swap=swap["code"],
+            max_net_covers=cap,
+            reason=reason,
         )
         expected = "completed" if swap is done_a else "requested"
         assert status_of(store, "shift_swap", swap["code"]) == expected
     result = act(
-        store, "approve_swap_with_fairness",
-        swap=target["code"], max_net_covers=3, reason="fair cover please",
+        store,
+        "approve_swap_with_fairness",
+        swap=target["code"],
+        max_net_covers=3,
+        reason="fair cover please",
     )
     assert result == {
-        "swap": target["code"], "shift": target_shift["code"],
-        "requester": dee["code"], "cover": ben["code"],
-        "status": "approved", "cover_net_before": 2,
+        "swap": target["code"],
+        "shift": target_shift["code"],
+        "requester": dee["code"],
+        "cover": ben["code"],
+        "status": "approved",
+        "cover_net_before": 2,
         "max_net_covers": 3,
     }
     assert status_of(store, "shift_swap", target["code"]) == "approved"
@@ -543,8 +588,9 @@ def test_verify_absence_guard_and_refusals(store, seeder):
         agent(seeder, store, n) for n in ("Ada", "Ben", "Cy", "Dee", "Fay", "Gus")
     )
     target = absence_on(seeder, store, ada, "2026-06-01", notified="2026-05-31")
-    verified = absence_on(seeder, store, ben, "2026-06-01", notified="2026-06-01",
-                          status="verified")
+    verified = absence_on(
+        seeder, store, ben, "2026-06-01", notified="2026-06-01", status="verified"
+    )
     future = absence_on(seeder, store, cy, "2026-06-10", notified="2026-06-09")
     unnotified = absence_on(seeder, store, dee, "2026-06-01")
     duplicate = absence_on(seeder, store, fay, "2026-06-01", notified="2026-06-01")
@@ -561,18 +607,27 @@ def test_verify_absence_guard_and_refusals(store, seeder):
     ]
     for code, absence, reason in cases:
         refuse_action(
-            store, code, "verify_absence_guard",
-            absence=absence["code"], as_of="2026-06-02", reason=reason,
+            store,
+            code,
+            "verify_absence_guard",
+            absence=absence["code"],
+            as_of="2026-06-02",
+            reason=reason,
         )
         expected = "verified" if absence is verified else "reported"
         assert status_of(store, "absence", absence["code"]) == expected
     result = act(
-        store, "verify_absence_guard",
-        absence=target["code"], as_of="2026-06-02", reason="evidence checked",
+        store,
+        "verify_absence_guard",
+        absence=target["code"],
+        as_of="2026-06-02",
+        reason="evidence checked",
     )
     assert result == {
-        "absence": target["code"], "agent": ada["code"],
-        "kind": "sick", "status": "verified",
+        "absence": target["code"],
+        "agent": ada["code"],
+        "kind": "sick",
+        "status": "verified",
         "notice_lag_days": -1,
     }
 
@@ -605,19 +660,31 @@ def test_approve_overtime_within_load_and_refusals(store, seeder):
     ]
     for code, request, cap, reason in cases:
         refuse_action(
-            store, code, "approve_overtime_within_load",
-            request=request["code"], as_of="2026-06-15", cap_hours=cap, reason=reason,
+            store,
+            code,
+            "approve_overtime_within_load",
+            request=request["code"],
+            as_of="2026-06-15",
+            cap_hours=cap,
+            reason=reason,
         )
         expected = "approved" if request is approved else "requested"
         assert status_of(store, "overtime_request", request["code"]) == expected
     result = act(
-        store, "approve_overtime_within_load",
-        request=target["code"], as_of="2026-06-15", cap_hours=10, reason="load checked",
+        store,
+        "approve_overtime_within_load",
+        request=target["code"],
+        as_of="2026-06-15",
+        cap_hours=10,
+        reason="load checked",
     )
     assert result == {
-        "request": target["code"], "agent": ada["code"],
-        "hours": 6, "month": "2026-06",
-        "approved_before": 4, "remaining_after": 0,
+        "request": target["code"],
+        "agent": ada["code"],
+        "hours": 6,
+        "month": "2026-06",
+        "approved_before": 4,
+        "remaining_after": 0,
         "status": "approved",
     }
 
@@ -634,19 +701,29 @@ def test_reject_leave_over_liability_and_refusals(store, seeder):
     ]
     for code, leave, allowance, reason in cases:
         refuse_action(
-            store, code, "reject_leave_over_liability",
-            leave=leave["code"], allowance_days=allowance, reason=reason,
+            store,
+            code,
+            "reject_leave_over_liability",
+            leave=leave["code"],
+            allowance_days=allowance,
+            reason=reason,
         )
         expected = "approved" if leave is used else "requested"
         assert status_of(store, "leave_request", leave["code"]) == expected
     result = act(
-        store, "reject_leave_over_liability",
-        leave=target["code"], allowance_days=14, reason="allowance checked",
+        store,
+        "reject_leave_over_liability",
+        leave=target["code"],
+        allowance_days=14,
+        reason="allowance checked",
     )
     assert result == {
-        "leave": target["code"], "kind": "annual",
-        "days": 5, "used_before": 10,
-        "allowance_days": 14, "excess_days": 1,
+        "leave": target["code"],
+        "kind": "annual",
+        "days": 5,
+        "used_before": 10,
+        "allowance_days": 14,
+        "excess_days": 1,
         "status": "rejected",
     }
 
@@ -691,18 +768,30 @@ def test_observe_holiday_guard_and_refusals(store, seeder):
     ]
     for code, holiday, as_of, floor, reason in cases:
         refuse_action(
-            store, code, "observe_holiday_guard",
-            holiday=holiday["code"], as_of=as_of, min_agents=floor, reason=reason,
+            store,
+            code,
+            "observe_holiday_guard",
+            holiday=holiday["code"],
+            as_of=as_of,
+            min_agents=floor,
+            reason=reason,
         )
         expected = "observed" if holiday is winter else "declared"
         assert status_of(store, "holiday", holiday["code"]) == expected
     result = act(
-        store, "observe_holiday_guard",
-        holiday=spring["code"], as_of="2026-06-01", min_agents=2, reason="cover checked",
+        store,
+        "observe_holiday_guard",
+        holiday=spring["code"],
+        as_of="2026-06-01",
+        min_agents=2,
+        reason="cover checked",
     )
     assert result == {
-        "holiday": spring["code"], "name": "Spring Day",
-        "holiday_date": "2026-06-01", "status": "observed",
-        "shifts": 2, "shift_agents": 2,
+        "holiday": spring["code"],
+        "name": "Spring Day",
+        "holiday_date": "2026-06-01",
+        "status": "observed",
+        "shifts": 2,
+        "shift_agents": 2,
         "agents_on_leave": 1,
     }

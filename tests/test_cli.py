@@ -178,6 +178,14 @@ def test_metrics_and_audit(db_path, capsys):
     code, payload, _ = run_json(db_path, capsys, "audit")
     assert code == 0
     assert len(payload) >= 1
+    for limit in ("0", "-1", "1001"):
+        code, payload, err = run_json(db_path, capsys, "audit", "--limit", limit)
+        assert code == 2
+        assert payload is None
+        assert "bad_limit" in err
+    code, payload, _ = run_json(db_path, capsys, "audit", "--limit", "1")
+    assert code == 0
+    assert len(payload) == 1
 
 
 def test_unusable_db_path_typed_not_traceback(tmp_path, capsys):
