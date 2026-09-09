@@ -1,6 +1,6 @@
 """finance second-edge audit guarded moves, declared as data."""
 
-from callline.actions_engine import guarded_action
+from callline.actions_moves import guarded_action
 
 guarded_action(
     "budget_audit_approved_guard",

@@ -290,8 +290,3 @@ def run_action(store: Store, name: str, params: dict[str, Any], actor: str) -> d
         result = HANDLERS[name](ActionContext(store, actor, params))
         store.audit(actor, "action", spec.group, None, name)
     return {"action": name, "result": result}
-
-
-from callline.actions_moves import guarded_action as guarded_action  # noqa: E402
-from callline.actions_moves import move_action as move_action  # noqa: E402
-from callline.actions_moves import simple_move as simple_move  # noqa: E402
