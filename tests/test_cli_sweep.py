@@ -26,4 +26,7 @@ def test_cli_add_entity(store, seeder, capsys, entity):
             argv += [f"--{field.name.replace('_', '-')}", flag_value(field, values[field.name])]
     code, payload, err = run_json(db_path, capsys, *argv)
     assert code == 0, err
-    assert payload["code"].startswith(spec.prefix + "-")
+    assert payload["code"] == f"{spec.prefix}-0001"
+    assert payload["status"] == spec.statuses[0]
+    if spec.label_field in values:
+        assert payload[spec.label_field] == values[spec.label_field]
