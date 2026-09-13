@@ -1,6 +1,6 @@
 """clients audit actions: guarded lifecycle moves declared as data."""
 
-from callline.actions_engine import guarded_action
+from callline.actions_moves import guarded_action
 
 guarded_action(
     "client_audit_active_guard",

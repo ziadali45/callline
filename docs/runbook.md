@@ -29,6 +29,7 @@ swapping and leaves the store usable afterwards.
 
 ```bash
 callline --db centre.db export centre.json
+callline --db other.db init
 callline --db other.db import centre.json
 ```
 

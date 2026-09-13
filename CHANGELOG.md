@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1
+
+- Runbook examples execute in the docs test suite, including the
+  initialisation step the import example needs.
+- Move-action helpers are imported from their home module; the
+  bottom-of-file re-exports in the action engine are gone.
+- The CLI entity sweep asserts exact code, initial status, and label.
+
 ## 1.0.0
 
 - Group audit, assurance, control, and dependent declarations derive

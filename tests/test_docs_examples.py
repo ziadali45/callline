@@ -91,3 +91,37 @@ def test_readme_reports_and_analyse(db_path, capsys):
     )
     assert code == 0, err
     assert out.strip() != ""
+
+
+def test_runbook_examples(db_path, capsys, tmp_path):
+    """Every runbook command, executed in order against a real database."""
+    code, _out, err = run_cli(db_path, capsys, "init")
+    assert (code, err) == (0, "")
+    code, payload, err = run_json(db_path, capsys, "health")
+    assert code == 0 and payload["status"] == "ok", err
+    code, payload, err = run_json(
+        db_path,
+        capsys,
+        "report",
+        "ticket_overdue_by_priority",
+        "--as-of",
+        "2026-01-15T00:00:00+00:00",
+    )
+    assert code == 0 and payload["rows"] == [], err
+    code, payload, err = run_json(db_path, capsys, "audit", "--limit", "20")
+    assert code == 0 and isinstance(payload, list), err
+    backup = tmp_path / "centre-backup.db"
+    code, _out, err = run_cli(db_path, capsys, "backup", str(backup))
+    assert code == 0 and backup.exists(), err
+    code, _out, err = run_cli(db_path, capsys, "restore", str(backup))
+    assert code == 0, err
+    exported = tmp_path / "centre.json"
+    code, _out, err = run_cli(db_path, capsys, "export", str(exported))
+    assert code == 0 and exported.exists(), err
+    other = tmp_path / "other.db"
+    code, _out, err = run_cli(other, capsys, "init")
+    assert code == 0, err
+    code, payload, err = run_json(other, capsys, "import", str(exported))
+    assert code == 0 and payload["failure_count"] == 0, err
+    code, out, err = run_cli(db_path, capsys, "metrics")
+    assert code == 0 and "callline_records" in out, err

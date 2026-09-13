@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from callline.actions_engine import ActionContext, action, simple_move
+from callline.actions_engine import ActionContext, action
+from callline.actions_moves import simple_move
 from callline.specs import money, ref, text
 
 simple_move(

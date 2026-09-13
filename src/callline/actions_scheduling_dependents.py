@@ -1,6 +1,6 @@
 """scheduling second-edge audit guarded moves, declared as data."""
 
-from callline.actions_engine import guarded_action
+from callline.actions_moves import guarded_action
 
 guarded_action(
     "shift_audit_in_progress_guard",
