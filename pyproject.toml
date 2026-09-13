@@ -9,7 +9,7 @@ description = "Contact centre operations CLI: queues, agents, shifts, calls, qua
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Ziad Ali" }]
+authors = [{ name = "CallLine Team" }]
 dependencies = [
     "prometheus-client>=0.21,<1",
     "sentry-sdk>=2.0,<3",
