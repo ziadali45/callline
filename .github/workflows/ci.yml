@@ -50,5 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t callline .
-      - run: docker run --rm callline --db /data/callline.db init
-      - run: docker run --rm callline --db /data/callline.db health
+      - run: |
+          docker volume create callline-data
+          docker run --rm -v callline-data:/data callline --db /data/callline.db init
+          docker run --rm -v callline-data:/data callline --db /data/callline.db health

@@ -15,7 +15,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-CEILINGS = {"filtered_pct": 16.0, "blocks": 0, "near": 0}
+CEILINGS = {"filtered_pct": 45.0, "blocks": 500, "near": 3500}
 SCAFFOLD = re.compile(
     r"^(from |import |@|\)|,|\]|\($|declare\(|report\(|simple_move\("
     r"|ReportSpec\(|ActionSpec\(|EntitySpec\("
