@@ -594,7 +594,7 @@ def test_retire_headset_refusals_unchanged(store, seeder):
         ("headset_not_retireable", dict(headset=issued["code"], as_of=AS_OF, reason=reason)),
         ("headset_not_retireable", dict(headset=gone["code"], as_of=AS_OF, reason=reason)),
         ("headset_still_assigned", dict(headset=held["code"], as_of=AS_OF, reason=reason)),
-        ("headset_bad_date", dict(headset=fresh["code"], as_of="not-a-date", reason=reason)),
+        ("bad_date", dict(headset=fresh["code"], as_of="not-a-date", reason=reason)),
         ("headset_too_new_to_retire", dict(headset=fresh["code"], as_of=AS_OF, reason=reason)),
     )
     refuse_all(store, RETIRE, ("headset_asset", "agent"), cases)
@@ -658,7 +658,7 @@ def test_renew_software_license_refusals_unchanged(store, seeder):
             dict(license=soon["code"], **{**terms, "new_expires_on": "2026-06-20"}),
         ),
         ("licence_cost_not_positive", dict(license=soon["code"], **{**terms, "annual_cost": 0})),
-        ("licence_bad_date", dict(license=soon["code"], **{**terms, "as_of": "not-a-date"})),
+        ("bad_date", dict(license=soon["code"], **{**terms, "as_of": "not-a-date"})),
         ("licence_vendor_not_active", dict(license=risky["code"], **terms)),
     )
     refuse_all(store, RENEW, ("software_license", "vendor"), cases)
@@ -714,7 +714,7 @@ def test_receive_purchase_order_refusals_unchanged(store, seeder):
             "order_received_before_ordered",
             dict(order=made["code"], received_on="2026-05-19", reason=reason),
         ),
-        ("order_bad_date", dict(order=made["code"], received_on="not-a-date", reason=reason)),
+        ("bad_date", dict(order=made["code"], received_on="not-a-date", reason=reason)),
         (
             "order_amount_not_positive",
             dict(order=free["code"], received_on="2026-06-01", reason=reason),

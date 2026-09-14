@@ -591,7 +591,7 @@ def test_renew_contract_refusals_unchanged(store, seeder):
             },
         ),
         (
-            "renewal_bad_date",
+            "bad_date",
             {
                 "contract": soon["code"],
                 "as_of": "not-a-date",

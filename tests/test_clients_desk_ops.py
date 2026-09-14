@@ -665,7 +665,7 @@ def test_flag_expiring_contracts_and_refusals(store, seeder):
         ("window_out_of_range", alpha, AS_OF, 0),
         ("window_out_of_range", alpha, AS_OF, 181),
         ("no_contracts_in_window", alpha, AS_OF, 30),
-        ("flag_bad_date", alpha, "not-a-date", 90),
+        ("bad_date", alpha, "not-a-date", 90),
     ):
         refuse_action(store, code, FLAG, client=client["code"], as_of=as_of, window_days=window)
     assert status_of(store, "contract", book["contracts"][0]["code"]) == "active"
