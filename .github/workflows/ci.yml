@@ -25,9 +25,11 @@ jobs:
       - run: uv run python tools/duplication.py . --check
       - name: Dependency audit
         run: |
-          pip install --upgrade pip setuptools wheel
-          pip install pip-audit prometheus-client sentry-sdk structlog
-          pip-audit --skip-editable
+          python -m venv /tmp/audit-venv
+          /tmp/audit-venv/bin/pip install --upgrade pip setuptools
+          /tmp/audit-venv/bin/pip install pip-audit
+          /tmp/audit-venv/bin/pip install prometheus-client sentry-sdk structlog
+          /tmp/audit-venv/bin/pip-audit
 
   test:
     strategy:
