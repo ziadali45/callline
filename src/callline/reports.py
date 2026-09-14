@@ -5,6 +5,8 @@ from __future__ import annotations
 from types import ModuleType
 
 from callline import (
+    reports_assurance,
+    reports_audit,
     reports_billing_ageing,
     reports_billing_desk,
     reports_campaign_desk,
@@ -38,6 +40,8 @@ from callline import (
     reports_compliance_insight,
     reports_compliance_review,
     reports_compliance_review2,
+    reports_control,
+    reports_dependents,
     reports_estate_desk,
     reports_estate_supply,
     reports_facilities_assurance,
@@ -59,6 +63,7 @@ from callline import (
     reports_finance_pay,
     reports_finance_review,
     reports_finance_review2,
+    reports_group_audit,
     reports_interactions,
     reports_interactions_assurance,
     reports_interactions_audit,
@@ -81,6 +86,8 @@ from callline import (
     reports_people_review,
     reports_people_review2,
     reports_people_views,
+    reports_profile,
+    reports_profile2,
     reports_quality,
     reports_quality_assurance,
     reports_quality_audit,

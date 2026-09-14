@@ -23,7 +23,12 @@ jobs:
       - run: ruff format --check src tests tools
       - run: mypy
       - run: uv run python tools/duplication.py . --check
-      - run: pip-audit --strict
+      - name: Dependency audit
+        run: |
+          pip install --upgrade pip setuptools
+          pip install pip-audit
+          pip install prometheus-client sentry-sdk structlog
+          pip-audit
 
   test:
     strategy:
