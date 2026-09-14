@@ -32,6 +32,7 @@ jobs:
           /tmp/audit-venv/bin/pip-audit
 
   test:
+    timeout-minutes: 30
     strategy:
       matrix:
         os: [ubuntu-latest]
@@ -44,7 +45,7 @@ jobs:
           python-version: ${{ matrix.python }}
           enable-cache: true
       - run: pip install -e .
-      - run: pytest --cov --cov-report=term-missing --cov-report=xml --cov-fail-under=92
+      - run: pytest -x --cov --cov-report=term-missing --cov-report=xml --cov-fail-under=92
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         with:
