@@ -3,6 +3,24 @@
 from callline.reports_engine import report
 
 report(
+    "agents_by_status",
+    "people",
+    "Agent count per status",
+    "SELECT status, COUNT(*) AS agents FROM agent GROUP BY status ORDER BY status",
+)
+
+report(
+    "agents_without_team",
+    "people",
+    "Active agents not assigned to any team",
+    (
+        "SELECT code, name FROM agent WHERE status = 'active' AND "
+        "id NOT IN (SELECT agent FROM team_member WHERE status = 'active') "
+        "ORDER BY code"
+    ),
+)
+
+report(
     "skills_expiring",
     "people",
     "Agent skills expiring by a date",

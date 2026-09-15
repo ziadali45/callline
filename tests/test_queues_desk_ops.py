@@ -317,10 +317,11 @@ def test_queue_outcome_mix_and_disposition_category_exact(store, seeder):
     keys = "queue status channel calls completed abandoned ringing sale_calls callback_calls"
     expect_rows(
         mix,
-        keys + " complaint_calls avg_wait_seconds_x10 avg_talk_seconds_x10 abandon_bp",
-        ("Sales Voice", "active", "voice", 5, 4, 1, 0, 2, 2, 1, 370, 3225, 2000),
-        ("Sales Chat", "active", "chat", 3, 2, 0, 1, 1, 1, 0, 183, 1900, 0),
-        ("Support Voice", "paused", "voice", 2, 2, 0, 0, 0, 1, 1, 360, 5000, 0),
+        keys + " complaint_calls avg_wait_seconds_x10 avg_talk_seconds_x10 abandon_bp"
+        " in_flight completed_bp unassigned dispositioned",
+        ("Sales Voice", "active", "voice", 5, 4, 1, 0, 2, 2, 1, 370, 3225, 2000, 0, 8000, 1, 4),
+        ("Sales Chat", "active", "chat", 3, 2, 0, 1, 1, 1, 0, 183, 1900, 0, 1, 6666, 1, 3),
+        ("Support Voice", "paused", "voice", 2, 2, 0, 0, 0, 1, 1, 360, 5000, 0, 0, 10000, 0, 1),
     )
     outcome = report_result(store, "disposition_outcome_by_category")
     assert outcome["alerts"] == 1

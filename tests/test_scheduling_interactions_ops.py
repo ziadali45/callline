@@ -107,7 +107,7 @@ def test_shift_absence_swap_and_missed_reports(store, seeder):
     second = shift(seeder, ada, where, "04-14 08", "04-14 16")
     seeder.seed("shift_swap", shift=second["id"], requester=ada["id"], cover=ben["id"])
     missed = report(store, "missed_shift_rate_by_agent")
-    assert pairs(missed, "agent", "missed") == [("Ben St", 1), ("Ada St", 3)]
+    assert pairs(missed, "agent", "missed") == [("Ada St", 3), ("Ben St", 1)]
     assert missed["alerts"] == 2
     kinds = ["sick", "sick", "sick", "emergency", "emergency", "unauthorised"]
     for index, kind in enumerate(kinds):

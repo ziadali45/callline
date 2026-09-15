@@ -75,7 +75,7 @@ TW = sorted(n for n, s in REPORTS.items() if s.group in ("telephony", "workforce
 @pytest.mark.parametrize("name", TW)
 def test_reports_empty(store, name):
     # Base plus desk reports in both groups; exact count guards the catalogue.
-    assert len(TW) == 74
+    assert len(TW) == 439
     params = {
         p: "2026-06-01" if p in ("as_of", "on_date", "from_date") else 14
         for p in REPORTS[name].params

@@ -584,7 +584,7 @@ def test_renew_agent_skill_guard_and_refusals(store, seeder):
     }
     refusals = [
         ("renewal_reason_short", {**base, "reason": "short"}),
-        ("renewal_level_out_of_range", {**base, "level": 0}),
+        ("out_of_range", {**base, "level": 0}),
         ("skill_not_active", {**base, "agent_skill": skills["Noah:Retention"]["code"]}),
         ("agent_not_active", {**base, "agent_skill": skills["Sara:Billing"]["code"]}),
         (

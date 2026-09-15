@@ -21,7 +21,7 @@ from harness import (
     walk_record,
 )
 
-AS_OF = "2026-02-15T12:00:00+00:00"
+AS_OF = "2026-02-15"
 REPORT_NAMES = [
     "channel_mix_by_queue",
     "channel_mix_overall",

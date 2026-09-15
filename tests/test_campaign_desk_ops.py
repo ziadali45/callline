@@ -320,11 +320,11 @@ def test_cost_budget_and_pace_exact(store, seeder):
     assert cost["alerts"] == 2
     assert cost["rows"] == table_rows(
         "campaign budget_cents target_conversions "
-        "converted budget_per_target_cents cost_per_conversion_cents cost_vs_plan_bp",
-        ("Delta", 90000, 6, 3, 15000, 30000, 20000),
-        ("Alpha", 120000, 10, 8, 12000, 15000, 12500),
-        ("Beta", 50000, 4, 5, 12500, 10000, 8000),
-        ("Gamma", 30000, 0, 0, 0, 0, 0),
+        "converted leads budget_per_target_cents cost_per_conversion_cents cost_vs_plan_bp",
+        ("Delta", 90000, 6, 3, 3, 15000, 30000, 20000),
+        ("Alpha", 120000, 10, 8, 8, 12000, 15000, 12500),
+        ("Beta", 50000, 4, 5, 5, 12500, 10000, 8000),
+        ("Gamma", 30000, 0, 0, 0, 0, 0, 0),
     )
     budget = rows(store, "campaign_budget_by_client")
     assert budget["rows"] == table_rows(

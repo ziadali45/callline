@@ -3,6 +3,13 @@
 from callline.reports_engine import report
 
 report(
+    "queues_by_channel",
+    "queues",
+    "Queue count per channel",
+    "SELECT channel, COUNT(*) AS queues FROM queue GROUP BY channel ORDER BY channel",
+)
+
+report(
     "sla_breaches_by_queue",
     "queues",
     "Queues whose snapshots miss target",
