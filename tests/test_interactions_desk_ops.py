@@ -488,14 +488,14 @@ def test_reschedule_callback_promise_exact_and_refusals(store, seeder):
     spent = seeder.seed("callback", **{**base, "phone_number": "+302", "attempts": 5})
     good = {
         "new_due_at": "2026-02-18T12:00:00+00:00",
-        "as_of": AS_OF,
+        "as_of": "2026-02-15",
         "reason": "customer asked later",
     }
     refusals = [
         ("callback_reason_short", {"callback": callback["code"], **good, "reason": "short"}),
         ("callback_not_scheduled", {"callback": due["code"], **good}),
         ("callback_attempts_exhausted", {"callback": spent["code"], **good}),
-        ("callback_due_not_future", {"callback": callback["code"], **good, "new_due_at": AS_OF}),
+        ("callback_due_not_future", {"callback": callback["code"], **good, "new_due_at": "2026-02-15"}),
         (
             "callback_due_not_extended",
             {"callback": callback["code"], **good, "new_due_at": "2026-02-16T06:00:00+00:00"},
