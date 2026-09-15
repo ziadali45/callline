@@ -495,7 +495,10 @@ def test_reschedule_callback_promise_exact_and_refusals(store, seeder):
         ("callback_reason_short", {"callback": callback["code"], **good, "reason": "short"}),
         ("callback_not_scheduled", {"callback": due["code"], **good}),
         ("callback_attempts_exhausted", {"callback": spent["code"], **good}),
-        ("callback_due_not_future", {"callback": callback["code"], **good, "new_due_at": "2026-02-15"}),
+        (
+            "callback_due_not_future",
+            {"callback": callback["code"], **good, "new_due_at": "2026-02-15"},
+        ),
         (
             "callback_due_not_extended",
             {"callback": callback["code"], **good, "new_due_at": "2026-02-16T06:00:00+00:00"},
