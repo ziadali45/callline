@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 
 WORKDIR /app
-COPY pyproject.toml README.md uv.lock ./
+COPY pyproject.toml README.md ./
 COPY src ./src
 RUN pip install --no-cache-dir uv \
     && pip install -e . --no-dev \
